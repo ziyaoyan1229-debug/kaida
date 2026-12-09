@@ -548,6 +548,10 @@
   .s-down { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .fov .fov-dn { bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
   .toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  /* iPhone 橫放：左右避開瀏海 */
+  .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .roombar { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px))); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .music .mu-head input[type=range] { min-width: 0; }
   /* 窄的 iPhone（375–400 寬）：房間上方計時列擠一點，連線狀態才不會被切掉 */
   @media (max-width: 400px) {
     .roombar { gap: 6px; }
@@ -921,13 +925,13 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261209e"></script>
-<script src="net.js?v=20261209e"></script>
-<script src="music.js?v=20261209e"></script>
-<script type="module" src="scene3d.js?v=20261209e" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261209e"></script>
-<script src="books.js?v=20261209e"></script>
-<script type="module" src="account.js?v=20261209e"></script>
+<script src="scene.js?v=20261209f"></script>
+<script src="net.js?v=20261209f"></script>
+<script src="music.js?v=20261209f"></script>
+<script type="module" src="scene3d.js?v=20261209f" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261209f"></script>
+<script src="books.js?v=20261209f"></script>
+<script type="module" src="account.js?v=20261209f"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
