@@ -888,13 +888,6 @@
     <button class="btn danger" id="clear" type="button" data-i18n="st.clear">清除我的所有紀錄</button>
   </section>
 
-  <h2 data-i18n="beta.h">封測任務</h2>
-  <div class="card beta">
-    <h3 data-i18n="beta.sub">做完這幾件事，再回開達留下回饋</h3>
-    <ol id="beta-tasks"></ol>
-    <p class="small" style="margin:10px 0 0"><a href="../../" data-i18n="beta.back">回開達 Kaida 留回饋 →</a></p>
-  </div>
-
   <header class="topbar bottom" id="topbar"></header>
   <footer class="foot">
     <p data-i18n="foot.1">番茄讀書會 Pomodorm 是開達 Kaida 的封測作品。用 Google 帳號登入，進度會自動備份到雲端。</p>
@@ -907,13 +900,13 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261209b"></script>
-<script src="net.js?v=20261209b"></script>
-<script src="music.js?v=20261209b"></script>
-<script type="module" src="scene3d.js?v=20261209b" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261209b"></script>
-<script src="books.js?v=20261209b"></script>
-<script type="module" src="account.js?v=20261209b"></script>
+<script src="scene.js?v=20261209c"></script>
+<script src="net.js?v=20261209c"></script>
+<script src="music.js?v=20261209c"></script>
+<script type="module" src="scene3d.js?v=20261209c" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261209c"></script>
+<script src="books.js?v=20261209c"></script>
+<script type="module" src="account.js?v=20261209c"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -2530,7 +2523,8 @@
   }
 
   function renderTasks() {
-    document.getElementById("beta-tasks").innerHTML = ["t1", "t2", "t3"].map(function (id) {
+    var bt = document.getElementById("beta-tasks"); if (!bt) return;
+    bt.innerHTML = ["t1", "t2", "t3"].map(function (id) {
       var done = !!data.tasks[id];
       return '<li class="' + (done ? "done" : "") + '"><span class="tick">' + (done ? "✓" : "") + '</span><span class="txt">' + K.esc(t("beta." + id)) + '</span></li>';
     }).join("");
