@@ -1137,6 +1137,13 @@
 
   var MIN = 60000;
   var S = window.KaidaScene;
+  // iPhone App 第一版先不放「家」（之後 2.0 再開）；網頁加 ?nohome=1 可以預覽
+  var NO_HOME = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /[?&]nohome=1/.test(location.search);
+  if (NO_HOME) document.documentElement.classList.add("no-home");
+  if (NO_HOME) K.addStrings({
+    zh: { "lg.note": "登入後角色和番茄種子會自動備份，換手機也找得回來。", "help.body": "房間最多 6 個人，大家用同一個番茄鐘，一起專注、一起休息。|坐在書桌前專注，每 5 分鐘得 1 顆番茄種子，按「休息一下」時結算，中途離開房間不算。|休息時「休息一下」按鈕會晃動，要在休息結束前按下去，上一輪才會算進去（防止掛著刷分）。|坐在書桌前的專注時間會顯示在名牌下面，起身走動不算。|點別人的角色或名牌：看資料、加好友、聊天。按聊天你的角色會走到他旁邊。|設定裡可以打開專注模式（專注時全螢幕只顯示時間），也可以選倒數或計時。|番茄種子可以在商店買衣服、配件、膚色和髮色；建好角色後改名字要 5 顆。|讀書紀錄和番茄種子都會自動備份到你的 Google 帳號，換手機登入就找得回來。" },
+    en: { "lg.note": "Signing in backs up your character and seeds, so you can get them back on any phone.", "help.body": "Up to 6 people per room share one pomodoro timer: focus together, break together.|Every 5 minutes focused at your desk earns 1 tomato seed, paid out when you press Take a break. Leaving the room before that forfeits them.|During the break the \"Take a break\" button shakes. Tap it before the break ends or the last round won't count (no idle farming).|Your desk focus time shows under your name tag. Walking around doesn't count.|Tap someone's character or name tag to see their profile, add them or chat. Chatting walks your character over to them.|Settings has Focus mode (full-screen timer while focusing) and countdown or elapsed time.|Spend seeds in the Shop on clothes, accessories, skin and hair colors. After setup, renaming costs 5 seeds.|Your records and seeds are backed up to your Google account, so signing in on a new phone brings them back." }
+  });
   K.addStrings({
     zh: {
       "me.mottoH": "我的留言板", "me.mottoDef": "今天多讀一頁，明天就多懂一點。", "me.mottoEdit": "編輯", "me.mottoSave": "儲存",
@@ -1363,7 +1370,7 @@
     busy = true; K.toast(t(pub ? "r.matchNew" : "r.connecting"));
     // 私人房間用六位數，不容易跟別人撞號；「直接開始」的公開房間維持四碼
     if (create) code = pub ? String(Math.floor(1000 + Math.random() * 9000)) : String(Math.floor(100000 + Math.random() * 900000));
-    var th = pub ? (data.qTheme !== "rand" ? data.qTheme : THEME_KEYS[Math.floor(Math.random() * THEME_KEYS.length)]) : data.theme;
+    var th = pub ? (data.qTheme !== "rand" ? data.qTheme : PICK_THEMES[Math.floor(Math.random() * PICK_THEMES.length)]) : data.theme;
     var cfg = Object.assign({}, modeCfg(), { theme: th, host: data.me.name }, pub ? { pub: pubKey() } : {});
     net.join({ code: code, create: create, me: meInfo(), cfg: cfg }).then(function (res) {
       busy = false;
@@ -1804,6 +1811,7 @@
   var current = "rooms";
   function show(v) {
     // 專注中不能玩養成：商店和換裝只在休息時間開放
+    if (v === "home" && NO_HOME) v = "rooms";
     if ((v === "shop" || v === "char" || v === "home") && data.me.name && session && !session.away && phaseAt("cur", Date.now(), roomOrigin()).focus) { K.toast(t("lock.focus")); return; }
     // 第一次打開：先取暱稱、選好角色才能進讀書房
     if (v !== "char" && !data.me.name) { if (current === "char" && v !== current) K.toast(t("c.firstNeed")); v = "char"; }
@@ -1843,6 +1851,9 @@
   var THEME_KEYS = ["home", "cafe", "library", "study", "space", "school", "konbini", "washitsu", "cabin", "beach", "rooftop", "lodge"];
   var THEME_ICON = { home: "🏠", cafe: "☕", library: "📚", study: "✏️", space: "🚀", school: "🏫", konbini: "🏪", washitsu: "🍵", cabin: "🌲", beach: "🏖️", rooftop: "🌃", lodge: "❄️" };
   if (THEME_KEYS.indexOf(data.theme) < 0) data.theme = "home";
+  var PICK_THEMES = NO_HOME ? THEME_KEYS.filter(function (k) { return k !== "home"; }) : THEME_KEYS;
+  if (NO_HOME && data.theme === "home") data.theme = "study";
+  if (NO_HOME && data.qTheme === "home") data.qTheme = "rand";
   if (data.qTheme !== "rand" && THEME_KEYS.indexOf(data.qTheme) < 0) data.qTheme = "rand"; // 直接開始的房間主題，預設隨機
   function themeName(k, host) { return k === "home" ? t("theme.home", { n: host || data.me.name || t("f.you") }) : t("theme." + k); }
   // 開房前的設定全部收在一張卡：每一列左右滑動選
@@ -1985,11 +1996,11 @@
     var acts = '<label class="a4-cell"><span>' + K.esc(t("r.doH").replace(/[？?]$/, "")) + '</span><select id="pick-act" class="a4-select">' +
       S.ACTS.concat("other").map(function (a) { return '<option value="' + a + '"' + (data.act === a ? " selected" : "") + '>' + K.esc(t("act." + a)) + '</option>'; }).join("") + '</select></label>';
     var qthemes = '<button type="button" class="tcard" data-qtheme="rand" aria-pressed="' + (data.qTheme === "rand") + '"><span class="sw rnd">?</span>' + K.esc(t("r.randRoom")) + '</button>' +
-      THEME_KEYS.map(function (k) {
+      PICK_THEMES.map(function (k) {
         var c = THEME_SW[k] || ["#c08a5a", "#f3e3c6"];
         return '<button type="button" class="tcard" data-qtheme="' + k + '" aria-pressed="' + (data.qTheme === k) + '"><span class="sw" style="background:url(thumbs/' + k + '.jpg) center/cover,linear-gradient(135deg,' + c[0] + ' 0 60%,' + c[1] + ' 60% 100%)"></span>' + K.esc(themeName(k, data.me.name)) + '</button>';
       }).join("");
-    var themes = THEME_KEYS.map(function (k) {
+    var themes = PICK_THEMES.map(function (k) {
       var c = THEME_SW[k] || ["#c08a5a", "#f3e3c6"];
       return '<button type="button" class="tcard" data-theme="' + k + '" aria-pressed="' + (data.theme === k) + '"><span class="sw" style="background:url(thumbs/' + k + '.jpg) center/cover,linear-gradient(135deg,' + c[0] + ' 0 60%,' + c[1] + ' 60% 100%)"></span>' + K.esc(themeName(k, data.me.name)) + '</button>';
     }).join("");
@@ -2746,7 +2757,7 @@
   // 上方分頁「{名字}的家」，在讀書房右邊
   function renderHomeCard() {
     var el = document.getElementById("tab-home");
-    el.hidden = !data.me.name; el.textContent = t("h.card", { n: data.me.name || "" });
+    el.hidden = NO_HOME || !data.me.name; el.textContent = t("h.card", { n: data.me.name || "" });
   }
   function hashPin(uid, pin) {
     var str = "kaida-home:" + uid + ":" + pin;
@@ -2755,6 +2766,7 @@
     return Promise.resolve("d" + h.toString(16));
   }
   function publishHome() {
+    if (NO_HOME) return;
     clearTimeout(homePubT);
     homePubT = setTimeout(function () {
       if (!window.KaidaNet || !window.KaidaNet.homePut || !data.me.name) return;
@@ -3002,6 +3014,7 @@
     persist(); renderHomeBar();
   }
   function visitHome(uid) {
+    if (NO_HOME) return;
     homeFloor = uid === data.me.id ? 0 : 2; // 朋友來訪直接到三樓露臺，那裡有六張書桌
     if (uid === data.me.id) { show("home"); return; }
     if (isBot(uid)) {
@@ -3679,7 +3692,7 @@
       return '<li class="' + (r.me ? "me" : "") + '"><span class="rk' + (i < 3 && r.m > 0 ? " top" : "") + '">' + (i < 3 && r.m > 0 ? medals[i] : i + 1) + '</span>' +
         '<span class="av">' + (r.me ? avOf("me") : avOf(r.id, r.a)) + '</span><span class="who"><b>' + K.esc(r.n) + '</b><span>' + K.esc(sub) + (r.s ? " · 🔥" + r.s : "") + '</span></span>' +
         '<span class="min">' + r.m + '<small>' + (K.lang() === "en" ? "min · " : "分 · ") + K.esc(t("f.pomos", { n: r.p })) + '</small></span>' +
-        (r.me ? "" : '<span class="acts"><button class="btn ghost" type="button" data-chat="' + K.esc(r.id) + '">' + K.esc(t("c.chat")) + (data.unread[r.id] ? " (" + data.unread[r.id] + ")" : "") + '</button><button class="btn ghost" type="button" data-cheer="' + K.esc(r.id) + '">' + K.esc(t("f.cheer")) + '</button><button class="btn ghost" type="button" data-visit="' + K.esc(r.id) + '">' + K.esc(t("h.visit")) + '</button></span>') + '</li>';
+        (r.me ? "" : '<span class="acts"><button class="btn ghost" type="button" data-chat="' + K.esc(r.id) + '">' + K.esc(t("c.chat")) + (data.unread[r.id] ? " (" + data.unread[r.id] + ")" : "") + '</button><button class="btn ghost" type="button" data-cheer="' + K.esc(r.id) + '">' + K.esc(t("f.cheer")) + '</button>' + (NO_HOME ? "" : '<button class="btn ghost" type="button" data-visit="' + K.esc(r.id) + '">' + K.esc(t("h.visit")) + '</button>') + '</span>') + '</li>';
     }).join("") + '</ol>' + (rows.length === 1 ? '<p class="small muted" style="margin:8px 0 0">' + K.esc(t("f.boardEmpty")) + '</p>' : "") + '</div>';
 
     if (cheerTo && data.friends[cheerTo]) {
