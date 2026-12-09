@@ -1,0 +1,19 @@
+{
+  "name": "pomodorm-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "番茄讀書會 Pomodorm 的 iPhone App 外殼（Capacitor），內容就是 apps/pomodoro",
+  "scripts": {
+    "web": "node scripts/copy-web.mjs",
+    "sync": "node scripts/copy-web.mjs && cap sync ios && node scripts/google-url-scheme.mjs",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^8.7.0",
+    "@capacitor/core": "^8.4.0",
+    "@capacitor/ios": "^8.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.4.0"
+  }
+}

@@ -40,7 +40,7 @@ let fb = null, auth = null, db = null, user = null, busy = false, state = "idle"
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261103o");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261209a");
   const app = fb.initializeApp(CONFIG);
   auth = fb.getAuth(app); db = fb.getDatabase(app);
   fb.onAuthStateChanged(auth, (u) => {
@@ -139,10 +139,21 @@ function waiting(on) {
   b.disabled = on; b.querySelector("span").textContent = t(on ? "lg.wait" : "ac.in");
   if (on) document.getElementById("lg-err").textContent = "";
 }
+// iPhone App（Capacitor）裡 Google 不准在內嵌網頁登入，改用原生的 Google 登入拿 idToken 再交給 Firebase
+const NATIVE = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication;
 async function signIn() {
   waiting(true);
   try {
     await boot();
+    if (NATIVE) {
+      let r;
+      try { r = await NATIVE.signInWithGoogle(); }
+      catch (e) { if (/cancel/i.test(String(e && (e.code || e.message)))) return waiting(false); throw e; }
+      const tok = r && r.credential && r.credential.idToken;
+      if (!tok) throw new Error("no idToken");
+      await fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(tok, r.credential.accessToken || null));
+      return;
+    }
     const p = new fb.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
     try { await fb.signInWithPopup(auth, p); }
     catch (e) {
@@ -153,7 +164,7 @@ async function signIn() {
 }
 async function signOut() {
   if (!confirm(t("ac.outQ"))) return;
-  try { if (acct && acct.dirty) await push(); await fb.signOut(auth); } catch (e) { fail(e); }
+  try { if (acct && acct.dirty) await push(); await fb.signOut(auth); if (NATIVE) await NATIVE.signOut().catch(() => {}); } catch (e) { fail(e); }
   acct = null; user = null; saveAcct(); render(); gate(true);
   const sh = document.getElementById("settings"); if (sh) sh.hidden = true;
 }
