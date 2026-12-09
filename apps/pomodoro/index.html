@@ -534,6 +534,8 @@
     body.in-room .k3 { aspect-ratio: auto; height: calc(100vh - var(--rb-h, 72px)); height: calc(100dvh - var(--rb-h, 72px)); max-height: none; min-height: 320px; }
   }
   /* 寬螢幕（手機橫放、平板、電腦）：版面放寬，房間裡畫面在左、控制在右 */
+  /* iPhone App／加到主畫面時，內容不要壓到狀態列和瀏海 */
+  .wrap { padding-top: env(safe-area-inset-top, 0px); }
   @media (min-width: 700px) { .wrap { max-width: 720px; } }
   @media (min-width: 640px) and (orientation: landscape), (min-width: 1000px) {
     body.in-room .wrap { max-width: 1280px; }
@@ -900,13 +902,13 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261209c"></script>
-<script src="net.js?v=20261209c"></script>
-<script src="music.js?v=20261209c"></script>
-<script type="module" src="scene3d.js?v=20261209c" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261209c"></script>
-<script src="books.js?v=20261209c"></script>
-<script type="module" src="account.js?v=20261209c"></script>
+<script src="scene.js?v=20261209d"></script>
+<script src="net.js?v=20261209d"></script>
+<script src="music.js?v=20261209d"></script>
+<script type="module" src="scene3d.js?v=20261209d" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261209d"></script>
+<script src="books.js?v=20261209d"></script>
+<script type="module" src="account.js?v=20261209d"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
