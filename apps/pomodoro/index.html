@@ -536,6 +536,25 @@
   /* 寬螢幕（手機橫放、平板、電腦）：版面放寬，房間裡畫面在左、控制在右 */
   /* iPhone App／加到主畫面時，內容不要壓到狀態列和瀏海 */
   .wrap { padding-top: env(safe-area-inset-top, 0px); }
+  .wrap { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+  /* 狀態列底下墊一條底色：往下捲時內容不會從時間、電量後面透出來 */
+  body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: env(safe-area-inset-top, 0px); background: var(--paper); z-index: 60; pointer-events: none; }
+  .cats, body .shop-head { top: env(safe-area-inset-top, 0px); }
+  /* 房間裡：上方計時列自己包住狀態列（捲動時也一樣），下方的快捷鈕和箭頭避開 Home 橫條 */
+  body.in-room::before { display: none; }
+  body.in-room .wrap { padding-top: 0; }
+  .roombar { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .scene-wrap .says { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .s-down { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .fov .fov-dn { bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  /* 窄的 iPhone（375–400 寬）：房間上方計時列擠一點，連線狀態才不會被切掉 */
+  @media (max-width: 400px) {
+    .roombar { gap: 6px; }
+    .roombar .rb-logo { width: 36px; height: 46px; }
+    .roombar .set-btn { width: 30px; height: 30px; }
+    .rb-acts .btn { padding: 2px 8px; }
+  }
   @media (min-width: 700px) { .wrap { max-width: 720px; } }
   @media (min-width: 640px) and (orientation: landscape), (min-width: 1000px) {
     body.in-room .wrap { max-width: 1280px; }
@@ -902,13 +921,13 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261209d"></script>
-<script src="net.js?v=20261209d"></script>
-<script src="music.js?v=20261209d"></script>
-<script type="module" src="scene3d.js?v=20261209d" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261209d"></script>
-<script src="books.js?v=20261209d"></script>
-<script type="module" src="account.js?v=20261209d"></script>
+<script src="scene.js?v=20261209e"></script>
+<script src="net.js?v=20261209e"></script>
+<script src="music.js?v=20261209e"></script>
+<script type="module" src="scene3d.js?v=20261209e" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261209e"></script>
+<script src="books.js?v=20261209e"></script>
+<script type="module" src="account.js?v=20261209e"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
