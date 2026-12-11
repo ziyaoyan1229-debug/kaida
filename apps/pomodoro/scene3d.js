@@ -182,7 +182,7 @@ let CLASSIC = false;
 // 休息時間：寵物會跟著主人玩、做動作、冒表情；專注時安靜趴在旁邊
 let petPlay = false;
 const PET_ACTS = ["hop", "circle", "spin", "wag", "beg", "hop", "circle"];
-const PET_ICON = { hop: ["♪", "#6a8ad8"], circle: ["♥", "#e5607a"], spin: ["!", "#e0a020"], wag: ["♥", "#e5607a"], beg: ["…", "#8a7a6a"], sleep: ["z", "#7a8aa8"], sad: ["💧", "#5a9ad8"] };
+const PET_ICON = { yay: ["★", "#e8a820"], hop: ["♪", "#6a8ad8"], circle: ["♥", "#e5607a"], spin: ["!", "#e0a020"], wag: ["♥", "#e5607a"], beg: ["…", "#8a7a6a"], sleep: ["z", "#7a8aa8"], sad: ["💧", "#5a9ad8"] };
 const _iconTex = {};
 function petIconTex(k) {
   if (_iconTex[k]) return _iconTex[k];
@@ -499,7 +499,7 @@ function petEars(head, kind, L) {
   } else if (kind === "hamster" || kind === "panda") {
     [-1, 1].forEach((sd) => {
       const e = new THREE.Group(); e.position.set(sd * 0.078, 0.08, -0.01); head.add(e);
-      ell(0.034, kind === "panda" ? PET_BLACK : L.c, 0, 0, 0, 1, 1, 0.55, e);
+      ell(0.034, kind === "panda" ? PET_BLACK : L.c, 0, 0, 0, 1, 1, 0.55, e, 28);
       if (kind === "hamster") patch(0.021, L.inner, 0, 0, 0.01, 1, 1, 0.5, e);
       e.userData.ear = 1; ears.push(e);
     });
@@ -550,15 +550,19 @@ function makePet(kind, ps, pm) {
     if (kind !== "calico" && kind !== "bunny" && kind !== "panda") patch(0.075, L.w, 0, kind === "hamster" ? 0.1 : 0.12, 0.055, 1.05 * fat, 1.25, 0.62, body);
     const pawC = kind === "fox" ? PET_BLACK : kind === "panda" ? PET_BLACK : L.c;
     [-1, 1].forEach((sd) => {
-      ell(0.058, kind === "panda" ? PET_BLACK : L.c, sd * 0.083 * fat, 0.052, -0.03, 0.7, 0.85, 1.1, body);
-      ell(0.034, kind === "panda" ? PET_BLACK : L.c, sd * 0.088 * fat, 0.016, 0.045, 1, 0.6, 1.45, body);
-      if (kind === "panda") { const a = ell(0.04, PET_BLACK, sd * 0.088, 0.1, 0.03, 0.75, 1.35, 0.85, body, 24); a.rotation.z = sd * 0.3; }
-      const p = ell(0.034, pawC, sd * 0.045, 0.024, 0.085, 1, 0.75, 1.3, body);
+      ell(0.058, kind === "panda" ? PET_BLACK : L.c, sd * 0.083 * fat, 0.052, -0.03, 0.7, 0.85, 1.1, body, 28);
+      ell(0.034, kind === "panda" ? PET_BLACK : L.c, sd * 0.088 * fat, 0.016, 0.045, 1, 0.6, 1.45, body, 28);
+      if (kind === "panda") { const a = ell(0.044, PET_BLACK, sd * 0.066, 0.1, 0.07, 0.85, 1.5, 0.8, body, 32); a.rotation.z = sd * 0.42; a.rotation.x = 0.3; }
+      const p = ell(0.034, pawC, sd * 0.045, 0.024, 0.085, 1, 0.75, 1.3, body, 28);
       if (kind === "poodle") { p.userData.pom = 1; poms.push(p); p.scale.multiplyScalar(1.2); p.material = mat(L.s); }
       // 腳趾線
       if (kind !== "panda" && kind !== "fox") [-1, 1].forEach((t) => { const l = cap(0.0025, 0.014, L.s, body); l.rotation.x = Math.PI / 2; l.position.set(sd * 0.045 + t * 0.011, 0.03, 0.123); });
     });
-    if (kind === "panda") { const b = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 14, 40), mat(PET_BLACK)); b.position.set(0, 0.175, -0.015); b.rotation.x = Math.PI / 2; b.scale.set(1.02, 0.95, 1.2); b.userData.noOL = 1; body.add(b); }
+    if (kind === "panda") {
+      // 肩膀的黑帶：一圈貼著身體表面的球殼，邊緣乾淨
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.115 * 1.012, 48, 24, 0, Math.PI * 2, Math.PI * 0.16, Math.PI * 0.24), mat(PET_BLACK));
+      b.position.set(0, 0.115, -0.015); b.scale.set(1.02 * fat, 1.05, 0.95 * fat); b.userData.noOL = 1; b.castShadow = true; body.add(b);
+    }
     // 頭
     head.position.set(0, kind === "hamster" ? 0.255 : 0.285, 0.03);
     ell(R, L.c, 0, 0, 0, kind === "hamster" ? 1.15 : 1.12, 0.95, 1, head, 36);
@@ -580,7 +584,7 @@ function makePet(kind, ps, pm) {
     } else if (kind === "bunny") {
       [-1, 1].forEach((sd) => ell(0.024, L.w, sd * 0.016, -0.04, 0.096, 1, 0.85, 0.75, head));
     }
-    if (kind === "panda") [-1, 1].forEach((sd) => { const pt = patch(0.032, PET_BLACK, sd * 0.045, fy - 0.004, 0.088, 0.85, 1.15, 0.5, head); pt.rotation.z = sd * 0.5; });
+    if (kind === "panda") [-1, 1].forEach((sd) => { const pt = patch(0.031, PET_BLACK, sd * 0.046, fy - 0.006, 0.092, 0.82, 1.22, 0.42, head); pt.rotation.z = sd * 0.62; pt.rotation.y = sd * 0.32; });
     // 眼睛、鼻子、嘴、腮紅
     [-1, 1].forEach((sd) => { const e = petEye(head, sd * 0.045, fy, fz + (kind === "panda" ? 0.012 : 0), L, kind === "panda" ? 0.75 : 1); e.rotation.y = sd * 0.32; eyes.push(e); });
     const dog = kind === "shiba" || kind === "corgi" || kind === "fox" || kind === "poodle";
@@ -652,6 +656,15 @@ function makePet(kind, ps, pm) {
     }
   }
   g.userData.tail = tail; g.userData.body = body; g.userData.head = head; g.userData.eyes = eyes; g.userData.poms = poms;
+  // 專注完成時的笑臉：眼睛變成 ^^、嘴巴張開（平常藏著）
+  const joy = new THREE.Group(); joy.visible = false; head.add(joy);
+  eyes.forEach((e) => { const a = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0048, 6, 14, Math.PI), mat(PET_INK)); a.position.copy(e.position); a.position.y -= 0.004; a.rotation.y = e.rotation.y; joy.add(a); });
+  if (kind !== "chick") {
+    const dog = kind === "shiba" || kind === "corgi" || kind === "fox" || kind === "poodle";
+    const my = (dog ? -0.028 : -0.024) - 0.024, mz = (dog ? 0.122 : 0.11) - 0.008;
+    ell(0.015, "#8a3038", 0, my, mz, 1, 0.85, 0.4, joy, 12); ell(0.009, "#f2848e", 0, my - 0.005, mz + 0.004, 1, 0.7, 0.4, joy, 10);
+  }
+  g.userData.joy = joy;
   if (ps === 0 || ps === 1) petStage(g, kind, ps);
   petOutline(g);
   // 頭上的表情泡泡（休息時玩耍、專注時睡覺）
@@ -735,6 +748,40 @@ function petScarf(g, y, z, r, k) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.016, 6, 16), mat("#e0564a")); ring.rotation.x = Math.PI / 2 - 0.35; sc.add(ring);
   const tri = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 3), mat("#e0564a")); tri.rotation.x = Math.PI; tri.rotation.y = Math.PI / 6; tri.position.set(0, -0.04, r * 0.95); sc.add(tri);
   sc.position.set(0, y, z); sc.scale.setScalar(k); g.add(sc);
+}
+
+/* 專注完成的慶祝：寵物跳三下、中間轉一圈、瞇眼笑，頭上噴出星星和愛心。讀書房和自己的家共用 */
+const CELEB_LEN = 5.5;
+let celebAt = -1;
+function petCelebrate() { celebAt = performance.now() / 1000; }
+// 慶祝進行到哪裡（0～1），沒在慶祝就是 -1；每隻寵物用 lag 錯開一點點
+function celebK(lag) { if (celebAt < 0) return -1; const k = (performance.now() / 1000 - celebAt - (lag || 0)) / CELEB_LEN; return k >= 0 && k < 1 ? k : -1; }
+function petJoy(P, on) {
+  const U = P.userData; if (U.joyOn === on) return; U.joyOn = on;
+  if (U.eyes) U.eyes.forEach((e) => { e.visible = !on; });
+  if (U.joy) U.joy.visible = on;
+}
+const BURST_STAR = new THREE.OctahedronGeometry(0.024), BURST_HEART = (() => {
+  const s = new THREE.Shape(); s.moveTo(0, -0.02); s.bezierCurveTo(-0.03, 0, -0.022, 0.024, 0, 0.012); s.bezierCurveTo(0.022, 0.024, 0.03, 0, 0, -0.02);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2 }); g.center(); return g;
+})();
+function petYay(P, k, s) {
+  const U = P.userData;
+  if (!U.burst) {
+    U.burst = new THREE.Group(); P.add(U.burst);
+    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(i % 2 ? BURST_HEART : BURST_STAR, mat(i % 2 ? "#f07a8a" : "#f2c94c", { emissive: i % 2 ? "#5a1a22" : "#5a4000" })); U.burst.add(m); }
+  }
+  const bk = Math.min(1, k / 0.7);
+  U.burst.visible = k < 0.7;
+  U.burst.children.forEach((b, i) => {
+    const a = (i / 8) * Math.PI * 2 + k * 1.5, r = 0.06 + bk * 0.32;
+    b.position.set(Math.cos(a) * r, 0.42 + Math.sin(bk * Math.PI) * 0.22 + bk * 0.08, Math.sin(a) * r);
+    b.scale.setScalar(Math.max(0.01, 1.2 - bk)); b.rotation.y = s * 5;
+  });
+  if (U.tail) U.tail.rotation.z = Math.sin(s * 18) * 0.9;
+  const y = Math.abs(Math.sin(k * Math.PI * 6)) * 0.15 * (1 - k * 0.5);
+  const spin = k > 0.33 && k < 0.6 ? ((k - 0.33) / 0.27) * Math.PI * 2 : 0;
+  return { y, spin };
 }
 
 /* ===== 書桌上的東西 ===== */
@@ -2882,7 +2929,8 @@ function animChar(st, dt, now) {
     if (U.seed == null) { let h = 7; for (let k = 0; k < st.m.id.length; k++) h = (h * 31 + st.m.id.charCodeAt(k)) % 997; U.seed = h; }
     // 每 6 秒換一個動作；每個人的寵物節奏錯開
     const segT = s + U.seed * 0.37, seg = Math.floor(segT / 6), segK = segT / 6 - seg;
-    const act = !petPlay ? "sleep" : st.mode === "walk" ? "follow" : PET_ACTS[(seg + U.seed) % PET_ACTS.length];
+    const cel = celebK((U.seed % 5) * 0.08);
+    const act = cel >= 0 && st.mode !== "walk" ? "yay" : !petPlay ? "sleep" : st.mode === "walk" ? "follow" : PET_ACTS[(seg + U.seed) % PET_ACTS.length];
     let ry = st.ry, y = 0, rz = 0, wagF = 3, wagA = 0.5;
     if (act === "circle") {
       // 繞著主人跑一圈
@@ -2896,7 +2944,9 @@ function animChar(st, dt, now) {
       else if (act === "spin") ry += segK * Math.PI * 4;
       else if (act === "wag") { rz = Math.sin(s * 8) * 0.12; wagF = 14; wagA = 0.8; }
       else if (act === "beg") { P.rotation.x = -0.35; y = 0.03; }
+      else if (act === "yay") { const r = petYay(P, cel, s); y = r.y; ry += r.spin; }
     }
+    petJoy(P, act === "yay"); if (U.burst && act !== "yay") U.burst.visible = false;
     if (act !== "beg") P.rotation.x = 0;
     if (act === "sleep") { wagF = 0.8; wagA = 0.15; }
     P.position.x += (tx - P.position.x) * Math.min(1, dt * (act === "circle" ? 6 : 2.5));
@@ -2904,10 +2954,10 @@ function animChar(st, dt, now) {
     P.position.y = y; P.rotation.z = rz;
     let dr = ry - (U.ry != null ? U.ry : ry); dr = Math.atan2(Math.sin(dr), Math.cos(dr)); U.ry = (U.ry != null ? U.ry : ry) + dr * Math.min(1, dt * (act === "spin" ? 20 : 6));
     P.rotation.y = U.ry;
-    U.tail.rotation.z = Math.sin(s * wagF) * wagA;
+    if (act !== "yay") U.tail.rotation.z = Math.sin(s * wagF) * wagA;
     // 表情泡泡：每段開頭冒 2.5 秒；難過時改冒眼淚；專注時偶爾打呼
     const ik = U.pm === "sad" && act !== "follow" ? "sad" : act === "follow" ? "" : act;
-    const show = ik && (act === "sleep" ? segK > 0.55 : segK < 0.42);
+    const show = ik && (act === "yay" ? cel < 0.85 : act === "sleep" ? segK > 0.55 : segK < 0.42);
     U.icon.visible = !!show;
     if (show) { if (U.iconK !== ik) { U.icon.material.map = petIconTex(ik); U.icon.material.needsUpdate = true; U.iconK = ik; } U.icon.position.y = 0.66 + Math.sin(s * 4) * 0.02; }
     if (c.cat.userData.spark) c.cat.userData.spark.rotation.y = s * 2;
@@ -3162,6 +3212,6 @@ function proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r
 // 自己的角色正在走動、離開座位或做動作（對話、喝咖啡…）：座位專注時間先暫停
 function meBusy() { const st = Object.values(chars).find((c) => c.m.me); if (!st) return false; return st.mode !== "sit" || !!(st.emo && performance.now() - st.emoT0 < 3000); }
 function meState() { const st = Object.values(chars).find((c) => c.m.me); return st ? { mode: st.mode, spot: st.spot, pose: SPOTS[st.spot] ? SPOTS[st.spot].pose : "", x: +st.pos.x.toFixed(2), z: +st.pos.z.toFixed(2) } : null; }
-window.KaidaScene3D = { seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), setBreak: (b) => { petPlay = !!b; }, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
+window.KaidaScene3D = { seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
 window.dispatchEvent(new Event("kaida3d-ready"));
-export { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt };
+export { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt, petCelebrate, celebK, petYay, petJoy };
