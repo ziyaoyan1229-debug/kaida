@@ -95,8 +95,8 @@
     var bad = {}; CLASH.forEach(function (c) { if (c.indexOf(id) >= 0) c.forEach(function (x) { bad[x] = 1; }); });
     return list.filter(function (x) { return !bad[x]; }).concat(id).join(" ");
   }
-  // 成長：寵物在 10、50、100 小時各長大一階
-  var PET_STAGES = [0, 10, 50, 100], PET_SCALE = [.72, .86, 1, 1.12];
+  // 成長：幼年、少年（10 小時）、成年（50 小時）三階段，靠體型大小區分
+  var PET_STAGES = [0, 10, 50], PET_SCALE = [.6, .8, 1];
   function growth(min) {
     var h = (min || 0) / 60, st = 0;
     PET_STAGES.forEach(function (x, i) { if (h >= x) st = i; });
@@ -387,6 +387,7 @@
   }
   // ps：成長階段（0～3，沒給就是一般大小）；pm：心情 sad / happy
   function pet(kind, x, y, ps, pm) {
+    if (ps > 2) ps = 2;
     var sc = PET_SCALE[ps != null ? ps : 2];
     var g = '<g class="cat" transform="translate(' + x + ' ' + y + ') scale(' + sc + ')"><ellipse cx="1" cy="0" rx="' + (kind === "chick" || kind === "hamster" ? 6.6 : 9.5) + '" ry="' + (kind === "chick" || kind === "hamster" ? 1.6 : 2.1) + '" fill="rgba(60,40,20,.18)"/>', pre = g.length;
     if (kind === "cat") g += catPet("#f0a052", "#d07a32", "#9a5420", "#fff1de", "#7a8a3a", true);
@@ -431,10 +432,8 @@
         petEyes(-4.9, .5, -14.9, .95, "#c87a2a") + petBlush(-7, 2.6, -12.6) +
         '<ellipse cx="-2.2" cy="-9.8" rx="1.1" ry=".8" fill="' + INK + '"/><circle cx="-2.5" cy="-10.1" r=".3" fill="#fff" opacity=".8"/>';
     }
-    if (ps === 0 || ps === 1) g = g.slice(0, pre) + petStage(kind, ps, g.slice(pre));
-    // 進化後頭上一顆閃亮星星；難過掉一滴淚；開心冒愛心
-    if (ps === 3) g += '<path class="spark" d="M-2 -31 l1.3 2.6 2.8 .4 -2 2 .5 2.8 -2.6 -1.4 -2.6 1.4 .5 -2.8 -2 -2 2.8 -.4 Z" fill="#f2c94c" stroke="#c9952a" stroke-width=".4"/>';
-    if (pm === "sad") g += '<path d="M-7.4 -13.4 q-1.4 2.4 0 3.2 q1.4 -.8 0 -3.2 Z" fill="#7fb7e6" stroke="#4a86c0" stroke-width=".3"/><path d="M-5.6 -9.6 q1.6 -1 3.2 0" stroke="#5a3a2a" stroke-width=".5" fill="none"/>';
+    // 難過掉一滴淚；開心冒愛心
+    if (pm === "sad") g += '<path d="M-7 -17.2 l2.4 -.9 M2.6 -17.2 l-2.4 -.9" stroke="#3a2a24" stroke-width=".6" stroke-linecap="round"/><path d="M-3.4 -9.4 q1.2 -.9 2.4 0" stroke="#3a2a24" stroke-width=".5" fill="none" stroke-linecap="round"/>';
     if (pm === "happy") g += '<path class="heart" d="M5 -25 c-1.6 -2.4 -4.6 -.6 -2.6 1.8 l2.6 2.6 2.6 -2.6 c2 -2.4 -1 -4.2 -2.6 -1.8 Z" fill="#f07a8a" stroke="#c9505f" stroke-width=".4"/>';
     return g + '</g>';
   }

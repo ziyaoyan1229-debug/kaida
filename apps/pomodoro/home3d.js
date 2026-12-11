@@ -2,7 +2,7 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt, petCelebrate, celebK, petYay, petJoy } from "./scene3d.js?v=20261211a"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt, petCelebrate, celebK, petYay, petJoy, petSad } from "./scene3d.js?v=20261211b"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
 
 const T = 0.5, GW = 10, GD = 8; // 一格 0.5，房間 10 × 8 格
 const W = GW * T, D = GD * T;
@@ -1138,9 +1138,9 @@ function animPerson(st, dt, s, wander) {
     if (mv) P.rotation.y = Math.atan2(tx - P.position.x, tz - P.position.z); else if (!st.petBed) P.rotation.y = rot;
     // 在家讀完一整輪：寵物跳起來慶祝（在窩裡的也一樣）
     const cel = celebK(0);
-    petJoy(P, cel >= 0);
+    petJoy(P, cel >= 0); petSad(P, s, cel < 0 && P.userData.pm === "sad");
     if (cel >= 0) { const r = petYay(P, cel, s); P.position.y = ty + r.y; if (P.userData.celBase == null) P.userData.celBase = P.rotation.y; if (!mv) P.rotation.y = (st.petBed ? P.userData.celBase : rot) + r.spin; }
-    else { P.userData.celBase = null; if (P.userData.burst) P.userData.burst.visible = false; if (P.userData.tail) P.userData.tail.rotation.z = Math.sin(s * (st.petBed ? 1 : 6)) * (st.petBed ? 0.15 : 0.5); }
+    else { P.userData.celBase = null; if (P.userData.burst) P.userData.burst.visible = false; if (P.userData.tail && P.userData.pm !== "sad") P.userData.tail.rotation.z = Math.sin(s * (st.petBed ? 1 : 6)) * (st.petBed ? 0.15 : 0.5); }
   }
 }
 // 點地板的漣漪：兩圈往外擴散、慢慢變淡，表示要走到這裡
