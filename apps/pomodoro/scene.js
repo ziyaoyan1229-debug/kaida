@@ -24,7 +24,7 @@
     { id: "glasses", slot: "face", price: 4, zh: "圓框眼鏡", en: "Round glasses", color: "#4a3a2c" },
     { id: "scarf", slot: "neck", price: 4, zh: "紅圍巾", en: "Red scarf", color: "#c2453b" },
     { id: "phones", slot: "ears", price: 6, zh: "耳機", en: "Headphones", color: "#5a6b7a" },
-    { id: "cat", slot: "pet", price: 48, zh: "小貓夥伴", en: "Kitten buddy", color: "#e3a35b" },
+    { id: "cat", slot: "pet", price: 12, zh: "小貓夥伴", en: "Kitten buddy", color: "#e3a35b" },
     { id: "cardigan", slot: "top", price: 5, zh: "米色開襟衫", en: "Oat cardigan", color: "#e6d3b3", open: "#f8f4ec" },
     { id: "plaid", slot: "top", price: 6, zh: "格紋襯衫", en: "Plaid shirt", color: "#c8574a", plaid: "#8a3a32" },
     { id: "sport", slot: "top", price: 6, zh: "運動外套", en: "Track jacket", color: "#3f6f6a", zip: "#f3efe6" },
