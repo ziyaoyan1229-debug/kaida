@@ -475,7 +475,7 @@ function petTube(pts, r, m, p, end) {
 }
 // 眼睛：有顏色的眼珠＋黑瞳孔＋兩點白色高光
 function petEye(head, x, y, z, L, big) {
-  const e = new THREE.Group(); e.position.set(x, y, z); e.userData.eye = 1; head.add(e);
+  const e = new THREE.Group(); e.position.set(x, y, z); e.userData.eye = 1; e.userData.noOLTree = 1; head.add(e);
   const k = big || 1;
   ell(0.021 * k, L.iris, 0, 0, 0, 0.85, 1.1, 0.45, e, 12);
   ell(0.013 * k, PET_INK, 0, -0.002, 0.006, 0.9, 1.05, 0.45, e, 10);
@@ -666,7 +666,7 @@ function makePet(kind, ps, pm) {
   }
   g.userData.joy = joy;
   if (ps === 0 || ps === 1) petStage(g, kind, ps);
-  petOutline(g);
+  petOutline(g, ps);
   // 頭上的表情泡泡（休息時玩耍、專注時睡覺）
   const ic = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); ic.scale.set(0.24, 0.24, 1); ic.position.set(0, 0.66, 0); ic.visible = false; g.add(ic);
   g.userData.icon = ic; g.userData.pm = pm;
@@ -685,24 +685,33 @@ function makePet(kind, ps, pm) {
 
 // 寵物的描邊：每個零件往外沿法線推一層背面黑殼，厚度用世界單位算（扣掉零件自己的縮放），
 // 不會像照外框盒放大那樣偏移、在轉動時露出黑塊
-const PET_OL_M = new THREE.MeshBasicMaterial({ color: 0x2a1d16, side: THREE.BackSide });
-PET_OL_M.onBeforeCompile = (sh) => {
-  sh.uniforms.olT = { value: 0.009 };
+// 幼年、少年整隻比較小，描邊跟著變細，不然線條會顯得很粗
+const PET_OL_T = [0.0058, 0.0072, 0.009, 0.0095], PET_OL_MS = {};
+function petOLMat(ps) {
+  const k = ps != null ? ps : 2; if (PET_OL_MS[k]) return PET_OL_MS[k];
+  const m = new THREE.MeshBasicMaterial({ color: 0x2a1d16, side: THREE.BackSide });
+  m.onBeforeCompile = (sh) => {
+  sh.uniforms.olT = { value: PET_OL_T[k] };
   sh.vertexShader = "uniform float olT;\n" + sh.vertexShader.replace("#include <begin_vertex>",
     "vec3 transformed = vec3(position);\nvec3 olS = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));\ntransformed += normalize(normal) * olT / olS;");
-};
-function petOutline(g) {
+  };
+  m.customProgramCacheKey = () => "petol" + k;
+  return (PET_OL_MS[k] = m);
+}
+function petOutline(g, ps) {
+  const OLM = petOLMat(ps), olT = PET_OL_T[ps != null ? ps : 2];
   const list = [];
   g.updateMatrixWorld(true);
   const ws = new THREE.Vector3();
-  g.traverse((o) => { if (o.isMesh && o.visible && !o.userData.noOL && !o.material.transparent && !o.userData.outline) list.push(o); });
+  const skip = (o) => { for (let p = o; p && p !== g; p = p.parent) if (p.userData.noOLTree) return true; return false; };
+  g.traverse((o) => { if (o.isMesh && o.visible && !o.userData.noOL && !o.material.transparent && !o.userData.outline && !skip(o)) list.push(o); });
   list.forEach((o) => {
     const gm = o.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere();
     o.getWorldScale(ws);
     if (gm.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) < 0.026) return; // 眼睛、鼻子這些小東西不描
     const cone = gm.type === "ConeGeometry";
-    const e = new THREE.Mesh(gm, cone ? OUTLINE_M : PET_OL_M); e.castShadow = false; e.receiveShadow = false; e.userData.outline = true; e.userData.noOL = 1;
-    if (cone) { const pr = gm.parameters, k = 0.009 / Math.max(ws.x, ws.z) / pr.radius; e.scale.set(1 + k, 1 + 0.012 / ws.y / pr.height, 1 + k * 1.6); }
+    const e = new THREE.Mesh(gm, cone ? OUTLINE_M : OLM); e.castShadow = false; e.receiveShadow = false; e.userData.outline = true; e.userData.noOL = 1;
+    if (cone) { const pr = gm.parameters, k = olT / Math.max(ws.x, ws.z) / pr.radius; e.scale.set(1 + k, 1 + olT * 1.3 / ws.y / pr.height, 1 + k * 1.6); }
     o.add(e);
   });
   // 之後角色的 outline() 不要再描一次
@@ -715,9 +724,13 @@ function petStage(g, kind, ps) {
   U.eyes.forEach((e) => e.scale.multiplyScalar(baby ? 1.3 : 1.12));
   if (kind === "chick") {
     if (baby) {
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), mat("#fbf6ea", { side: THREE.DoubleSide }));
-      shell.position.y = 0.11; body.add(shell);
-      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, t = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.05, 4), mat("#fbf6ea")); t.position.set(Math.sin(a) * 0.14, 0.13, Math.cos(a) * 0.14); body.add(t); }
+      // 蛋殼：下半顆殼＋一圈往外翻的薄碎片，不描邊
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.15, 40, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), mat("#fbf6ea", { side: THREE.DoubleSide }));
+      shell.position.y = 0.11; shell.castShadow = true; body.add(shell);
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2, tth = new THREE.Mesh(new THREE.ConeGeometry(0.024, i % 2 ? 0.04 : 0.055, 3), mat("#fbf6ea"));
+        tth.scale.z = 0.22; tth.position.set(Math.sin(a) * 0.148, 0.125, Math.cos(a) * 0.148); tth.rotation.y = a; tth.rotation.x = 0.18; tth.userData.noOL = 1; body.add(tth);
+      }
       body.traverse((o) => { if (o.userData.wing) o.visible = false; });
       U.tail.visible = false; if (U.tuft) U.tuft.scale.setScalar(0.7);
     } else if (U.tuft) U.tuft.scale.setScalar(1.4);
@@ -733,10 +746,10 @@ function petStage(g, kind, ps) {
     U.tail.scale.multiplyScalar(0.7);
     // 奶嘴
     const pc = new THREE.Group();
-    const sh = cyl(0.03, 0.03, 0.01, "#7fc4e8", 0, 0, 0, pc); sh.rotation.x = Math.PI / 2;
-    const rg = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.005, 6, 12), mat("#f2a0b4")); rg.position.z = 0.01; pc.add(rg);
+    const sh = ell(0.03, "#7fc4e8", 0, 0, 0, 1, 0.8, 0.3, pc, 28);
+    const rg = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.005, 10, 24), mat("#f2a0b4")); rg.position.z = 0.01; pc.add(rg);
     sph(0.008, "#f2a0b4", 0, 0, 0.004, pc, 8, 6);
-    pc.position.set(0, -0.045, 0.118); head.add(pc);
+    pc.position.set(0, -0.045, 0.118); pc.userData.noOLTree = 1; head.add(pc);
   } else {
     petScarf(body, neck - 0.005, 0.0, 0.092, 1);
     if (kind === "panda") { const b = cyl(0.011, 0.011, 0.24, "#7ab05a", 0.07, 0.13, 0.12, body); b.rotation.z = 0.5; [0.04, 0.1].forEach((y) => { const l = sph(0.024, "#8cc46a", 0.07 + y * 0.5, 0.13 + y, 0.12, body, 6, 4); l.scale.set(1.6, 0.4, 0.8); }); }
@@ -745,8 +758,8 @@ function petStage(g, kind, ps) {
 // 少年的紅色領巾：繞脖子一圈＋前面一個三角
 function petScarf(g, y, z, r, k) {
   const sc = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.016, 6, 16), mat("#e0564a")); ring.rotation.x = Math.PI / 2 - 0.35; sc.add(ring);
-  const tri = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 3), mat("#e0564a")); tri.rotation.x = Math.PI; tri.rotation.y = Math.PI / 6; tri.position.set(0, -0.04, r * 0.95); sc.add(tri);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.016, 12, 32), mat("#e0564a")); ring.rotation.x = Math.PI / 2 - 0.35; sc.add(ring);
+  const tri = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 3), mat("#e0564a")); tri.scale.z = 0.45; tri.rotation.x = Math.PI; tri.rotation.y = Math.PI / 6; tri.position.set(0, -0.04, r * 0.95); sc.add(tri);
   sc.position.set(0, y, z); sc.scale.setScalar(k); g.add(sc);
 }
 
