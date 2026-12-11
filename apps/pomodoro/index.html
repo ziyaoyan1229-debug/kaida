@@ -151,6 +151,7 @@
   .fcats button[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
   .grow { display: flex; gap: 14px; align-items: center; }
   .grow-pet { width: 76px; height: 90px; flex: none; }
+  .grow-pet.want { filter: brightness(0) opacity(.18); }
   .grow-b { flex: 1; min-width: 0; }
   .grow-b p { margin: 6px 0 0; }
   .grow-lv { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -902,13 +903,13 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261209d"></script>
-<script src="net.js?v=20261209d"></script>
-<script src="music.js?v=20261209d"></script>
-<script type="module" src="scene3d.js?v=20261209d" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261209d"></script>
-<script src="books.js?v=20261209d"></script>
-<script type="module" src="account.js?v=20261209d"></script>
+<script src="scene.js?v=20261211g"></script>
+<script src="net.js?v=20261211g"></script>
+<script src="music.js?v=20261211g"></script>
+<script type="module" src="scene3d.js?v=20261211g" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261211g"></script>
+<script src="books.js?v=20261211g"></script>
+<script type="module" src="account.js?v=20261211g"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -954,8 +955,8 @@
       "st.week": "最近 7 天（分鐘）", "st.weektotal": "這 7 天一共專注 {m} 分鐘，完成 {p} 顆番茄",
       "st.notes": "休息時留的話", "st.nonotes": "還沒有留言。下次休息時寫一句給自己吧。",
       "st.privacy": "紀錄只存在這個瀏覽器裡，不會上傳。換手機或清除瀏覽資料就會不見。",
-      "g.h": "我的成長", "g.tot": "累積專注 {h}", "g.stage0": "寶寶", "g.stage1": "小朋友", "g.stage2": "長大了", "g.stage3": "進化",
-      "g.next": "再讀 {h} 小時，{p}就會長大", "g.max": "{p}已經進化到最終型態了", "g.noPet": "到商店領養一隻寵物，牠會跟著你的讀書時數長大。",
+      "g.h": "我的成長", "g.tot": "累積專注 {h}", "g.stage0": "幼年", "g.stage1": "少年", "g.stage2": "成年",
+      "g.next": "再讀 {h} 小時，{p}就會長大", "g.max": "{p}已經長大成年了", "g.noPet": "到商店領養一隻寵物，牠會跟著你的讀書時數長大。", "g.wantPet": "再存 {n} 顆番茄種子（大約讀 {h} 小時），就能領養{p}", "g.canPet": "種子夠了！到商店把{p}帶回家吧",
       "pet.up": "🎉 {p}長大了：{s}！",
       "lock.focus": "專注中不能逛商店或換裝，休息時再來", "feed.btn": "🍖 用 {n} 顆種子換飼料", "feed.done": "{p}吃得好開心", "feed.poor": "番茄種子不夠，讀完一輪再來餵{p}",
       "feed.sadQuit": "這一輪只記錄已經專注的部分，{p}有點難過。下次讀完一整輪牠就會開心起來。", "feed.happyAgain": "讀完一整輪，{p}又開心起來了",
@@ -1062,8 +1063,8 @@
       "st.week": "Last 7 days (minutes)", "st.weektotal": "{m} focus minutes and {p} pomodoros in the last 7 days",
       "st.notes": "Break notes", "st.nonotes": "No notes yet. Leave yourself one on your next break.",
       "st.privacy": "Your stats stay in this browser and are never uploaded. They're gone if you switch phones or clear browser data.",
-      "g.h": "My growth", "g.tot": "{h} of focus in total", "g.stage0": "Baby", "g.stage1": "Kid", "g.stage2": "Grown", "g.stage3": "Evolved",
-      "g.next": "{h} more hours until {p} grows", "g.max": "{p} has reached its final form", "g.noPet": "Adopt a pet in the shop and it will grow with your study hours.",
+      "g.h": "My growth", "g.tot": "{h} of focus in total", "g.stage0": "Baby", "g.stage1": "Junior", "g.stage2": "Adult",
+      "g.next": "{h} more hours until {p} grows", "g.max": "{p} is all grown up", "g.noPet": "Adopt a pet in the shop and it will grow with your study hours.", "g.wantPet": "{n} more seeds (about {h} h of focus) and you can adopt a {p}", "g.canPet": "You have enough seeds! Adopt a {p} in the shop",
       "pet.up": "🎉 {p} grew up: {s}!",
       "lock.focus": "No shopping or dressing up during focus. Come back on your break.", "feed.btn": "🍖 Trade {n} seeds for food", "feed.done": "{p} loved it", "feed.poor": "Not enough seeds. Finish a round, then feed {p}.",
       "feed.sadQuit": "Only the focused part was logged, and {p} looks a little sad. Finish a full round next time to cheer it up.", "feed.happyAgain": "A full round done, {p} is happy again",
@@ -1786,7 +1787,8 @@
           if (data.opts.notify) K.notify(t("n.focusTitle"), t("n.focusBody", { room: roomName(), m: r.focus }));
         } else {
           if (data.opts.sound && !data.opts.mute) K.chime("end");
-          if (session.credited < p.start) K.toast(t("s.ackNeed")); else if (!res.finished) K.toast(t(Object.keys(data.friends).length ? "toast.doneShare" : "toast.done", { m: r.brk }));
+          if (session.credited < p.start) K.toast(t("s.ackNeed")); else if (window.KaidaScene3D && window.KaidaScene3D.celebrate) window.KaidaScene3D.celebrate(r.focus);
+          if (session.credited >= p.start && !res.finished) K.toast(t(Object.keys(data.friends).length ? "toast.doneShare" : "toast.done", { m: r.brk }));
           qi++; renderQuotes();
           if (data.opts.notify) K.notify(t("n.breakTitle"), t("n.breakBody", { m: r.brk }));
         }
@@ -2490,10 +2492,13 @@
     mottoEdit = a === "edit"; renderMotto();
   });
   function renderGrowth() {
-    var tot = myTotal(), gr = S.growth(tot), h = tot / 60, pk = data.look.pet, from = [0, 10, 50, 100][gr.stage];
+    var tot = myTotal(), gr = S.growth(tot), h = tot / 60, pk = data.look.pet, from = [0, 10, 50][gr.stage];
     var pct = gr.next ? Math.round(Math.min(1, (h - from) / (gr.next - from)) * 100) : 100;
-    var pet = pk && !ranAway() ? '<svg class="grow-pet" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(pk, 0, 0, gr.stage, myMood()) + '</svg>' : "";
-    var note = !pk ? t("g.noPet") : ranAway() ? t("pet.away", { p: petName() }) : hungryDays() >= 3 ? t("pet.hungry", { p: petName(), d: hungryDays() }) : gr.next ? t("g.next", { h: Math.max(0.1, Math.ceil((gr.next - h) * 10) / 10), p: petName() }) : t("g.max", { p: petName() });
+    // 還沒有寵物：顯示一隻剪影，告訴玩家還差多少種子就能領養最便宜的那隻
+    var want = null; if (!pk) S.ITEMS.forEach(function (it) { if (it.slot === "pet" && data.owned.indexOf(it.id) < 0 && (!want || it.price < want.price)) want = it; });
+    var pet = pk && !ranAway() ? '<svg class="grow-pet" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(pk, 0, 0, gr.stage, myMood()) + '</svg>' : want ? '<svg class="grow-pet want" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(want.id, 0, 0, 2) + '</svg>' : "";
+    var wn = want ? (K.lang() === "en" ? want.en : want.zh) : "", need = want ? Math.max(0, want.price - data.wood) : 0;
+    var note = !pk && want ? (need ? t("g.wantPet", { n: need, h: Math.ceil(need / 12 * 10) / 10, p: wn }) : t("g.canPet", { p: wn })) : !pk ? t("g.noPet") : ranAway() ? t("pet.away", { p: petName() }) : hungryDays() >= 3 ? t("pet.hungry", { p: petName(), d: hungryDays() }) : gr.next ? t("g.next", { h: Math.max(0.1, Math.ceil((gr.next - h) * 10) / 10), p: petName() }) : t("g.max", { p: petName() });
     document.getElementById("grow").innerHTML = pet + '<div class="grow-b"><div class="grow-lv"><b>' + K.esc(pk ? petName() : hrs(tot)) + '</b>' +
       (pk ? '<span class="grow-st">' + K.esc((petName() !== petKind() ? petKind() + " · " : "") + t("g.stage" + gr.stage)) + '</span><button type="button" class="linkbtn" data-petname="1">✏️ ' + K.esc(t("pet.name")) + '</button>' : "") + '</div>' +
       '<div class="grow-bar" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
@@ -3069,7 +3074,7 @@
     var el = document.getElementById("home-focus"), now = Date.now();
     if (homeFocus && homeFocus.phase === "focus") {
       if (!atStudySet()) { stopHomeFocus(); return; }
-      if (now >= homeFocus.end) { creditHome(homeFocus.cfg.focus * MIN, true, homeFocus.cfg); homeFocus = { phase: "break", end: now + homeFocus.cfg.brk * MIN, cfg: homeFocus.cfg }; if (data.opts.sound && !data.opts.mute) K.chime("end"); }
+      if (now >= homeFocus.end) { creditHome(homeFocus.cfg.focus * MIN, true, homeFocus.cfg); if (H() && H().celebrate) H().celebrate(homeFocus.cfg.focus); homeFocus = { phase: "break", end: now + homeFocus.cfg.brk * MIN, cfg: homeFocus.cfg }; if (data.opts.sound && !data.opts.mute) K.chime("end"); }
     } else if (homeFocus && homeFocus.phase === "break" && now >= homeFocus.end) { homeFocus = null; K.toast(t("h.focusAgain")); }
     var show = current === "home" && !homeVisit && (homeFocus || atStudySet());
     el.hidden = !show; if (!show) return;

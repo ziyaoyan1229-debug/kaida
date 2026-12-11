@@ -182,7 +182,7 @@ let CLASSIC = false;
 // 休息時間：寵物會跟著主人玩、做動作、冒表情；專注時安靜趴在旁邊
 let petPlay = false;
 const PET_ACTS = ["hop", "circle", "spin", "wag", "beg", "hop", "circle"];
-const PET_ICON = { hop: ["♪", "#6a8ad8"], circle: ["♥", "#e5607a"], spin: ["!", "#e0a020"], wag: ["♥", "#e5607a"], beg: ["…", "#8a7a6a"], sleep: ["z", "#7a8aa8"], sad: ["💧", "#5a9ad8"] };
+const PET_ICON = { yay: ["★", "#e8a820"], hop: ["♪", "#6a8ad8"], circle: ["♥", "#e5607a"], spin: ["!", "#e0a020"], wag: ["♥", "#e5607a"], beg: ["…", "#8a7a6a"], sleep: ["z", "#7a8aa8"], sad: ["💧", "#5a9ad8"] };
 const _iconTex = {};
 function petIconTex(k) {
   if (_iconTex[k]) return _iconTex[k];
@@ -290,7 +290,7 @@ const OUTLINE_M = new THREE.MeshBasicMaterial({ color: 0x2a1d16, side: THREE.Bac
 const tmpBox = new THREE.Box3(), tmpSize = new THREE.Vector3();
 function outline(root, t) {
   const list = [];
-  root.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial && !o.material.transparent && !o.material.wireframe) list.push(o); });
+  root.traverse((o) => { if (o.isMesh && !o.userData.noOL && !o.material.isMeshBasicMaterial && !o.material.transparent && !o.material.wireframe) list.push(o); });
   list.forEach((o) => {
     const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
     if (g.boundingSphere.radius < 0.05) return; // 眼睛、嘴巴這些小東西不描
@@ -442,101 +442,450 @@ function makeChar(look) {
 }
 
 /* ===== 寵物 ===== */
-const PET_SCALE = [0.72, 0.86, 1, 1.12];
-function makePet(kind, ps, pm) {
-  const g = new THREE.Group();
-  const col = { cat: "#e3a35b", shiba: "#d9914a", bunny: "#fffdf8", chick: "#f2cc4a", panda: "#fffdf8", fox: "#e07a3a", hamster: "#e8c08a", blackcat: "#3c3842", calico: "#fffaf2", corgi: "#ec9a4e", poodle: "#c98a5a" }[kind] || "#e3a35b";
-  let tail;
-  if (kind === "chick") {
-    const b = sph(0.14, col, 0, 0.14, 0, g); b.scale.set(1, 0.95, 1.05);
-    const bk = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 6), mat("#e0a830")); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.16, 0.15); g.add(bk);
-    [-0.05, 0.05].forEach((x) => { sph(0.015, "#2f2622", x, 0.2, 0.12, g, 6, 6).userData.eye = 1; });
-    tail = sph(0.05, col, 0, 0.18, -0.12, g, 8, 6); tail.scale.set(1, 0.6, 1);
-    [-0.1, 0.1].forEach((x) => { const w = sph(0.06, "#e8bf3a", x * 1.3, 0.13, 0, g, 8, 6); w.scale.set(0.4, 0.8, 1); w.userData.wing = 1; });
-  } else {
-    const c1 = sph(0.13, col, 0, 0.12, 0, g); c1.scale.set(0.9, 0.8, 1.3);
-    const hd = sph(0.1, col, 0, 0.25, 0.14, g);
-    if (kind === "panda") { [-0.06, 0.06].forEach((x) => { sph(0.035, "#2a2620", x, 0.34, 0.12, g, 8, 6); const p2 = sph(0.028, "#2a2620", x * 0.7, 0.26, 0.225, g, 8, 6); p2.scale.set(0.8, 1, 0.5); }); [-0.08, 0.08].forEach((x) => sph(0.05, "#2a2620", x, 0.06, 0.1, g, 8, 6)); c1.scale.set(1, 0.85, 1.25); }
-    else if (kind === "bunny") { [-0.035, 0.035].forEach((x) => { const e = cap(0.025, 0.14, "#fffdf8", g); e.position.set(x, 0.42, 0.12); e.rotation.z = x * 3; const inn = cap(0.012, 0.1, "#f2c4c8", g); inn.position.set(x, 0.42, 0.14); inn.rotation.z = x * 3; e.userData.ear = inn.userData.ear = 1; }); }
-    else if (kind === "hamster") { [-0.06, 0.06].forEach((x) => sph(0.035, "#f2c4c8", x, 0.33, 0.12, g, 8, 6)); c1.scale.set(1, 0.95, 1.1); hd.scale.set(1.1, 1, 1); const bl = sph(0.08, "#fff4e4", 0, 0.1, 0.08, g, 8, 6); bl.scale.set(1, 0.9, 0.8); }
-    else { [-0.05, 0.05].forEach((x) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.035, kind === "fox" ? 0.1 : 0.07, 4), mat(col)); e.position.set(x, 0.35, 0.14); e.userData.ear = 1; g.add(e); }); }
-    if (kind === "fox") { const m2 = sph(0.055, "#fffdf8", 0, 0.22, 0.21, g, 8, 6); m2.scale.set(1.2, 0.8, 0.9); }
-    if (kind === "shiba") { const m2 = sph(0.06, "#fff4e4", 0, 0.22, 0.21, g, 8, 6); m2.scale.set(1.2, 0.8, 0.8); }
-    if (kind === "corgi") { const m2 = sph(0.06, "#fffaf2", 0, 0.22, 0.21, g, 8, 6); m2.scale.set(1.2, 0.8, 0.8); const ch = sph(0.08, "#fffaf2", 0, 0.12, 0.09, g, 8, 6); ch.scale.set(1, 1, 0.8); }
-    if (kind === "calico") { sph(0.05, "#ee9a4a", -0.05, 0.31, 0.13, g, 8, 6); sph(0.045, "#3a3036", 0.05, 0.31, 0.13, g, 8, 6); sph(0.07, "#ee9a4a", 0.06, 0.18, -0.04, g, 8, 6); }
-    if (kind === "poodle") { [[0, 0.34, 0.12, 0.06], [-0.09, 0.22, 0.12, 0.05], [0.09, 0.22, 0.12, 0.05], [0, 0.16, -0.1, 0.07]].forEach((p) => { sph(p[3], "#a46a3c", p[0], p[1], p[2], g, 8, 6).userData.pom = 1; }); }
-    if (kind !== "panda") [-0.04, 0.04].forEach((x) => sph(0.015, kind === "blackcat" ? "#e2b63a" : "#2f2622", x, 0.26, 0.23, g, 6, 6).userData.eye = 1);
-    if (kind === "bunny") { tail = sph(0.05, "#fffdf8", 0, 0.14, -0.17, g, 8, 6); }
-    else if (kind === "shiba") { tail = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.022, 6, 12, Math.PI * 1.5), mat(col)); tail.position.set(0, 0.24, -0.15); tail.rotation.y = Math.PI / 2; g.add(tail); }
-    else if (kind === "panda") { tail = sph(0.03, "#fffdf8", 0, 0.14, -0.16, g, 6, 6); }
-    else if (kind === "hamster") { tail = sph(0.02, col, 0, 0.12, -0.15, g, 6, 6); }
-    else if (kind === "fox") { tail = sph(0.08, col, 0, 0.2, -0.2, g, 10, 8); tail.scale.set(0.8, 0.8, 1.8); tail.rotation.x = -0.5; sph(0.045, "#fffdf8", 0, 0, 0.12, tail, 8, 6); }
-    else { tail = cap(0.025, 0.18, col, g); tail.position.set(0, 0.22, -0.16); tail.rotation.x = -0.6; }
+// 造型照 2D（scene.js 的 pet()）做：坐姿、大頭，有眼睛高光、鼻子、嘴巴、腮紅和各自的花紋配件。
+// 一隻寵物 g 底下分兩組：body（身體、腳、尾巴）和 head（頭和五官），成長階段只要縮放這兩組。
+const PET_SCALE = [0.6, 0.8, 1];
+const PET_LOOK = {
+  cat: { c: "#f0a052", s: "#d07a32", w: "#fff1de", iris: "#7a8a3a", inner: "#f6b9a6", nose: "#e88a8a" },
+  blackcat: { c: "#4a4552", s: "#2e2b34", w: "#666070", iris: "#e8bc3a", inner: "#c98a9a", nose: "#c97a8a" },
+  calico: { c: "#fffaf2", s: "#e6dccc", w: "#fffaf2", iris: "#6a8a3a", inner: "#f6b9b4", nose: "#f08a9a" },
+  shiba: { c: "#e09a52", s: "#bc7234", w: "#fff6e8", iris: "#4a2a1a", inner: "#f2c9a0", nose: "#2f2622" },
+  corgi: { c: "#ec9a4e", s: "#c8763a", w: "#fffaf2", iris: "#4a2a1a", inner: "#f6c4ac", nose: "#2f2622" },
+  poodle: { c: "#c98a5a", s: "#a8703f", w: "#dba47a", iris: "#3a2a1a", inner: "#a8703f", nose: "#2f2622" },
+  bunny: { c: "#fffdf8", s: "#e9e0d2", w: "#fffdf8", iris: "#8a3a4a", inner: "#f6b6c0", nose: "#f08a9a" },
+  fox: { c: "#ee7c3a", s: "#c45a20", w: "#fffdf8", iris: "#c87a2a", inner: "#3a2a24", nose: "#2f2622" },
+  hamster: { c: "#e8c08a", s: "#c89a62", w: "#fff4e4", iris: "#3a2a20", inner: "#f2b8b8", nose: "#d98e9a" },
+  chick: { c: "#f6d04a", s: "#e3b236", w: "#fff4c8", iris: "#3a2a20", inner: "#f08a3a", nose: "#f08a3a" },
+  panda: { c: "#fffdf8", s: "#ebe5da", w: "#fffdf8", iris: "#2a2620", inner: "#2a2620", nose: "#2a2620" },
+};
+const PET_INK = "#2f2622", PET_BLUSH = "#f5a3ab", PET_BLACK = "#2e2a2c";
+// 壓扁的球：大部分零件都是它
+function ell(r, m, x, y, z, sx, sy, sz, p, seg) { const o = sph(r, m, x, y, z, p, seg || 20, seg ? Math.max(6, seg - 4) : 16); o.scale.set(sx, sy, sz); return o; }
+// 花紋、肚子這些貼在身上的色塊不描邊，不然會一圈一圈的黑線
+function patch(r, m, x, y, z, sx, sy, sz, p) { const o = ell(r, m, x, y, z, sx, sy, sz, p, 28); o.userData.noOL = 1; return o; }
+function petCone(r, h, m, x, y, z, rz, p, seg) { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 12), typeof m === "string" ? mat(m) : m); o.position.set(x, y, z); o.rotation.z = rz || 0; o.castShadow = true; p.add(o); return o; }
+// 沿著幾個點長出來的圓管（尾巴）
+function petTube(pts, r, m, p, end) {
+  const cv = new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(v[0], v[1], v[2])));
+  const o = new THREE.Mesh(new THREE.TubeGeometry(cv, 18, r, 8), mat(m)); o.castShadow = true; p.add(o);
+  const a = pts[0], b = pts[pts.length - 1];
+  sph(r, m, a[0], a[1], a[2], p, 8, 6);
+  if (end !== false) sph(r * 1.05, end || m, b[0], b[1], b[2], p, 10, 8);
+  return o;
+}
+// 眼睛：有顏色的眼珠＋黑瞳孔＋兩點白色高光
+function petEye(head, x, y, z, L, big) {
+  const e = new THREE.Group(); e.position.set(x, y, z); e.userData.eye = 1; e.userData.noOLTree = 1; head.add(e);
+  const k = big || 1;
+  ell(0.021 * k, L.iris, 0, 0, 0, 0.85, 1.1, 0.45, e, 12);
+  ell(0.013 * k, PET_INK, 0, -0.002, 0.006, 0.9, 1.05, 0.45, e, 10);
+  sph(0.0065 * k, "#ffffff", -0.006 * k, 0.008 * k, 0.011, e, 8, 6);
+  sph(0.003 * k, "#ffffff", 0.006 * k, -0.007 * k, 0.011, e, 6, 4);
+  return e;
+}
+// 小小的 ω 嘴
+function petMouth(head, y, z, w) {
+  [-1, 1].forEach((sd) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.011 * (w || 1), 0.0032, 4, 10, Math.PI), mat(PET_INK)); m.rotation.z = Math.PI; m.position.set(sd * 0.011 * (w || 1), y, z); m.userData.mouth = 1; head.add(m); });
+}
+function petEars(head, kind, L) {
+  const ears = [];
+  if (kind === "bunny") {
+    [-1, 1].forEach((sd) => {
+      const e = new THREE.Group(); e.position.set(sd * 0.04, 0.085, -0.01); e.rotation.z = -sd * 0.18; e.rotation.x = -0.12; head.add(e);
+      const o = cap(0.027, 0.13, L.c, e); o.position.y = 0.09; o.scale.z = 0.7;
+      const i = cap(0.014, 0.1, L.inner, e); i.position.set(0, 0.09, 0.014); i.scale.z = 0.4; i.userData.noOL = 1;
+      e.userData.ear = 1; ears.push(e);
+    });
+  } else if (kind === "hamster" || kind === "panda") {
+    [-1, 1].forEach((sd) => {
+      const e = new THREE.Group(); e.position.set(sd * 0.078, 0.08, -0.01); head.add(e);
+      ell(0.034, kind === "panda" ? PET_BLACK : L.c, 0, 0, 0, 1, 1, 0.55, e, 28);
+      if (kind === "hamster") patch(0.021, L.inner, 0, 0, 0.01, 1, 1, 0.5, e);
+      e.userData.ear = 1; ears.push(e);
+    });
+  } else if (kind !== "chick" && kind !== "poodle") {
+    const big = kind === "corgi" ? 1.35 : kind === "fox" ? 1.3 : kind === "shiba" ? 1.05 : 1;
+    [-1, 1].forEach((sd) => {
+      const e = new THREE.Group(); e.position.set(sd * 0.066, 0.078, -0.012); e.rotation.z = -sd * (kind === "corgi" ? 0.32 : 0.4); head.add(e);
+      const h = 0.085 * big;
+      const o = petCone(0.042 * big, h, L.c, 0, h / 2, 0, 0, e); o.scale.z = 0.6;
+      const i = petCone(0.026 * big, h * 0.66, L.inner, 0, h * 0.4, 0.013, 0, e); i.scale.z = 0.35; i.userData.noOL = 1;
+      if (kind === "fox") { const t = petCone(0.042 * big * 0.36, h * 0.36, PET_BLACK, 0, h * 0.82, 0, 0, e); t.scale.z = 0.62; }
+      if (kind === "calico") o.material = mat(sd < 0 ? "#ee9a4a" : "#3a3036");
+      e.userData.ear = 1; ears.push(e);
+    });
   }
-  g.userData.tail = tail;
-  if (ps === 0 || ps === 1) petStage(g, kind, ps, tail);
+  return ears;
+}
+function makePet(kind, ps, pm) {
+  if (!PET_LOOK[kind]) kind = "cat";
+  const L = PET_LOOK[kind], g = new THREE.Group();
+  const body = new THREE.Group(), head = new THREE.Group(); g.add(body); g.add(head);
+  const eyes = [], poms = [];
+  const R = 0.112;
+  let tail = new THREE.Group(); body.add(tail);
+  if (kind === "chick") {
+    // 小雞：一顆圓滾滾的身體就是頭，翅膀、腳、頭頂三根呆毛
+    ell(0.135, L.c, 0, 0.135, 0, 1, 0.97, 0.98, body, 36);
+    patch(0.08, L.w, 0, 0.1, 0.07, 1, 1, 0.7, body);
+    [-1, 1].forEach((sd) => {
+      const w = ell(0.06, L.s, sd * 0.125, 0.12, -0.01, 0.38, 0.8, 1, body); w.rotation.z = sd * 0.35; w.userData.wing = 1; w.userData.noOL = 1;
+      const f = new THREE.Group(); f.position.set(sd * 0.05, 0.008, 0.06); body.add(f);
+      [-0.4, 0, 0.4].forEach((a) => { const t = cap(0.007, 0.03, "#f08a3a", f); t.rotation.x = Math.PI / 2; t.rotation.y = a; t.position.set(Math.sin(a) * 0.016, 0, Math.cos(a) * 0.016); });
+    });
+    tail.position.set(0, 0.13, -0.12);
+    [-0.35, 0, 0.35].forEach((a) => { const t = petCone(0.02, 0.06, L.s, Math.sin(a) * 0.025, 0.02, -0.01, a, tail, 8); t.rotation.x = -0.9; });
+    head.position.set(0, 0.15, 0);
+    petEye(head, -0.045, 0.012, 0.115, L).rotation.y = -0.3; petEye(head, 0.045, 0.012, 0.115, L).rotation.y = 0.3;
+    eyes.push(...head.children.filter((o) => o.userData.eye));
+    const bk = petCone(0.022, 0.04, "#f08a3a", 0, -0.012, 0.142, 0, head, 10); bk.rotation.x = Math.PI / 2; bk.scale.set(1.3, 1, 0.8);
+    const bk2 = petCone(0.016, 0.026, "#d8702a", 0, -0.025, 0.136, 0, head, 10); bk2.rotation.x = Math.PI / 2 + 0.3; bk2.scale.set(1.2, 1, 0.7);
+    [-1, 1].forEach((sd) => patch(0.019, PET_BLUSH, sd * 0.075, -0.022, 0.1, 1, 0.55, 0.4, head));
+    const tuft = new THREE.Group(); tuft.position.set(0, 0.12, 0.02); head.add(tuft); g.userData.tuft = tuft;
+    [-0.5, 0, 0.5].forEach((a) => petCone(0.012, 0.05, L.c, Math.sin(a) * 0.015, 0.022, 0, a, tuft, 8));
+  } else {
+    // 身體：坐著的蛋形，前面一塊淺色胸口，兩隻前腳、兩邊後腿
+    const fat = kind === "hamster" ? 1.15 : kind === "panda" ? 1.12 : 1;
+    ell(0.115, L.c, 0, 0.115, -0.015, 1.02 * fat, 1.05, 0.95 * fat, body, 36);
+    if (kind !== "calico" && kind !== "bunny" && kind !== "panda") patch(0.075, L.w, 0, kind === "hamster" ? 0.1 : 0.12, 0.055, 1.05 * fat, 1.25, 0.62, body);
+    const pawC = kind === "fox" ? PET_BLACK : kind === "panda" ? PET_BLACK : L.c;
+    [-1, 1].forEach((sd) => {
+      ell(0.058, kind === "panda" ? PET_BLACK : L.c, sd * 0.083 * fat, 0.052, -0.03, 0.7, 0.85, 1.1, body, 28);
+      ell(0.034, kind === "panda" ? PET_BLACK : L.c, sd * 0.088 * fat, 0.016, 0.045, 1, 0.6, 1.45, body, 28);
+      if (kind === "panda") { const a = ell(0.044, PET_BLACK, sd * 0.066, 0.1, 0.07, 0.85, 1.5, 0.8, body, 32); a.rotation.z = sd * 0.42; a.rotation.x = 0.3; }
+      const p = ell(0.034, pawC, sd * 0.045, 0.024, 0.085, 1, 0.75, 1.3, body, 28);
+      if (kind === "poodle") { p.userData.pom = 1; poms.push(p); p.scale.multiplyScalar(1.2); p.material = mat(L.s); }
+      // 腳趾線
+      if (kind !== "panda" && kind !== "fox") [-1, 1].forEach((t) => { const l = cap(0.0025, 0.014, L.s, body); l.rotation.x = Math.PI / 2; l.position.set(sd * 0.045 + t * 0.011, 0.03, 0.123); });
+    });
+    if (kind === "panda") {
+      // 肩膀的黑帶：一圈貼著身體表面的球殼，邊緣乾淨
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.115 * 1.012, 48, 24, 0, Math.PI * 2, Math.PI * 0.16, Math.PI * 0.24), mat(PET_BLACK));
+      b.position.set(0, 0.115, -0.015); b.scale.set(1.02 * fat, 1.05, 0.95 * fat); b.userData.noOL = 1; b.castShadow = true; body.add(b);
+    }
+    // 頭
+    head.position.set(0, kind === "hamster" ? 0.255 : 0.285, 0.03);
+    ell(R, L.c, 0, 0, 0, kind === "hamster" ? 1.15 : 1.12, 0.95, 1, head, 36);
+    const fy = 0.008, fz = 0.098;
+    // 臉頰毛（貓）、口鼻（狗、狐狸）
+    if (kind === "cat" || kind === "blackcat" || kind === "calico") {
+      [-1, 1].forEach((sd) => ell(0.025, L.w, sd * 0.017, -0.043, 0.094, 1, 0.85, 0.75, head));
+    } else if (kind === "fox") {
+      [-1, 1].forEach((sd) => patch(0.056, L.w, sd * 0.045, -0.038, 0.06, 1, 0.78, 0.8, head));
+      ell(0.034, L.w, 0, -0.045, 0.1, 1.2, 0.75, 0.9, head);
+    } else if (kind === "shiba" || kind === "corgi") {
+      ell(0.045, L.w, 0, -0.042, 0.085, 1.3, 0.8, 0.8, head);
+      if (kind === "shiba") [-1, 1].forEach((sd) => patch(0.05, L.w, sd * 0.05, -0.04, 0.055, 1, 0.75, 0.8, head));
+      if (kind === "corgi") patch(0.014, L.w, 0, 0.04, 0.104, 0.8, 2.3, 0.5, head);
+    } else if (kind === "hamster") {
+      [-1, 1].forEach((sd) => patch(0.04, L.w, sd * 0.07, -0.035, 0.045, 1, 0.85, 0.85, head));
+    } else if (kind === "poodle") {
+      ell(0.04, L.w, 0, -0.045, 0.088, 1.15, 0.8, 0.85, head);
+    } else if (kind === "bunny") {
+      [-1, 1].forEach((sd) => ell(0.024, L.w, sd * 0.016, -0.04, 0.096, 1, 0.85, 0.75, head));
+    }
+    if (kind === "panda") [-1, 1].forEach((sd) => { const pt = patch(0.031, PET_BLACK, sd * 0.046, fy - 0.006, 0.092, 0.82, 1.22, 0.42, head); pt.rotation.z = sd * 0.62; pt.rotation.y = sd * 0.32; });
+    // 眼睛、鼻子、嘴、腮紅
+    [-1, 1].forEach((sd) => { const e = petEye(head, sd * 0.045, fy, fz + (kind === "panda" ? 0.012 : 0), L, kind === "panda" ? 0.75 : 1); e.rotation.y = sd * 0.32; eyes.push(e); });
+    const dog = kind === "shiba" || kind === "corgi" || kind === "fox" || kind === "poodle";
+    const nz = dog ? 0.122 : 0.11, ny = dog ? -0.028 : -0.024;
+    ell(dog ? 0.014 : 0.01, L.nose, 0, ny, nz, 1.35, 0.85, 0.8, head);
+    sph(0.003, "#ffffff", -0.004, ny + 0.004, nz + 0.008, head, 6, 4);
+    petMouth(head, ny - 0.016, nz - 0.006, dog ? 1.1 : 0.9);
+    if (kind === "bunny") { const t = box(0.016, 0.012, 0.004, "#ffffff", 0, ny - 0.03, nz - 0.004, head); t.castShadow = false; }
+    if (kind !== "panda") [-1, 1].forEach((sd) => patch(0.019, PET_BLUSH, sd * 0.072, -0.03, 0.08, 1, 0.55, 0.4, head));
+    else [-1, 1].forEach((sd) => patch(0.015, PET_BLUSH, sd * 0.07, -0.04, 0.084, 1, 0.55, 0.4, head));
+    // 貓的鬍鬚
+    if (kind === "cat" || kind === "blackcat" || kind === "calico") [-1, 1].forEach((sd) => [-0.15, 0.1].forEach((a) => { const w = cap(0.0016, 0.05, kind === "blackcat" ? "#c9c2cc" : "#8a6a52", head); w.rotation.z = Math.PI / 2 + sd * a; w.position.set(sd * 0.07, -0.036 + a * 0.05, 0.09); }));
+    petEars(head, kind, L);
+    // 各自的花紋和配件
+    if (kind === "cat") {
+      [-0.028, 0, 0.028].forEach((x, i) => { const s = patch(0.028, L.s, x, 0.072, 0.065, 0.22, i === 1 ? 1 : 0.8, 0.5, head); s.rotation.z = -x * 8; });
+    } else if (kind === "calico") {
+      patch(0.058, "#ee9a4a", -0.06, 0.05, 0.0, 1, 0.95, 1, head);
+      patch(0.052, "#3a3036", 0.065, 0.055, -0.01, 1, 0.95, 1, head);
+      patch(0.065, "#ee9a4a", -0.06, 0.13, -0.06, 0.9, 0.9, 1, body);
+      patch(0.055, "#3a3036", 0.07, 0.08, -0.05, 0.8, 0.9, 1, body);
+    } else if (kind === "shiba") {
+      [-1, 1].forEach((sd) => patch(0.012, L.w, sd * 0.045, 0.048, 0.097, 1.4, 0.7, 0.5, head));
+    } else if (kind === "poodle") {
+      // 捲毛：頭頂、耳朵、身上一顆顆的毛球
+      [[0, 0.1, 0.0, 0.042], [-0.035, 0.09, 0.03, 0.03], [0.035, 0.09, 0.03, 0.03], [0, 0.085, -0.04, 0.035], [-0.04, 0.085, -0.02, 0.03], [0.04, 0.085, -0.02, 0.03]].forEach((p) => sph(p[3], L.s, p[0], p[1], p[2], head, 12, 8).userData.pomHead = 1);
+      [-1, 1].forEach((sd) => [[0, 0.01, 0.04], [0.01, -0.035, 0.036], [-0.004, -0.075, 0.03]].forEach((p) => sph(p[2], L.s, sd * (0.11 + p[0]), p[1], -0.005, head, 12, 8)));
+      [[0, 0.21, -0.06], [-0.07, 0.17, -0.06], [0.07, 0.17, -0.06], [-0.08, 0.1, 0.02], [0.08, 0.1, 0.02], [0, 0.14, -0.1]].forEach((p) => { const o = sph(0.045, L.s, p[0], p[1], p[2], body, 12, 8); o.userData.pom = 1; poms.push(o); });
+      const bow = new THREE.Group(); bow.position.set(0.04, 0.12, 0.03); bow.rotation.z = -0.4; head.add(bow);
+      [-1, 1].forEach((sd) => { const b = petCone(0.016, 0.03, "#f07a9a", sd * 0.016, 0, 0, sd * Math.PI / 2, bow, 8); b.scale.z = 0.5; });
+      sph(0.008, "#e0567a", 0, 0, 0.004, bow, 8, 6);
+    } else if (kind === "hamster") {
+      // 抱著一顆瓜子
+      const sd = ell(0.024, "#5a4a3e", 0, 0.125, 0.118, 0.75, 1.2, 0.55, body); sd.rotation.x = 0.3;
+      [-1, 1].forEach((s2) => { const l = cap(0.003, 0.03, "#e8dcc8", body); l.position.set(s2 * 0.007, 0.125, 0.131); l.rotation.x = 0.3; l.userData.noOL = 1; });
+      [-1, 1].forEach((s2) => ell(0.022, L.c, s2 * 0.028, 0.125, 0.118, 1, 0.8, 0.9, body));
+    }
+    // 項圈（柴犬紅色＋鈴鐺）
+    if (kind === "shiba") {
+      const cl = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.013, 6, 20), mat("#e05a4a")); cl.position.set(0, 0.205, 0.0); cl.rotation.x = Math.PI / 2 - 0.25; body.add(cl);
+      sph(0.018, mat("#f2c94c", { metalness: 0.4, roughness: 0.35 }), 0, 0.18, 0.098, body, 10, 8);
+    }
+    // 尾巴
+    tail.position.set(0, 0.05, -0.115);
+    if (kind === "cat" || kind === "blackcat" || kind === "calico") {
+      petTube([[0, 0, 0], [0.03, 0.02, -0.06], [0.07, 0.11, -0.07], [0.06, 0.2, -0.03]], 0.02, kind === "calico" ? "#3a3036" : L.c, tail, kind === "cat" ? L.s : null);
+      if (kind === "cat") [[0.05, 0.06, -0.075], [0.068, 0.13, -0.066]].forEach((p) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.006, 6, 14), mat(L.s)); r.position.set(p[0], p[1], p[2]); r.rotation.x = Math.PI / 2; r.rotation.y = 0.4; r.userData.noOL = 1; tail.add(r); });
+    } else if (kind === "shiba") {
+      tail.position.set(0, 0.12, -0.12);
+      const t = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.024, 8, 18, Math.PI * 1.6), mat(L.c)); t.position.set(0, 0.04, -0.01); t.rotation.y = Math.PI / 2; t.rotation.x = -0.4; t.castShadow = true; tail.add(t);
+      sph(0.02, L.w, 0, 0.085, -0.03, tail, 8, 6);
+    } else if (kind === "corgi") {
+      ell(0.045, L.c, 0, 0.01, -0.01, 1, 0.9, 0.7, tail);
+      patch(0.035, L.w, 0, 0.0, -0.02, 1, 0.9, 0.7, tail);
+    } else if (kind === "fox") {
+      const t = new THREE.Group(); t.rotation.x = -0.55; t.rotation.y = 0.5; tail.add(t);
+      ell(0.065, L.c, 0, 0.02, -0.1, 0.85, 0.85, 1.7, t, 18);
+      ell(0.04, L.w, 0, 0.02, -0.2, 0.9, 0.9, 0.9, t);
+    } else if (kind === "bunny") {
+      sph(0.042, L.c, 0, 0.0, -0.01, tail, 12, 10);
+    } else if (kind === "hamster") {
+      sph(0.016, L.c, 0, -0.02, 0.0, tail, 8, 6);
+    } else if (kind === "panda") {
+      sph(0.026, L.c, 0, 0.0, 0.0, tail, 8, 6);
+    } else if (kind === "poodle") {
+      tail.position.set(0, 0.1, -0.12);
+      petTube([[0, 0, 0], [0, 0.04, -0.03], [0, 0.08, -0.03]], 0.012, L.c, tail, false);
+      const p = sph(0.035, L.s, 0, 0.1, -0.03, tail, 12, 8); p.userData.pom = 1; poms.push(p);
+    }
+  }
+  g.userData.tail = tail; g.userData.body = body; g.userData.head = head; g.userData.eyes = eyes; g.userData.poms = poms;
+  // 專注完成時的笑臉：眼睛變成 ^^、嘴巴張開（平常藏著）
+  const joy = new THREE.Group(); joy.visible = false; head.add(joy);
+  eyes.forEach((e) => { const a = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0048, 6, 14, Math.PI), mat(PET_INK)); a.position.copy(e.position); a.position.y -= 0.004; a.rotation.y = e.rotation.y; joy.add(a); });
+  if (kind !== "chick") {
+    const dog = kind === "shiba" || kind === "corgi" || kind === "fox" || kind === "poodle";
+    const my = (dog ? -0.028 : -0.024) - 0.024, mz = (dog ? 0.122 : 0.11) - 0.008;
+    ell(0.015, "#8a3038", 0, my, mz, 1, 0.85, 0.4, joy, 12); ell(0.009, "#f2848e", 0, my - 0.005, mz + 0.004, 1, 0.7, 0.4, joy, 10);
+  }
+  g.userData.joy = joy; g.userData.kind = kind;
+  if (ps > 2) ps = 2; // 舊版的「進化」階段當成成年
+  if (ps === 0 || ps === 1) petStage(g, kind, ps);
+  petOutline(g, ps);
   // 頭上的表情泡泡（休息時玩耍、專注時睡覺）
   const ic = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); ic.scale.set(0.24, 0.24, 1); ic.position.set(0, 0.66, 0); ic.visible = false; g.add(ic);
   g.userData.icon = ic; g.userData.pm = pm;
   // 成長階段決定大小；進化後頭上有顆金星，心情用小愛心或眼淚表示
-  g.scale.setScalar(PET_SCALE[ps != null ? ps : 2]);
-  if (ps === 3) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), mat("#f2c94c", { metalness: 0.5, roughness: 0.3, emissive: "#6a4a00" })); st.position.set(0, 0.5, 0.1); g.add(st); g.userData.spark = st; }
-  if (pm === "happy") { const h = new THREE.Group(); [-1, 1].forEach((sd) => sph(0.032, "#f07a8a", sd * 0.026, 0.02, 0, h, 8, 6)); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.06, 8), mat("#f07a8a")); tip.rotation.z = Math.PI; tip.position.y = -0.02; h.add(tip); h.position.set(0.1, 0.46, 0.1); g.add(h); g.userData.heart = h; }
-  if (pm === "sad") { const d = sph(0.022, mat("#7fb7e6", { roughness: 0.2 }), -0.07, 0.22, 0.24, g, 8, 6); d.scale.set(0.8, 1.3, 0.8); }
+  g.scale.setScalar(PET_SCALE[ps != null ? ps : 2] * (kind === "hamster" ? 0.85 : kind === "chick" ? 0.9 : 1));
+  if (pm === "happy") { const h = new THREE.Sprite(petSpriteMat("heart")); h.scale.set(0.12, 0.12, 1); h.position.set(0.15, 0.46, 0.1); g.add(h); g.userData.heart = h; }
+  if (pm === "sad") petSadFace(g, kind);
   return g;
 }
 
-/* 幼年、少年的造型：成年（現在的模型）改比例再加配件。
-   幼年頭大身小、眼睛圓、尾巴短，含奶嘴；少年比例介於中間，脖子綁領巾 */
-function petStage(g, kind, ps, tail) {
-  const baby = ps === 0;
-  const hs = baby ? 1.3 : 1.12, bs = baby ? 0.74 : 0.9;
-  const P = new THREE.Vector3(0, 0.25, 0.14);
-  const kids = g.children.slice();
-  if (kind === "chick") {
-    // 小雞沒有分頭身：整隻縮一點，眼睛放大
-    kids.forEach((o) => { if (o.userData.eye) o.scale.multiplyScalar(baby ? 1.5 : 1.2); });
-    if (baby) {
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 8, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48), mat("#fbf6ea", { side: THREE.DoubleSide }));
-      shell.position.y = 0.13; g.add(shell);
-      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, t = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 4), mat("#fbf6ea")); t.position.set(Math.sin(a) * 0.15, 0.13, Math.cos(a) * 0.15); g.add(t); }
-      kids.forEach((o) => { if (o.userData.wing) o.visible = false; });
-      if (tail) tail.visible = false;
-    } else {
-      [-0.03, 0.03].forEach((x, i) => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.08, 5), mat("#f2cc4a")); f.position.set(x, 0.31, 0.02); f.rotation.z = i ? -0.4 : 0.4; g.add(f); });
-    }
-    return;
-  }
-  kids.forEach((o) => {
-    const p = o.position;
-    if (o.userData.pom && (baby || p.y < 0.3)) { o.visible = false; return; }
-    if (p.y >= 0.2 && p.z >= 0.08) {
-      p.sub(P).multiplyScalar(hs).add(P.clone().multiplyScalar(bs));
-      o.scale.multiplyScalar(hs * (o.userData.eye ? (baby ? 1.35 : 1.15) : 1));
-      if (o.userData.ear && baby) { if (kind === "bunny") { o.rotation.x = -1.1; p.z -= 0.05; p.y -= 0.08; } else o.scale.multiplyScalar(0.75); }
-    } else {
-      p.multiplyScalar(bs); o.scale.multiplyScalar(bs * (o === tail && baby ? 0.6 : 1));
-    }
+// 寵物的描邊：每個零件往外沿法線推一層背面黑殼，厚度用世界單位算（扣掉零件自己的縮放），
+// 不會像照外框盒放大那樣偏移、在轉動時露出黑塊
+// 幼年、少年整隻比較小，描邊跟著變細，不然線條會顯得很粗
+const PET_OL_T = [0.0058, 0.0072, 0.009], PET_OL_MS = {};
+function petOLMat(ps) {
+  const k = ps != null ? ps : 2; if (PET_OL_MS[k]) return PET_OL_MS[k];
+  const m = new THREE.MeshBasicMaterial({ color: 0x2a1d16, side: THREE.BackSide });
+  m.onBeforeCompile = (sh) => {
+  sh.uniforms.olT = { value: PET_OL_T[k] };
+  sh.vertexShader = "uniform float olT;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+    "vec3 transformed = vec3(position);\nvec3 olS = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));\ntransformed += normalize(normal) * olT / olS;");
+  };
+  m.customProgramCacheKey = () => "petol" + k;
+  return (PET_OL_MS[k] = m);
+}
+function petOutline(g, ps) {
+  const OLM = petOLMat(ps), olT = PET_OL_T[ps != null ? ps : 2];
+  const list = [];
+  g.updateMatrixWorld(true);
+  const ws = new THREE.Vector3();
+  const skip = (o) => { for (let p = o; p && p !== g; p = p.parent) if (p.userData.noOLTree) return true; return false; };
+  g.traverse((o) => { if (o.isMesh && o.visible && !o.userData.noOL && !o.material.transparent && !o.userData.outline && !skip(o)) list.push(o); });
+  list.forEach((o) => {
+    const gm = o.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere();
+    o.getWorldScale(ws);
+    if (gm.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) < 0.026) return; // 眼睛、鼻子這些小東西不描
+    const cone = gm.type === "ConeGeometry";
+    const e = new THREE.Mesh(gm, cone ? OUTLINE_M : OLM); e.castShadow = false; e.receiveShadow = false; e.userData.outline = true; e.userData.noOL = 1;
+    if (cone) { const pr = gm.parameters, k = olT / Math.max(ws.x, ws.z) / pr.radius; e.scale.set(1 + k, 1 + olT * 1.3 / ws.y / pr.height, 1 + k * 1.6); }
+    o.add(e);
   });
-  const hy = P.y * bs, hz = P.z * bs;
-  if (baby) {
-    // 奶嘴
-    const pc = new THREE.Group();
-    const sh = cyl(0.032, 0.032, 0.012, "#7fc4e8", 0, 0, 0, pc); sh.rotation.x = Math.PI / 2;
-    const rg = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.006, 6, 12), mat("#f2a0b4")); rg.position.z = 0.012; pc.add(rg);
-    pc.position.set(0, hy - 0.045 * hs, hz + 0.1 * hs); g.add(pc);
-  } else {
-    petScarf(g, hy - 0.09, hz - 0.02, 0.075, 1);
-    if (kind === "panda") { const b = cyl(0.012, 0.012, 0.22, "#7ab05a", 0.07, 0.12, 0.13, g); b.rotation.z = 0.5; [0.04, 0.1].forEach((y) => { const l = sph(0.025, "#8cc46a", 0.07 + y * 0.5, 0.12 + y, 0.13, g, 6, 4); l.scale.set(1.6, 0.4, 0.8); }); }
-    if (kind === "hamster") { const sd = sph(0.03, "#5a4a3e", 0, 0.11, 0.17, g, 8, 6); sd.scale.set(0.7, 1.2, 0.6); }
+  // 之後角色的 outline() 不要再描一次
+  g.traverse((o) => { if (o.isMesh) o.userData.noOL = 1; });
+}
+/* 三個階段主要靠體型（PET_SCALE）分；幼年、少年頭身比例再可愛一點，不加任何配件 */
+function petStage(g, kind, ps) {
+  const baby = ps === 0, U = g.userData, body = U.body, head = U.head;
+  if (kind === "chick") return;
+  const hs = baby ? 1.14 : 1.06, bs = baby ? 0.88 : 0.95, neck = 0.2, hy = head.position.y;
+  body.scale.multiplyScalar(bs);
+  head.position.y = neck * bs + (hy - neck) * hs; head.position.z *= bs;
+  head.scale.multiplyScalar(hs);
+}
+
+/* 難過：八字眉、眼睛半垂、嘴角往下；動畫由 petSad() 每格帶動（低頭、耳朵垂、尾巴垂、嘆氣、吸鼻子） */
+function petSadFace(g, kind) {
+  const U = g.userData, head = U.head, sad = new THREE.Group(); head.add(sad); U.sadFace = sad;
+  U.eyes.forEach((e) => {
+    const sd = Math.sign(e.position.x) || 1, b = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.022, 4, 8), mat(PET_INK));
+    b.rotation.z = Math.PI / 2 - sd * 0.5; b.rotation.y = e.rotation.y; b.position.set(e.position.x - sd * 0.002, e.position.y + 0.034, e.position.z + 0.004); sad.add(b);
+    // 上眼皮：毛色的半月蓋住眼睛上半，看起來無精打采
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), mat(kind === "panda" ? "#2a2620" : PET_LOOK[kind] ? PET_LOOK[kind].c : "#f0a052"));
+    lid.scale.set(0.95, 1, 0.55); lid.rotation.x = 0.5; lid.rotation.z = sd * 0.3; e.add(lid); lid.position.set(0, 0.004, 0.006); U.lids = (U.lids || []).concat(lid);
+  });
+  head.traverse((o) => { if (o.userData.mouth) o.visible = false; });
+  if (kind !== "chick") {
+    const dog = kind === "shiba" || kind === "corgi" || kind === "fox" || kind === "poodle";
+    const m = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0034, 6, 14, Math.PI), mat(PET_INK));
+    m.position.set(0, (dog ? -0.028 : -0.024) - 0.03, (dog ? 0.122 : 0.11) - 0.006); sad.add(m);
   }
 }
-// 少年的紅色領巾：繞脖子一圈＋前面一個三角
-function petScarf(g, y, z, r, k) {
-  const sc = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.016, 6, 16), mat("#e0564a")); ring.rotation.x = Math.PI / 2 - 0.35; sc.add(ring);
-  const tri = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 3), mat("#e0564a")); tri.rotation.x = Math.PI; tri.rotation.y = Math.PI / 6; tri.position.set(0, -0.04, r * 0.95); sc.add(tri);
-  sc.position.set(0, y, z); sc.scale.setScalar(k); g.add(sc);
+function petSad(P, s, on) {
+  const U = P.userData; if (!U.head) return;
+  if (U.sadBase == null) {
+    U.sadBase = { hx: U.head.rotation.x, hy: U.head.position.y, ears: [] };
+    U.head.traverse((o) => { if (o.userData.ear) U.sadBase.ears.push([o, o.rotation.x, o.rotation.z, Math.sign(o.position.x) || 1]); });
+  }
+  const B = U.sadBase;
+  if (!on) { if (U.sadOn) { U.head.rotation.x = B.hx; U.head.rotation.z = 0; U.head.position.y = B.hy; B.ears.forEach(([e, rx, rz]) => { e.rotation.x = rx; e.rotation.z = rz; }); if (U.body) U.body.scale.y = U.body.userData.sy || U.body.scale.y; if (U.sadFace) U.sadFace.visible = false; U.sadOn = false; } return; }
+  if (U.body && U.body.userData.sy == null) U.body.userData.sy = U.body.scale.y;
+  U.sadOn = true; if (U.sadFace) U.sadFace.visible = true;
+  // 每 5 秒嘆一口氣：身體縮一下、頭更低；中間偶爾吸鼻子（頭輕輕抖兩下）
+  const c = s % 5, sigh = c < 1.6 ? Math.sin((c / 1.6) * Math.PI) : 0, sniff = c > 3 && c < 3.4 ? Math.sin((c - 3) * 50) * 0.04 : 0;
+  U.head.rotation.x = B.hx + 0.32 + sigh * 0.12 + Math.sin(s * 0.9) * 0.02;
+  U.head.rotation.z = Math.sin(s * 0.6) * 0.05 + sniff;
+  U.head.position.y = B.hy - 0.012 - sigh * 0.01;
+  if (U.body) U.body.scale.y = U.body.userData.sy * (1 - sigh * 0.04);
+  B.ears.forEach(([e, rx, rz, sd]) => { e.rotation.z = rz - sd * 0.55; e.rotation.x = rx + 0.25; });
+  if (U.tail) { U.tail.rotation.z = Math.sin(s * 0.7) * 0.06; U.tail.rotation.x = 0.5; }
+}
+
+/* 專注完成的慶祝：寵物跳三下、中間轉一圈、瞇眼笑，頭上噴出星星和愛心。讀書房和自己的家共用 */
+const CELEB_LEN = 5.5;
+let celebAt = -1;
+// min：這輪專注幾分鐘。越長慶祝越盛大（25 分以下一般、50 分加量、更長就是大慶祝）
+let celebLv = 0;
+function petCelebrate(min) { celebAt = performance.now() / 1000; celebLv = min > 60 ? 2 : min > 30 ? 1 : 0; }
+// 慶祝進行到哪裡（0～1），沒在慶祝就是 -1；每隻寵物用 lag 錯開一點點
+function celebK(lag) { if (celebAt < 0) return -1; const k = (performance.now() / 1000 - celebAt - (lag || 0)) / CELEB_LEN; return k >= 0 && k < 1 ? k : -1; }
+function petJoy(P, on) {
+  const U = P.userData; if (U.joyOn === on) return; U.joyOn = on;
+  if (U.eyes) U.eyes.forEach((e) => { e.visible = !on; });
+  if (U.joy) U.joy.visible = on;
+}
+// 慶祝噴出的小圖案畫在畫布上當貼圖：永遠面向鏡頭，形狀從哪個角度看都對
+const PET_SPR = {};
+function petSpriteMat(kind) {
+  if (PET_SPR[kind]) return PET_SPR[kind];
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 7;
+  const fs = (f, st) => { g.fillStyle = f; g.fill(); g.strokeStyle = st; g.stroke(); };
+  const shine = (x, y, rx, ry, r) => { g.beginPath(); g.ellipse(x, y, rx, ry, r || 0, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.7)"; g.fill(); };
+  if (kind === "heart") {
+    g.beginPath(); g.moveTo(64, 112);
+    g.bezierCurveTo(22, 82, 6, 58, 10, 38); g.bezierCurveTo(14, 16, 46, 8, 64, 34);
+    g.bezierCurveTo(82, 8, 114, 16, 118, 38); g.bezierCurveTo(122, 58, 106, 82, 64, 112); g.closePath();
+    fs("#f07a8a", "#b8455a"); shine(38, 40, 10, 7, -0.6);
+  } else if (kind === "fish") {
+    g.beginPath(); g.moveTo(14, 64); g.bezierCurveTo(40, 28, 80, 30, 96, 64); g.bezierCurveTo(80, 98, 40, 100, 14, 64); g.closePath(); fs("#7fb6e6", "#3f6e9c");
+    g.beginPath(); g.moveTo(92, 64); g.lineTo(120, 40); g.lineTo(120, 88); g.closePath(); fs("#7fb6e6", "#3f6e9c");
+    g.beginPath(); g.arc(36, 58, 6, 0, 7); g.fillStyle = "#2a2620"; g.fill(); shine(56, 50, 12, 5, -0.2);
+  } else if (kind === "bone") {
+    g.beginPath(); [[30, 46], [30, 82], [98, 46], [98, 82]].forEach(([x, y]) => { g.moveTo(x + 16, y); g.arc(x, y, 16, 0, 7); }); g.rect(30, 50, 68, 28); fs("#fff6e6", "#b8a07a");
+    g.beginPath(); [[30, 46], [30, 82], [98, 46], [98, 82]].forEach(([x, y]) => { g.moveTo(x + 13, y); g.arc(x, y, 13, 0, 7); }); g.rect(30, 52, 68, 24); g.fillStyle = "#fff6e6"; g.fill();
+  } else if (kind === "carrot") {
+    g.beginPath(); g.moveTo(40, 40); g.quadraticCurveTo(86, 34, 92, 46); g.lineTo(30, 118); g.closePath(); g.beginPath(); g.moveTo(42, 38); g.bezierCurveTo(70, 30, 98, 40, 88, 52); g.lineTo(26, 116); g.bezierCurveTo(22, 90, 26, 56, 42, 38); g.closePath(); fs("#f39a3a", "#b0601c");
+    g.beginPath(); g.moveTo(66, 38); g.lineTo(70, 8); g.moveTo(70, 40); g.lineTo(96, 14); g.moveTo(74, 42); g.lineTo(110, 34); g.strokeStyle = "#5a9a3a"; g.lineWidth = 9; g.stroke();
+  } else if (kind === "leaf" || kind === "bamboo") {
+    const f = kind === "leaf" ? "#f0a040" : "#8cc46a", st = kind === "leaf" ? "#b0601c" : "#4a8a3a";
+    g.beginPath(); g.moveTo(16, 104); g.bezierCurveTo(20, 40, 70, 14, 116, 14); g.bezierCurveTo(112, 64, 80, 110, 16, 104); g.closePath(); fs(f, st);
+    g.beginPath(); g.moveTo(20, 102); g.quadraticCurveTo(60, 60, 108, 20); g.strokeStyle = st; g.lineWidth = 4; g.stroke();
+  } else if (kind === "seed") {
+    g.beginPath(); g.moveTo(64, 10); g.bezierCurveTo(100, 30, 100, 96, 64, 118); g.bezierCurveTo(28, 96, 28, 30, 64, 10); g.closePath(); fs("#4a4440", "#221e1a");
+    g.beginPath(); g.moveTo(64, 20); g.lineTo(64, 108); g.moveTo(50, 30); g.quadraticCurveTo(42, 64, 50, 98); g.moveTo(78, 30); g.quadraticCurveTo(86, 64, 78, 98); g.strokeStyle = "#f2ead8"; g.lineWidth = 5; g.stroke();
+  } else if (kind === "feather") {
+    g.beginPath(); g.moveTo(24, 112); g.bezierCurveTo(18, 60, 60, 14, 112, 12); g.bezierCurveTo(110, 60, 70, 104, 24, 112); g.closePath(); fs("#ffe27a", "#c99a2a");
+    g.beginPath(); g.moveTo(16, 120); g.quadraticCurveTo(54, 70, 108, 18); g.strokeStyle = "#c99a2a"; g.lineWidth = 4; g.stroke();
+  } else if (kind === "note") {
+    g.beginPath(); g.ellipse(40, 96, 20, 15, -0.4, 0, 7); fs("#8a7ad8", "#4a3a98");
+    g.beginPath(); g.ellipse(96, 84, 20, 15, -0.4, 0, 7); fs("#8a7ad8", "#4a3a98");
+    g.beginPath(); g.moveTo(57, 92); g.lineTo(57, 22); g.lineTo(113, 12); g.lineTo(113, 80); g.strokeStyle = "#4a3a98"; g.lineWidth = 9; g.stroke();
+  } else if (kind === "moon") {
+    g.beginPath(); g.arc(60, 64, 48, 0, 7); fs("#ffe08a", "#c99a2a");
+    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(88, 48, 44, 0, 7); g.fill(); g.globalCompositeOperation = "source-over";
+  } else if (kind === "confetti") {
+    [["#f07a8a", 20, 24], ["#7fb6e6", 70, 18], ["#8cc46a", 30, 76], ["#f6cc4c", 80, 70]].forEach(([c, x, y], i) => { g.save(); g.translate(x + 14, y + 10); g.rotate(i * 0.7); g.fillStyle = c; g.fillRect(-16, -8, 32, 16); g.restore(); });
+  } else {
+    g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 24 : 56; g.lineTo(64 + Math.cos(a) * r, 68 + Math.sin(a) * r); } g.closePath();
+    fs(kind === "pstar" ? "#c9a8f0" : "#f6cc4c", kind === "pstar" ? "#7a58b0" : "#b8862a");
+  }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  return (PET_SPR[kind] = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
+}
+// 每種寵物有自己的慶祝動作和噴出來的東西
+const PET_FX = {
+  cat: ["fish", "heart"], calico: ["fish", "heart"], blackcat: ["moon", "pstar"],
+  shiba: ["bone", "star"], corgi: ["bone", "heart"], poodle: ["note", "heart"],
+  bunny: ["carrot", "heart"], fox: ["leaf", "star"], hamster: ["seed", "heart"],
+  chick: ["feather", "note"], panda: ["bamboo", "heart"],
+};
+const hopN = (k, n, h) => Math.abs(Math.sin(k * Math.PI * n)) * h;
+const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+// 回傳 y（跳多高）、spin（多轉幾度）、rx（前後翻）、rz（左右扭）
+function petYay(P, k, s) {
+  const U = P.userData, kind = U.kind || "cat", lv = celebLv;
+  if (!U.burst || U.burstLv !== lv) {
+    if (U.burst) P.remove(U.burst);
+    U.burst = new THREE.Group(); P.add(U.burst); U.burstLv = lv;
+    const fx = PET_FX[kind] || ["heart", "star"], n = [8, 14, 22][lv];
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Sprite(petSpriteMat(lv === 2 && i % 4 === 3 ? "confetti" : fx[i % 2]));
+      m.userData.k = (fx[i % 2] === "heart" || fx[i % 2] === "star" ? 0.07 : 0.085) * (lv === 2 ? 1.1 : 1);
+      m.userData.d = i < 8 ? 0 : i < 14 ? 0.18 : 0.34; // 第二、第三波晚一點噴
+      m.userData.a = Math.random() * 0.6; U.burst.add(m);
+    }
+  }
+  U.burst.visible = true;
+  const n = U.burst.children.length, H = [1, 1.2, 1.45][lv];
+  U.burst.children.forEach((b, i) => {
+    const kk = (k - b.userData.d) / 0.66, bk = Math.min(1, Math.max(0, kk));
+    b.visible = kk > 0 && kk < 1;
+    const a = (i / Math.min(n, 8)) * Math.PI * 2 + b.userData.a + k * 1.5, r = (0.06 + bk * 0.32) * (b.userData.d ? 1.25 : 1);
+    b.position.set(Math.cos(a) * r, 0.42 + (Math.sin(bk * Math.PI) * 0.22 + bk * 0.08) * H, Math.sin(a) * r);
+    b.scale.setScalar(Math.max(0.001, (1.2 - bk) * b.userData.k));
+    b.material.rotation = 0;
+  });
+  let y = 0, spin = 0, rx = 0, rz = 0, wag = Math.sin(s * 18) * 0.9;
+  if (kind === "cat" || kind === "calico" || kind === "blackcat") {
+    // 追著自己的尾巴轉兩圈，最後跳一下
+    spin = ease((k - 0.1) / 0.6) * Math.PI * 4; y = hopN(k, 10, 0.025) + (k > 0.78 ? hopN((k - 0.78) / 0.22, 1, 0.2) : 0);
+  } else if (kind === "shiba") {
+    // 暴衝：快轉三圈、一路小碎跳
+    spin = ease((k - 0.05) / 0.75) * Math.PI * 6; y = hopN(k, 18, 0.05);
+  } else if (kind === "corgi") {
+    // 扭屁股，最後轉一圈
+    rz = k < 0.6 ? Math.sin(s * 16) * 0.2 : 0; y = hopN(k, 6, 0.06); spin = ease((k - 0.62) / 0.3) * Math.PI * 2; wag = Math.sin(s * 30) * 1.1;
+  } else if (kind === "poodle") {
+    // 站起來慢慢跳舞轉兩圈
+    const up = Math.min(1, k / 0.12, (1 - k) / 0.12); rx = -0.5 * up; y = 0.05 * up + hopN(k, 8, 0.03); spin = ease((k - 0.12) / 0.76) * Math.PI * 4;
+  } else if (kind === "bunny") {
+    // 兔子的 binky：三次高跳，空中扭一下
+    const ph = (k * 3) % 1, j = Math.floor(k * 3); y = Math.sin(ph * Math.PI) * 0.28; rz = Math.sin(ph * Math.PI) * (j % 2 ? -0.55 : 0.55); spin = j === 1 ? ph * Math.PI * 2 : 0;
+  } else if (kind === "fox") {
+    // 撲兩下：先蹲低，再跳起來往前撲
+    const ph = (k * 2) % 1; y = ph < 0.25 ? 0 : Math.sin(((ph - 0.25) / 0.75) * Math.PI) * 0.3; rx = ph < 0.25 ? -0.25 * Math.sin((ph / 0.25) * Math.PI) : -0.45 + ((ph - 0.25) / 0.75) * 0.9;
+  } else if (kind === "hamster") {
+    // 小碎步跳十幾下，最後原地快轉
+    y = hopN(k, 16, 0.07); spin = ease((k - 0.7) / 0.2) * Math.PI * 2;
+  } else if (kind === "chick") {
+    // 拍翅膀連跳
+    y = hopN(k, 5, 0.16); P.traverse((o) => { if (o.userData.wing) o.rotation.x = Math.sin(s * 28) * 0.6; });
+  } else if (kind === "panda") {
+    // 往前翻一個跟斗，其他時間左右晃
+    const f = ease((k - 0.3) / 0.3); rx = f * Math.PI * 2; y = Math.sin(f * Math.PI) * 0.2; rz = f > 0 && f < 1 ? 0 : Math.sin(s * 5) * 0.15;
+  } else { y = hopN(k, 6, 0.15); spin = k > 0.33 && k < 0.6 ? ((k - 0.33) / 0.27) * Math.PI * 2 : 0; }
+  if (U.tail) U.tail.rotation.z = wag;
+  if (kind === "chick" && k > 0.97) P.traverse((o) => { if (o.userData.wing) o.rotation.x = 0; });
+  return { y, spin, rx, rz };
 }
 
 /* ===== 書桌上的東西 ===== */
@@ -2684,13 +3033,15 @@ function animChar(st, dt, now) {
     if (U.seed == null) { let h = 7; for (let k = 0; k < st.m.id.length; k++) h = (h * 31 + st.m.id.charCodeAt(k)) % 997; U.seed = h; }
     // 每 6 秒換一個動作；每個人的寵物節奏錯開
     const segT = s + U.seed * 0.37, seg = Math.floor(segT / 6), segK = segT / 6 - seg;
-    const act = !petPlay ? "sleep" : st.mode === "walk" ? "follow" : PET_ACTS[(seg + U.seed) % PET_ACTS.length];
+    const cel = celebK((U.seed % 5) * 0.08);
+    const sadP = U.pm === "sad";
+    const act = cel >= 0 && st.mode !== "walk" ? "yay" : st.mode === "walk" ? "follow" : sadP ? "sad" : !petPlay ? "sleep" : PET_ACTS[(seg + U.seed) % PET_ACTS.length];
     let ry = st.ry, y = 0, rz = 0, wagF = 3, wagA = 0.5;
     if (act === "circle") {
       // 繞著主人跑一圈
       const a = segK * Math.PI * 2 + U.seed;
       tx = st.pos.x + Math.cos(a) * 0.55; tz = st.pos.z + Math.sin(a) * 0.55; ry = -a; y = Math.abs(Math.sin(s * 10)) * 0.04;
-    } else if (act !== "follow" && act !== "sleep") {
+    } else if (act !== "follow" && act !== "sleep" && act !== "sad") {
       // 其他動作：在主人面前看著他
       const fr = tmpV.set(sitting ? 0.55 : 0.1, 0, sitting ? 0.25 : 0.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), st.ry);
       tx = st.pos.x + fr.x; tz = st.pos.z + fr.z; ry = Math.atan2(st.pos.x - P.position.x, st.pos.z - P.position.z);
@@ -2698,21 +3049,23 @@ function animChar(st, dt, now) {
       else if (act === "spin") ry += segK * Math.PI * 4;
       else if (act === "wag") { rz = Math.sin(s * 8) * 0.12; wagF = 14; wagA = 0.8; }
       else if (act === "beg") { P.rotation.x = -0.35; y = 0.03; }
+      else if (act === "yay") { const r = petYay(P, cel, s); y = r.y; ry += r.spin; rz = r.rz; U.yrx = r.rx; }
     }
-    if (act !== "beg") P.rotation.x = 0;
+    petJoy(P, act === "yay"); if (U.burst && act !== "yay") U.burst.visible = false;
+    petSad(P, s + U.seed, act === "sad");
+    if (act !== "beg") P.rotation.x = act === "yay" ? U.yrx || 0 : 0;
     if (act === "sleep") { wagF = 0.8; wagA = 0.15; }
     P.position.x += (tx - P.position.x) * Math.min(1, dt * (act === "circle" ? 6 : 2.5));
     P.position.z += (tz - P.position.z) * Math.min(1, dt * (act === "circle" ? 6 : 2.5));
     P.position.y = y; P.rotation.z = rz;
     let dr = ry - (U.ry != null ? U.ry : ry); dr = Math.atan2(Math.sin(dr), Math.cos(dr)); U.ry = (U.ry != null ? U.ry : ry) + dr * Math.min(1, dt * (act === "spin" ? 20 : 6));
     P.rotation.y = U.ry;
-    U.tail.rotation.z = Math.sin(s * wagF) * wagA;
-    // 表情泡泡：每段開頭冒 2.5 秒；難過時改冒眼淚；專注時偶爾打呼
-    const ik = U.pm === "sad" && act !== "follow" ? "sad" : act === "follow" ? "" : act;
-    const show = ik && (act === "sleep" ? segK > 0.55 : segK < 0.42);
+    if (act !== "yay" && act !== "sad") { U.tail.rotation.z = Math.sin(s * wagF) * wagA; U.tail.rotation.x = 0; }
+    // 表情泡泡：每段開頭冒 2.5 秒；專注時偶爾打呼（難過時不冒泡，靠動作表現）
+    const ik = act === "follow" || act === "sad" ? "" : act;
+    const show = ik && (act === "yay" ? cel < 0.85 : act === "sleep" ? segK > 0.55 : segK < 0.42);
     U.icon.visible = !!show;
     if (show) { if (U.iconK !== ik) { U.icon.material.map = petIconTex(ik); U.icon.material.needsUpdate = true; U.iconK = ik; } U.icon.position.y = 0.66 + Math.sin(s * 4) * 0.02; }
-    if (c.cat.userData.spark) c.cat.userData.spark.rotation.y = s * 2;
     if (c.cat.userData.heart) c.cat.userData.heart.position.y = 0.46 + Math.sin(s * 3) * 0.03;
   }
 }
@@ -2964,6 +3317,6 @@ function proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r
 // 自己的角色正在走動、離開座位或做動作（對話、喝咖啡…）：座位專注時間先暫停
 function meBusy() { const st = Object.values(chars).find((c) => c.m.me); if (!st) return false; return st.mode !== "sit" || !!(st.emo && performance.now() - st.emoT0 < 3000); }
 function meState() { const st = Object.values(chars).find((c) => c.m.me); return st ? { mode: st.mode, spot: st.spot, pose: SPOTS[st.spot] ? SPOTS[st.spot].pose : "", x: +st.pos.x.toFixed(2), z: +st.pos.z.toFixed(2) } : null; }
-window.KaidaScene3D = { seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), setBreak: (b) => { petPlay = !!b; }, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
+window.KaidaScene3D = { seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
 window.dispatchEvent(new Event("kaida3d-ready"));
-export { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt };
+export { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt, petCelebrate, celebK, petYay, petJoy, petSad, PET_LOOK };
