@@ -664,7 +664,7 @@ function makePet(kind, ps, pm) {
     const my = (dog ? -0.028 : -0.024) - 0.024, mz = (dog ? 0.122 : 0.11) - 0.008;
     ell(0.015, "#8a3038", 0, my, mz, 1, 0.85, 0.4, joy, 12); ell(0.009, "#f2848e", 0, my - 0.005, mz + 0.004, 1, 0.7, 0.4, joy, 10);
   }
-  g.userData.joy = joy;
+  g.userData.joy = joy; g.userData.kind = kind;
   if (ps > 2) ps = 2; // 舊版的「進化」階段當成成年
   if (ps === 0 || ps === 1) petStage(g, kind, ps);
   petOutline(g, ps);
@@ -762,7 +762,9 @@ function petSad(P, s, on) {
 /* 專注完成的慶祝：寵物跳三下、中間轉一圈、瞇眼笑，頭上噴出星星和愛心。讀書房和自己的家共用 */
 const CELEB_LEN = 5.5;
 let celebAt = -1;
-function petCelebrate() { celebAt = performance.now() / 1000; }
+// min：這輪專注幾分鐘。越長慶祝越盛大（25 分以下一般、50 分加量、更長就是大慶祝）
+let celebLv = 0;
+function petCelebrate(min) { celebAt = performance.now() / 1000; celebLv = min > 60 ? 2 : min > 30 ? 1 : 0; }
 // 慶祝進行到哪裡（0～1），沒在慶祝就是 -1；每隻寵物用 lag 錯開一點點
 function celebK(lag) { if (celebAt < 0) return -1; const k = (performance.now() / 1000 - celebAt - (lag || 0)) / CELEB_LEN; return k >= 0 && k < 1 ? k : -1; }
 function petJoy(P, on) {
@@ -770,42 +772,120 @@ function petJoy(P, on) {
   if (U.eyes) U.eyes.forEach((e) => { e.visible = !on; });
   if (U.joy) U.joy.visible = on;
 }
-// 愛心、星星畫在畫布上當貼圖：永遠面向鏡頭，形狀從哪個角度看都對
+// 慶祝噴出的小圖案畫在畫布上當貼圖：永遠面向鏡頭，形狀從哪個角度看都對
 const PET_SPR = {};
 function petSpriteMat(kind) {
   if (PET_SPR[kind]) return PET_SPR[kind];
   const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
-  g.lineJoin = "round"; g.lineWidth = 7;
+  g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 7;
+  const fs = (f, st) => { g.fillStyle = f; g.fill(); g.strokeStyle = st; g.stroke(); };
+  const shine = (x, y, rx, ry, r) => { g.beginPath(); g.ellipse(x, y, rx, ry, r || 0, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.7)"; g.fill(); };
   if (kind === "heart") {
     g.beginPath(); g.moveTo(64, 112);
     g.bezierCurveTo(22, 82, 6, 58, 10, 38); g.bezierCurveTo(14, 16, 46, 8, 64, 34);
     g.bezierCurveTo(82, 8, 114, 16, 118, 38); g.bezierCurveTo(122, 58, 106, 82, 64, 112); g.closePath();
-    g.fillStyle = "#f07a8a"; g.fill(); g.strokeStyle = "#b8455a"; g.stroke();
-    g.beginPath(); g.ellipse(38, 40, 10, 7, -0.6, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.75)"; g.fill();
+    fs("#f07a8a", "#b8455a"); shine(38, 40, 10, 7, -0.6);
+  } else if (kind === "fish") {
+    g.beginPath(); g.moveTo(14, 64); g.bezierCurveTo(40, 28, 80, 30, 96, 64); g.bezierCurveTo(80, 98, 40, 100, 14, 64); g.closePath(); fs("#7fb6e6", "#3f6e9c");
+    g.beginPath(); g.moveTo(92, 64); g.lineTo(120, 40); g.lineTo(120, 88); g.closePath(); fs("#7fb6e6", "#3f6e9c");
+    g.beginPath(); g.arc(36, 58, 6, 0, 7); g.fillStyle = "#2a2620"; g.fill(); shine(56, 50, 12, 5, -0.2);
+  } else if (kind === "bone") {
+    g.beginPath(); [[30, 46], [30, 82], [98, 46], [98, 82]].forEach(([x, y]) => { g.moveTo(x + 16, y); g.arc(x, y, 16, 0, 7); }); g.rect(30, 50, 68, 28); fs("#fff6e6", "#b8a07a");
+    g.beginPath(); [[30, 46], [30, 82], [98, 46], [98, 82]].forEach(([x, y]) => { g.moveTo(x + 13, y); g.arc(x, y, 13, 0, 7); }); g.rect(30, 52, 68, 24); g.fillStyle = "#fff6e6"; g.fill();
+  } else if (kind === "carrot") {
+    g.beginPath(); g.moveTo(40, 40); g.quadraticCurveTo(86, 34, 92, 46); g.lineTo(30, 118); g.closePath(); g.beginPath(); g.moveTo(42, 38); g.bezierCurveTo(70, 30, 98, 40, 88, 52); g.lineTo(26, 116); g.bezierCurveTo(22, 90, 26, 56, 42, 38); g.closePath(); fs("#f39a3a", "#b0601c");
+    g.beginPath(); g.moveTo(66, 38); g.lineTo(70, 8); g.moveTo(70, 40); g.lineTo(96, 14); g.moveTo(74, 42); g.lineTo(110, 34); g.strokeStyle = "#5a9a3a"; g.lineWidth = 9; g.stroke();
+  } else if (kind === "leaf" || kind === "bamboo") {
+    const f = kind === "leaf" ? "#f0a040" : "#8cc46a", st = kind === "leaf" ? "#b0601c" : "#4a8a3a";
+    g.beginPath(); g.moveTo(16, 104); g.bezierCurveTo(20, 40, 70, 14, 116, 14); g.bezierCurveTo(112, 64, 80, 110, 16, 104); g.closePath(); fs(f, st);
+    g.beginPath(); g.moveTo(20, 102); g.quadraticCurveTo(60, 60, 108, 20); g.strokeStyle = st; g.lineWidth = 4; g.stroke();
+  } else if (kind === "seed") {
+    g.beginPath(); g.moveTo(64, 10); g.bezierCurveTo(100, 30, 100, 96, 64, 118); g.bezierCurveTo(28, 96, 28, 30, 64, 10); g.closePath(); fs("#4a4440", "#221e1a");
+    g.beginPath(); g.moveTo(64, 20); g.lineTo(64, 108); g.moveTo(50, 30); g.quadraticCurveTo(42, 64, 50, 98); g.moveTo(78, 30); g.quadraticCurveTo(86, 64, 78, 98); g.strokeStyle = "#f2ead8"; g.lineWidth = 5; g.stroke();
+  } else if (kind === "feather") {
+    g.beginPath(); g.moveTo(24, 112); g.bezierCurveTo(18, 60, 60, 14, 112, 12); g.bezierCurveTo(110, 60, 70, 104, 24, 112); g.closePath(); fs("#ffe27a", "#c99a2a");
+    g.beginPath(); g.moveTo(16, 120); g.quadraticCurveTo(54, 70, 108, 18); g.strokeStyle = "#c99a2a"; g.lineWidth = 4; g.stroke();
+  } else if (kind === "note") {
+    g.beginPath(); g.ellipse(40, 96, 20, 15, -0.4, 0, 7); fs("#8a7ad8", "#4a3a98");
+    g.beginPath(); g.ellipse(96, 84, 20, 15, -0.4, 0, 7); fs("#8a7ad8", "#4a3a98");
+    g.beginPath(); g.moveTo(57, 92); g.lineTo(57, 22); g.lineTo(113, 12); g.lineTo(113, 80); g.strokeStyle = "#4a3a98"; g.lineWidth = 9; g.stroke();
+  } else if (kind === "moon") {
+    g.beginPath(); g.arc(60, 64, 48, 0, 7); fs("#ffe08a", "#c99a2a");
+    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(88, 48, 44, 0, 7); g.fill(); g.globalCompositeOperation = "source-over";
+  } else if (kind === "confetti") {
+    [["#f07a8a", 20, 24], ["#7fb6e6", 70, 18], ["#8cc46a", 30, 76], ["#f6cc4c", 80, 70]].forEach(([c, x, y], i) => { g.save(); g.translate(x + 14, y + 10); g.rotate(i * 0.7); g.fillStyle = c; g.fillRect(-16, -8, 32, 16); g.restore(); });
   } else {
     g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 24 : 56; g.lineTo(64 + Math.cos(a) * r, 68 + Math.sin(a) * r); } g.closePath();
-    g.fillStyle = "#f6cc4c"; g.fill(); g.strokeStyle = "#b8862a"; g.stroke();
+    fs(kind === "pstar" ? "#c9a8f0" : "#f6cc4c", kind === "pstar" ? "#7a58b0" : "#b8862a");
   }
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   return (PET_SPR[kind] = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
 }
+// 每種寵物有自己的慶祝動作和噴出來的東西
+const PET_FX = {
+  cat: ["fish", "heart"], calico: ["fish", "heart"], blackcat: ["moon", "pstar"],
+  shiba: ["bone", "star"], corgi: ["bone", "heart"], poodle: ["note", "heart"],
+  bunny: ["carrot", "heart"], fox: ["leaf", "star"], hamster: ["seed", "heart"],
+  chick: ["feather", "note"], panda: ["bamboo", "heart"],
+};
+const hopN = (k, n, h) => Math.abs(Math.sin(k * Math.PI * n)) * h;
+const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+// 回傳 y（跳多高）、spin（多轉幾度）、rx（前後翻）、rz（左右扭）
 function petYay(P, k, s) {
-  const U = P.userData;
-  if (!U.burst) {
-    U.burst = new THREE.Group(); P.add(U.burst);
-    for (let i = 0; i < 8; i++) { const m = new THREE.Sprite(petSpriteMat(i % 2 ? "heart" : "star")); m.userData.k = 0.07; U.burst.add(m); }
+  const U = P.userData, kind = U.kind || "cat", lv = celebLv;
+  if (!U.burst || U.burstLv !== lv) {
+    if (U.burst) P.remove(U.burst);
+    U.burst = new THREE.Group(); P.add(U.burst); U.burstLv = lv;
+    const fx = PET_FX[kind] || ["heart", "star"], n = [8, 14, 22][lv];
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Sprite(petSpriteMat(lv === 2 && i % 4 === 3 ? "confetti" : fx[i % 2]));
+      m.userData.k = (fx[i % 2] === "heart" || fx[i % 2] === "star" ? 0.07 : 0.085) * (lv === 2 ? 1.1 : 1);
+      m.userData.d = i < 8 ? 0 : i < 14 ? 0.18 : 0.34; // 第二、第三波晚一點噴
+      m.userData.a = Math.random() * 0.6; U.burst.add(m);
+    }
   }
-  const bk = Math.min(1, k / 0.7);
-  U.burst.visible = k < 0.7;
+  U.burst.visible = true;
+  const n = U.burst.children.length, H = [1, 1.2, 1.45][lv];
   U.burst.children.forEach((b, i) => {
-    const a = (i / 8) * Math.PI * 2 + k * 1.5, r = 0.06 + bk * 0.32;
-    b.position.set(Math.cos(a) * r, 0.42 + Math.sin(bk * Math.PI) * 0.22 + bk * 0.08, Math.sin(a) * r);
+    const kk = (k - b.userData.d) / 0.66, bk = Math.min(1, Math.max(0, kk));
+    b.visible = kk > 0 && kk < 1;
+    const a = (i / Math.min(n, 8)) * Math.PI * 2 + b.userData.a + k * 1.5, r = (0.06 + bk * 0.32) * (b.userData.d ? 1.25 : 1);
+    b.position.set(Math.cos(a) * r, 0.42 + (Math.sin(bk * Math.PI) * 0.22 + bk * 0.08) * H, Math.sin(a) * r);
     b.scale.setScalar(Math.max(0.001, (1.2 - bk) * b.userData.k));
+    b.material.rotation = 0;
   });
-  if (U.tail) U.tail.rotation.z = Math.sin(s * 18) * 0.9;
-  const y = Math.abs(Math.sin(k * Math.PI * 6)) * 0.15 * (1 - k * 0.5);
-  const spin = k > 0.33 && k < 0.6 ? ((k - 0.33) / 0.27) * Math.PI * 2 : 0;
-  return { y, spin };
+  let y = 0, spin = 0, rx = 0, rz = 0, wag = Math.sin(s * 18) * 0.9;
+  if (kind === "cat" || kind === "calico" || kind === "blackcat") {
+    // 追著自己的尾巴轉兩圈，最後跳一下
+    spin = ease((k - 0.1) / 0.6) * Math.PI * 4; y = hopN(k, 10, 0.025) + (k > 0.78 ? hopN((k - 0.78) / 0.22, 1, 0.2) : 0);
+  } else if (kind === "shiba") {
+    // 暴衝：快轉三圈、一路小碎跳
+    spin = ease((k - 0.05) / 0.75) * Math.PI * 6; y = hopN(k, 18, 0.05);
+  } else if (kind === "corgi") {
+    // 扭屁股，最後轉一圈
+    rz = k < 0.6 ? Math.sin(s * 16) * 0.2 : 0; y = hopN(k, 6, 0.06); spin = ease((k - 0.62) / 0.3) * Math.PI * 2; wag = Math.sin(s * 30) * 1.1;
+  } else if (kind === "poodle") {
+    // 站起來慢慢跳舞轉兩圈
+    const up = Math.min(1, k / 0.12, (1 - k) / 0.12); rx = -0.5 * up; y = 0.05 * up + hopN(k, 8, 0.03); spin = ease((k - 0.12) / 0.76) * Math.PI * 4;
+  } else if (kind === "bunny") {
+    // 兔子的 binky：三次高跳，空中扭一下
+    const ph = (k * 3) % 1, j = Math.floor(k * 3); y = Math.sin(ph * Math.PI) * 0.28; rz = Math.sin(ph * Math.PI) * (j % 2 ? -0.55 : 0.55); spin = j === 1 ? ph * Math.PI * 2 : 0;
+  } else if (kind === "fox") {
+    // 撲兩下：先蹲低，再跳起來往前撲
+    const ph = (k * 2) % 1; y = ph < 0.25 ? 0 : Math.sin(((ph - 0.25) / 0.75) * Math.PI) * 0.3; rx = ph < 0.25 ? -0.25 * Math.sin((ph / 0.25) * Math.PI) : -0.45 + ((ph - 0.25) / 0.75) * 0.9;
+  } else if (kind === "hamster") {
+    // 小碎步跳十幾下，最後原地快轉
+    y = hopN(k, 16, 0.07); spin = ease((k - 0.7) / 0.2) * Math.PI * 2;
+  } else if (kind === "chick") {
+    // 拍翅膀連跳
+    y = hopN(k, 5, 0.16); P.traverse((o) => { if (o.userData.wing) o.rotation.x = Math.sin(s * 28) * 0.6; });
+  } else if (kind === "panda") {
+    // 往前翻一個跟斗，其他時間左右晃
+    const f = ease((k - 0.3) / 0.3); rx = f * Math.PI * 2; y = Math.sin(f * Math.PI) * 0.2; rz = f > 0 && f < 1 ? 0 : Math.sin(s * 5) * 0.15;
+  } else { y = hopN(k, 6, 0.15); spin = k > 0.33 && k < 0.6 ? ((k - 0.33) / 0.27) * Math.PI * 2 : 0; }
+  if (U.tail) U.tail.rotation.z = wag;
+  if (kind === "chick" && k > 0.97) P.traverse((o) => { if (o.userData.wing) o.rotation.x = 0; });
+  return { y, spin, rx, rz };
 }
 
 /* ===== 書桌上的東西 ===== */
@@ -2969,11 +3049,11 @@ function animChar(st, dt, now) {
       else if (act === "spin") ry += segK * Math.PI * 4;
       else if (act === "wag") { rz = Math.sin(s * 8) * 0.12; wagF = 14; wagA = 0.8; }
       else if (act === "beg") { P.rotation.x = -0.35; y = 0.03; }
-      else if (act === "yay") { const r = petYay(P, cel, s); y = r.y; ry += r.spin; }
+      else if (act === "yay") { const r = petYay(P, cel, s); y = r.y; ry += r.spin; rz = r.rz; U.yrx = r.rx; }
     }
     petJoy(P, act === "yay"); if (U.burst && act !== "yay") U.burst.visible = false;
     petSad(P, s + U.seed, act === "sad");
-    if (act !== "beg") P.rotation.x = 0;
+    if (act !== "beg") P.rotation.x = act === "yay" ? U.yrx || 0 : 0;
     if (act === "sleep") { wagF = 0.8; wagA = 0.15; }
     P.position.x += (tx - P.position.x) * Math.min(1, dt * (act === "circle" ? 6 : 2.5));
     P.position.z += (tz - P.position.z) * Math.min(1, dt * (act === "circle" ? 6 : 2.5));

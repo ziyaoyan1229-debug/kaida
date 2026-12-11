@@ -905,13 +905,13 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261211b"></script>
-<script src="net.js?v=20261211b"></script>
-<script src="music.js?v=20261211b"></script>
-<script type="module" src="scene3d.js?v=20261211b" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261211b"></script>
-<script src="books.js?v=20261211b"></script>
-<script type="module" src="account.js?v=20261211b"></script>
+<script src="scene.js?v=20261211c"></script>
+<script src="net.js?v=20261211c"></script>
+<script src="music.js?v=20261211c"></script>
+<script type="module" src="scene3d.js?v=20261211c" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261211c"></script>
+<script src="books.js?v=20261211c"></script>
+<script type="module" src="account.js?v=20261211c"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -1782,7 +1782,7 @@
           if (data.opts.notify) K.notify(t("n.focusTitle"), t("n.focusBody", { room: roomName(), m: r.focus }));
         } else {
           if (data.opts.sound && !data.opts.mute) K.chime("end");
-          if (session.credited < p.start) K.toast(t("s.ackNeed")); else if (window.KaidaScene3D && window.KaidaScene3D.celebrate) window.KaidaScene3D.celebrate();
+          if (session.credited < p.start) K.toast(t("s.ackNeed")); else if (window.KaidaScene3D && window.KaidaScene3D.celebrate) window.KaidaScene3D.celebrate(r.focus);
           if (session.credited >= p.start && !res.finished) K.toast(t(Object.keys(data.friends).length ? "toast.doneShare" : "toast.done", { m: r.brk }));
           qi++; renderQuotes();
           if (data.opts.notify) K.notify(t("n.breakTitle"), t("n.breakBody", { m: r.brk }));
@@ -3059,7 +3059,7 @@
     var el = document.getElementById("home-focus"), now = Date.now();
     if (homeFocus && homeFocus.phase === "focus") {
       if (!atStudySet()) { stopHomeFocus(); return; }
-      if (now >= homeFocus.end) { creditHome(homeFocus.cfg.focus * MIN, true, homeFocus.cfg); if (H() && H().celebrate) H().celebrate(); homeFocus = { phase: "break", end: now + homeFocus.cfg.brk * MIN, cfg: homeFocus.cfg }; if (data.opts.sound && !data.opts.mute) K.chime("end"); }
+      if (now >= homeFocus.end) { creditHome(homeFocus.cfg.focus * MIN, true, homeFocus.cfg); if (H() && H().celebrate) H().celebrate(homeFocus.cfg.focus); homeFocus = { phase: "break", end: now + homeFocus.cfg.brk * MIN, cfg: homeFocus.cfg }; if (data.opts.sound && !data.opts.mute) K.chime("end"); }
     } else if (homeFocus && homeFocus.phase === "break" && now >= homeFocus.end) { homeFocus = null; K.toast(t("h.focusAgain")); }
     var show = current === "home" && !homeVisit && (homeFocus || atStudySet());
     el.hidden = !show; if (!show) return;
