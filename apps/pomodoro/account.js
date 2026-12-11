@@ -1,7 +1,7 @@
 /* 番茄讀書會：Google 帳號登入 + 雲端備份（Firebase Auth + Realtime Database）
    存檔整份放在 users/{uid}：{ d: 存檔 JSON 字串, ts: 存檔時間, dev: 哪台裝置 }
    本機記錄在 localStorage "kaida-acct"：{ uid, email, name, photo, at: 上次同步的雲端時間, dirty: 本機有沒同步的改動 } */
-const STORE = "kaida-pomodoro-v1", ACCT = "kaida-acct", DEV = "kaida-dev";
+const STORE = "kaida-pomodoro-v1", ACCT = "kaida-acct", DEV = "kaida-dev", GUEST = "kaida-guest";
 const CONFIG = {
   apiKey: "AIzaSyAw6IfcnDFUzvV_I7qQpFckQW_I8zn3JUU",
   authDomain: "kaida-pomodoro.firebaseapp.com",
@@ -11,6 +11,7 @@ const CONFIG = {
   messagingSenderId: "1016286554055",
   appId: "1:1016286554055:web:43da8ccbc711e35ae05be2"
 };
+const NOHOME = document.documentElement.classList.contains("no-home");
 const K = window.Kaida, t = (k, v) => K.t(k, v);
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -20,12 +21,12 @@ const ls = {
 K.addStrings({
   zh: { "ac.sec": "帳號", "ac.h": "用 Google 帳號登入", "ac.p": "自動備份到雲端，換手機也能找回角色、番茄種子和家", "ac.in": "Google 登入", "ac.out": "登出",
     "ac.synced": "已同步", "ac.saving": "同步中…", "ac.pending": "等一下就同步", "ac.errS": "同步失敗，稍後再試", "ac.loaded": "已載入雲端的存檔",
-    "ac.offline": "沒有網路，連上後會自動同步", "ac.err": "登入失敗", "ac.outQ": "要登出嗎？登出後要再登入才能繼續使用。", "lg.p": "挑一間讀書房，跟大家一起專注", "lg.note": "登入後角色、番茄種子和家會自動備份，換手機也找得回來。", "lg.wait": "登入中…",
+    "ac.offline": "沒有網路，連上後會自動同步", "ac.err": "登入失敗", "ac.outQ": "要登出嗎？登出後要再登入才能繼續使用。", "lg.p": "挑一間讀書房，跟大家一起專注", "lg.note": NOHOME ? "登入後角色和番茄種子會自動備份，換手機也找得回來。" : "登入後角色、番茄種子和家會自動備份，換手機也找得回來。", "lg.wait": "登入中…", "lg.guest": "先用訪客身分試試", "ac.guestH": "訪客模式", "ac.guestP": "進度只存在這台裝置。登入 Google 就會備份到雲端，換手機也找得回來。",
     "ac.pick": "這個帳號雲端已經有存檔了。\n\n雲端：{cw} 顆番茄種子、{cd} 天紀錄\n這台：{mw} 顆番茄種子、{md} 天紀錄\n\n按「確定」用雲端的存檔；按「取消」用這台的進度覆蓋雲端。",
     "ac.both": "另一台裝置也改過進度。\n\n雲端：{cw} 顆番茄種子、{cd} 天紀錄\n這台：{mw} 顆番茄種子、{md} 天紀錄\n\n按「確定」用雲端的；按「取消」用這台的。" },
   en: { "ac.sec": "Account", "ac.h": "Sign in with Google", "ac.p": "Back up to the cloud and get your character, seeds and home back on any phone", "ac.in": "Sign in with Google", "ac.out": "Sign out",
     "ac.synced": "Synced", "ac.saving": "Syncing…", "ac.pending": "Will sync shortly", "ac.errS": "Sync failed, will retry", "ac.loaded": "Loaded your cloud save",
-    "ac.offline": "You're offline. It'll sync when you're back online.", "ac.err": "Sign-in failed", "ac.outQ": "Sign out? You'll need to sign in again to keep using the app.", "lg.p": "Pick a study room and focus together", "lg.note": "Signing in backs up your character, seeds and home, so you can get them back on any phone.", "lg.wait": "Signing in…",
+    "ac.offline": "You're offline. It'll sync when you're back online.", "ac.err": "Sign-in failed", "ac.outQ": "Sign out? You'll need to sign in again to keep using the app.", "lg.p": "Pick a study room and focus together", "lg.note": NOHOME ? "Signing in backs up your character and seeds, so you can get them back on any phone." : "Signing in backs up your character, seeds and home, so you can get them back on any phone.", "lg.wait": "Signing in…", "lg.guest": "Try it as a guest first", "ac.guestH": "Guest mode", "ac.guestP": "Progress stays on this device only. Sign in with Google to back it up and get it back on any phone.",
     "ac.pick": "This account already has a cloud save.\n\nCloud: {cw} seeds, {cd} days\nThis device: {mw} seeds, {md} days\n\nOK uses the cloud save. Cancel overwrites the cloud with this device.",
     "ac.both": "Another device changed your progress too.\n\nCloud: {cw} seeds, {cd} days\nThis device: {mw} seeds, {md} days\n\nOK uses the cloud. Cancel keeps this device." }
 });
@@ -36,23 +37,26 @@ let dev = ls.get(DEV);
 if (!dev) { dev = Math.random().toString(36).slice(2, 10); ls.set(DEV, dev); }
 function saveAcct() { if (acct) ls.set(ACCT, JSON.stringify(acct)); else ls.del(ACCT); }
 
+// iPhone App（Capacitor）裡 Google 不准在內嵌網頁登入，改用原生的 Google 登入拿 idToken 再交給 Firebase
+const NATIVE = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication;
 let fb = null, auth = null, db = null, user = null, busy = false, state = "idle", pushT = 0, frozen = false;
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261211f");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261211h");
   const app = fb.initializeApp(CONFIG);
-  auth = fb.getAuth(app); db = fb.getDatabase(app);
+  // iPhone App 裡 getAuth 會去載 Google 的登入 iframe 而卡住，改用 initializeAuth、只用 IndexedDB 存登入狀態
+  auth = NATIVE && fb.initializeAuth ? fb.initializeAuth(app, { persistence: fb.indexedDBLocalPersistence }) : fb.getAuth(app); db = fb.getDatabase(app);
   fb.onAuthStateChanged(auth, (u) => {
     user = u;
     if (u) {
       const first = !acct || acct.uid !== u.uid;
       acct = Object.assign(first ? { at: 0, dirty: true } : acct, { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "" });
-      saveAcct(); gate(false); sync(first);
-    } else { if (acct) { acct = null; saveAcct(); } gate(true); }
+      ls.del(GUEST); saveAcct(); gate(false); sync(first);
+    } else { if (acct) { acct = null; saveAcct(); } gate(!guest()); }
     render();
   });
-  try { await fb.getRedirectResult(auth); } catch (e) { fail(e); }
+  if (!NATIVE) { try { await fb.getRedirectResult(auth); } catch (e) { fail(e); } }
   return fb;
 }
 
@@ -132,6 +136,8 @@ function fail(e) {
 
 // 沒登入就用登入畫面蓋住整個 app
 const root = document.documentElement;
+function guest() { return !!ls.get(GUEST); }
+function asGuest() { ls.set(GUEST, "1"); gate(false); render(); }
 function gated() { return root.classList.contains("need-login"); }
 function gate(on) { root.classList.toggle("need-login", on); if (on) waiting(false); }
 function waiting(on) {
@@ -143,6 +149,15 @@ async function signIn() {
   waiting(true);
   try {
     await boot();
+    if (NATIVE) {
+      let r;
+      try { r = await NATIVE.signInWithGoogle(); }
+      catch (e) { if (/cancel/i.test(String(e && (e.code || e.message)))) return waiting(false); throw e; }
+      const tok = r && r.credential && r.credential.idToken;
+      if (!tok) throw new Error("no idToken");
+      await fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(tok, r.credential.accessToken || null));
+      return;
+    }
     const p = new fb.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
     try { await fb.signInWithPopup(auth, p); }
     catch (e) {
@@ -153,7 +168,7 @@ async function signIn() {
 }
 async function signOut() {
   if (!confirm(t("ac.outQ"))) return;
-  try { if (acct && acct.dirty) await push(); await fb.signOut(auth); } catch (e) { fail(e); }
+  try { if (acct && acct.dirty) await push(); await fb.signOut(auth); if (NATIVE) await NATIVE.signOut().catch(() => {}); } catch (e) { fail(e); }
   acct = null; user = null; saveAcct(); render(); gate(true);
   const sh = document.getElementById("settings"); if (sh) sh.hidden = true;
 }
@@ -168,7 +183,8 @@ function render() {
       '<button type="button" class="btn ghost ac-out" id="ac-out">' + esc(t("ac.out")) + '</button>';
     el.querySelector("#ac-out").onclick = signOut;
   } else {
-    el.innerHTML = '<span class="ac-t"><b>' + esc(t("ac.h")) + '</b><small>' + esc(t("ac.p")) + '</small></span>' +
+    const g = guest() && !acct;
+    el.innerHTML = '<span class="ac-t"><b>' + esc(t(g ? "ac.guestH" : "ac.h")) + '</b><small>' + esc(t(g ? "ac.guestP" : "ac.p")) + '</small></span>' +
       '<button type="button" class="ac-g" id="ac-in"' + (acct ? " disabled" : "") + '><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>' + esc(t("ac.in")) + '</button>';
     el.querySelector("#ac-in").onclick = signIn;
   }
@@ -176,6 +192,7 @@ function render() {
 
 render();
 document.getElementById("lg-go").onclick = signIn;
+document.getElementById("lg-guest").onclick = asGuest;
 document.getElementById("lg-lang").onclick = () => K.setLang(K.lang() === "en" ? "zh" : "en");
 function langBtn() { document.getElementById("lg-lang").textContent = K.lang() === "en" ? "中文" : "English"; }
 langBtn(); K.onLang(langBtn);
