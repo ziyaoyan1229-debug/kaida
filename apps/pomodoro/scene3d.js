@@ -460,9 +460,9 @@ const PET_LOOK = {
 };
 const PET_INK = "#2f2622", PET_BLUSH = "#f5a3ab", PET_BLACK = "#2e2a2c";
 // 壓扁的球：大部分零件都是它
-function ell(r, m, x, y, z, sx, sy, sz, p, seg) { const o = sph(r, m, x, y, z, p, seg || 16, seg ? Math.max(6, seg - 4) : 12); o.scale.set(sx, sy, sz); return o; }
+function ell(r, m, x, y, z, sx, sy, sz, p, seg) { const o = sph(r, m, x, y, z, p, seg || 20, seg ? Math.max(6, seg - 4) : 16); o.scale.set(sx, sy, sz); return o; }
 // 花紋、肚子這些貼在身上的色塊不描邊，不然會一圈一圈的黑線
-function patch(r, m, x, y, z, sx, sy, sz, p) { const o = ell(r, m, x, y, z, sx, sy, sz, p); o.userData.noOL = 1; return o; }
+function patch(r, m, x, y, z, sx, sy, sz, p) { const o = ell(r, m, x, y, z, sx, sy, sz, p, 28); o.userData.noOL = 1; return o; }
 function petCone(r, h, m, x, y, z, rz, p, seg) { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 12), typeof m === "string" ? mat(m) : m); o.position.set(x, y, z); o.rotation.z = rz || 0; o.castShadow = true; p.add(o); return o; }
 // 沿著幾個點長出來的圓管（尾巴）
 function petTube(pts, r, m, p, end) {
@@ -510,7 +510,7 @@ function petEars(head, kind, L) {
       const h = 0.085 * big;
       const o = petCone(0.042 * big, h, L.c, 0, h / 2, 0, 0, e); o.scale.z = 0.6;
       const i = petCone(0.026 * big, h * 0.66, L.inner, 0, h * 0.4, 0.013, 0, e); i.scale.z = 0.35; i.userData.noOL = 1;
-      if (kind === "fox") { const t = petCone(0.019 * big, h * 0.34, PET_BLACK, 0, h * 0.83, 0.002, 0, e); t.scale.z = 0.62; }
+      if (kind === "fox") { const t = petCone(0.042 * big * 0.36, h * 0.36, PET_BLACK, 0, h * 0.82, 0, 0, e); t.scale.z = 0.62; }
       if (kind === "calico") o.material = mat(sd < 0 ? "#ee9a4a" : "#3a3036");
       e.userData.ear = 1; ears.push(e);
     });
@@ -526,10 +526,10 @@ function makePet(kind, ps, pm) {
   let tail = new THREE.Group(); body.add(tail);
   if (kind === "chick") {
     // 小雞：一顆圓滾滾的身體就是頭，翅膀、腳、頭頂三根呆毛
-    ell(0.135, L.c, 0, 0.135, 0, 1, 0.97, 0.98, body, 24);
+    ell(0.135, L.c, 0, 0.135, 0, 1, 0.97, 0.98, body, 36);
     patch(0.08, L.w, 0, 0.1, 0.07, 1, 1, 0.7, body);
     [-1, 1].forEach((sd) => {
-      const w = ell(0.06, L.s, sd * 0.125, 0.12, -0.01, 0.38, 0.8, 1, body); w.rotation.z = sd * 0.35; w.userData.wing = 1;
+      const w = ell(0.06, L.s, sd * 0.125, 0.12, -0.01, 0.38, 0.8, 1, body); w.rotation.z = sd * 0.35; w.userData.wing = 1; w.userData.noOL = 1;
       const f = new THREE.Group(); f.position.set(sd * 0.05, 0.008, 0.06); body.add(f);
       [-0.4, 0, 0.4].forEach((a) => { const t = cap(0.007, 0.03, "#f08a3a", f); t.rotation.x = Math.PI / 2; t.rotation.y = a; t.position.set(Math.sin(a) * 0.016, 0, Math.cos(a) * 0.016); });
     });
@@ -546,26 +546,25 @@ function makePet(kind, ps, pm) {
   } else {
     // 身體：坐著的蛋形，前面一塊淺色胸口，兩隻前腳、兩邊後腿
     const fat = kind === "hamster" ? 1.15 : kind === "panda" ? 1.12 : 1;
-    ell(0.115, L.c, 0, 0.115, -0.015, 1.02 * fat, 1.05, 0.95 * fat, body, 22);
+    ell(0.115, L.c, 0, 0.115, -0.015, 1.02 * fat, 1.05, 0.95 * fat, body, 36);
     if (kind !== "calico" && kind !== "bunny" && kind !== "panda") patch(0.075, L.w, 0, kind === "hamster" ? 0.1 : 0.12, 0.055, 1.05 * fat, 1.25, 0.62, body);
     const pawC = kind === "fox" ? PET_BLACK : kind === "panda" ? PET_BLACK : L.c;
     [-1, 1].forEach((sd) => {
       ell(0.058, kind === "panda" ? PET_BLACK : L.c, sd * 0.083 * fat, 0.052, -0.03, 0.7, 0.85, 1.1, body);
       ell(0.034, kind === "panda" ? PET_BLACK : L.c, sd * 0.088 * fat, 0.016, 0.045, 1, 0.6, 1.45, body);
-      if (kind === "panda") { const a = cap(0.032, 0.07, PET_BLACK, body); a.position.set(sd * 0.055, 0.1, 0.06); a.rotation.x = 0.35; a.rotation.z = sd * 0.15; }
+      if (kind === "panda") { const a = ell(0.04, PET_BLACK, sd * 0.088, 0.1, 0.03, 0.75, 1.35, 0.85, body, 24); a.rotation.z = sd * 0.3; }
       const p = ell(0.034, pawC, sd * 0.045, 0.024, 0.085, 1, 0.75, 1.3, body);
       if (kind === "poodle") { p.userData.pom = 1; poms.push(p); p.scale.multiplyScalar(1.2); p.material = mat(L.s); }
       // 腳趾線
       if (kind !== "panda" && kind !== "fox") [-1, 1].forEach((t) => { const l = cap(0.0025, 0.014, L.s, body); l.rotation.x = Math.PI / 2; l.position.set(sd * 0.045 + t * 0.011, 0.03, 0.123); });
     });
-    if (kind === "panda") patch(0.1, PET_BLACK, 0, 0.175, -0.01, 1.08, 0.42, 1.0, body);
+    if (kind === "panda") { const b = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 14, 40), mat(PET_BLACK)); b.position.set(0, 0.175, -0.015); b.rotation.x = Math.PI / 2; b.scale.set(1.02, 0.95, 1.2); b.userData.noOL = 1; body.add(b); }
     // 頭
     head.position.set(0, kind === "hamster" ? 0.255 : 0.285, 0.03);
-    ell(R, L.c, 0, 0, 0, kind === "hamster" ? 1.15 : 1.12, 0.95, 1, head, 24);
+    ell(R, L.c, 0, 0, 0, kind === "hamster" ? 1.15 : 1.12, 0.95, 1, head, 36);
     const fy = 0.008, fz = 0.098;
     // 臉頰毛（貓）、口鼻（狗、狐狸）
     if (kind === "cat" || kind === "blackcat" || kind === "calico") {
-      [-1, 1].forEach((sd) => { const f = petCone(0.03, 0.05, L.c, sd * 0.112, -0.03, 0.01, sd * 1.9, head, 8); f.scale.z = 0.5; });
       [-1, 1].forEach((sd) => ell(0.025, L.w, sd * 0.017, -0.043, 0.094, 1, 0.85, 0.75, head));
     } else if (kind === "fox") {
       [-1, 1].forEach((sd) => patch(0.056, L.w, sd * 0.045, -0.038, 0.06, 1, 0.78, 0.8, head));
@@ -598,7 +597,6 @@ function makePet(kind, ps, pm) {
     // 各自的花紋和配件
     if (kind === "cat") {
       [-0.028, 0, 0.028].forEach((x, i) => { const s = patch(0.028, L.s, x, 0.072, 0.065, 0.22, i === 1 ? 1 : 0.8, 0.5, head); s.rotation.z = -x * 8; });
-      [0.16, 0.12, 0.08].forEach((y) => [-1, 1].forEach((sd) => { const s = patch(0.035, L.s, sd * 0.09, y, -0.06, 0.3, 0.32, 1.2, body); s.rotation.y = sd * 0.6; }));
     } else if (kind === "calico") {
       patch(0.058, "#ee9a4a", -0.06, 0.05, 0.0, 1, 0.95, 1, head);
       patch(0.052, "#3a3036", 0.065, 0.055, -0.01, 1, 0.95, 1, head);
@@ -629,7 +627,7 @@ function makePet(kind, ps, pm) {
     tail.position.set(0, 0.05, -0.115);
     if (kind === "cat" || kind === "blackcat" || kind === "calico") {
       petTube([[0, 0, 0], [0.03, 0.02, -0.06], [0.07, 0.11, -0.07], [0.06, 0.2, -0.03]], 0.02, kind === "calico" ? "#3a3036" : L.c, tail, kind === "cat" ? L.s : null);
-      if (kind === "cat") [[0.05, 0.06, -0.075], [0.068, 0.13, -0.066]].forEach((p) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.006, 6, 14), mat(L.s)); r.position.set(p[0], p[1], p[2]); r.rotation.x = Math.PI / 2; r.rotation.y = 0.4; tail.add(r); });
+      if (kind === "cat") [[0.05, 0.06, -0.075], [0.068, 0.13, -0.066]].forEach((p) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.006, 6, 14), mat(L.s)); r.position.set(p[0], p[1], p[2]); r.rotation.x = Math.PI / 2; r.rotation.y = 0.4; r.userData.noOL = 1; tail.add(r); });
     } else if (kind === "shiba") {
       tail.position.set(0, 0.12, -0.12);
       const t = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.024, 8, 18, Math.PI * 1.6), mat(L.c)); t.position.set(0, 0.04, -0.01); t.rotation.y = Math.PI / 2; t.rotation.x = -0.4; t.castShadow = true; tail.add(t);
@@ -655,6 +653,7 @@ function makePet(kind, ps, pm) {
   }
   g.userData.tail = tail; g.userData.body = body; g.userData.head = head; g.userData.eyes = eyes; g.userData.poms = poms;
   if (ps === 0 || ps === 1) petStage(g, kind, ps);
+  petOutline(g);
   // 頭上的表情泡泡（休息時玩耍、專注時睡覺）
   const ic = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); ic.scale.set(0.24, 0.24, 1); ic.position.set(0, 0.66, 0); ic.visible = false; g.add(ic);
   g.userData.icon = ic; g.userData.pm = pm;
@@ -671,6 +670,31 @@ function makePet(kind, ps, pm) {
   return g;
 }
 
+// 寵物的描邊：每個零件往外沿法線推一層背面黑殼，厚度用世界單位算（扣掉零件自己的縮放），
+// 不會像照外框盒放大那樣偏移、在轉動時露出黑塊
+const PET_OL_M = new THREE.MeshBasicMaterial({ color: 0x2a1d16, side: THREE.BackSide });
+PET_OL_M.onBeforeCompile = (sh) => {
+  sh.uniforms.olT = { value: 0.009 };
+  sh.vertexShader = "uniform float olT;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+    "vec3 transformed = vec3(position);\nvec3 olS = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));\ntransformed += normalize(normal) * olT / olS;");
+};
+function petOutline(g) {
+  const list = [];
+  g.updateMatrixWorld(true);
+  const ws = new THREE.Vector3();
+  g.traverse((o) => { if (o.isMesh && o.visible && !o.userData.noOL && !o.material.transparent && !o.userData.outline) list.push(o); });
+  list.forEach((o) => {
+    const gm = o.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere();
+    o.getWorldScale(ws);
+    if (gm.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) < 0.026) return; // 眼睛、鼻子這些小東西不描
+    const cone = gm.type === "ConeGeometry";
+    const e = new THREE.Mesh(gm, cone ? OUTLINE_M : PET_OL_M); e.castShadow = false; e.receiveShadow = false; e.userData.outline = true; e.userData.noOL = 1;
+    if (cone) { const pr = gm.parameters, k = 0.009 / Math.max(ws.x, ws.z) / pr.radius; e.scale.set(1 + k, 1 + 0.012 / ws.y / pr.height, 1 + k * 1.6); }
+    o.add(e);
+  });
+  // 之後角色的 outline() 不要再描一次
+  g.traverse((o) => { if (o.isMesh) o.userData.noOL = 1; });
+}
 /* 幼年、少年：頭變大、身體變小、眼睛變大；幼年含奶嘴（小雞是蛋殼），少年脖子綁紅領巾 */
 function petStage(g, kind, ps) {
   const baby = ps === 0, U = g.userData, body = U.body, head = U.head;
