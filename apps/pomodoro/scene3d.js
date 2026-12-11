@@ -678,7 +678,7 @@ function makePet(kind, ps, pm) {
     const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 }); sg.center();
     st.add(new THREE.Mesh(sg, sm)); st.position.set(0, kind === "bunny" ? 0.62 : 0.52, 0.04); g.add(st); g.userData.spark = st;
   }
-  if (pm === "happy") { const h = new THREE.Group(); [-1, 1].forEach((sd) => sph(0.032, "#f07a8a", sd * 0.026, 0.02, 0, h, 8, 6)); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.06, 8), mat("#f07a8a")); tip.rotation.z = Math.PI; tip.position.y = -0.02; h.add(tip); h.position.set(0.15, 0.46, 0.1); g.add(h); g.userData.heart = h; }
+  if (pm === "happy") { const h = new THREE.Sprite(petSpriteMat("heart")); h.scale.set(0.12, 0.12, 1); h.position.set(0.15, 0.46, 0.1); g.add(h); g.userData.heart = h; }
   if (pm === "sad") { const d = ell(0.016, mat("#7fb7e6", { roughness: 0.2 }), -0.065, -0.03, 0.1, 0.8, 1.3, 0.7, head, 8); d.userData.noOL = 1; }
   return g;
 }
@@ -761,22 +761,37 @@ function petJoy(P, on) {
   if (U.eyes) U.eyes.forEach((e) => { e.visible = !on; });
   if (U.joy) U.joy.visible = on;
 }
-const BURST_STAR = new THREE.OctahedronGeometry(0.024), BURST_HEART = (() => {
-  const s = new THREE.Shape(); s.moveTo(0, -0.02); s.bezierCurveTo(-0.03, 0, -0.022, 0.024, 0, 0.012); s.bezierCurveTo(0.022, 0.024, 0.03, 0, 0, -0.02);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2 }); g.center(); return g;
-})();
+// 愛心、星星畫在畫布上當貼圖：永遠面向鏡頭，形狀從哪個角度看都對
+const PET_SPR = {};
+function petSpriteMat(kind) {
+  if (PET_SPR[kind]) return PET_SPR[kind];
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  g.lineJoin = "round"; g.lineWidth = 7;
+  if (kind === "heart") {
+    g.beginPath(); g.moveTo(64, 112);
+    g.bezierCurveTo(22, 82, 6, 58, 10, 38); g.bezierCurveTo(14, 16, 46, 8, 64, 34);
+    g.bezierCurveTo(82, 8, 114, 16, 118, 38); g.bezierCurveTo(122, 58, 106, 82, 64, 112); g.closePath();
+    g.fillStyle = "#f07a8a"; g.fill(); g.strokeStyle = "#b8455a"; g.stroke();
+    g.beginPath(); g.ellipse(38, 40, 10, 7, -0.6, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.75)"; g.fill();
+  } else {
+    g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 24 : 56; g.lineTo(64 + Math.cos(a) * r, 68 + Math.sin(a) * r); } g.closePath();
+    g.fillStyle = "#f6cc4c"; g.fill(); g.strokeStyle = "#b8862a"; g.stroke();
+  }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  return (PET_SPR[kind] = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
+}
 function petYay(P, k, s) {
   const U = P.userData;
   if (!U.burst) {
     U.burst = new THREE.Group(); P.add(U.burst);
-    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(i % 2 ? BURST_HEART : BURST_STAR, mat(i % 2 ? "#f07a8a" : "#f2c94c", { emissive: i % 2 ? "#5a1a22" : "#5a4000" })); U.burst.add(m); }
+    for (let i = 0; i < 8; i++) { const m = new THREE.Sprite(petSpriteMat(i % 2 ? "heart" : "star")); m.userData.k = 0.07; U.burst.add(m); }
   }
   const bk = Math.min(1, k / 0.7);
   U.burst.visible = k < 0.7;
   U.burst.children.forEach((b, i) => {
     const a = (i / 8) * Math.PI * 2 + k * 1.5, r = 0.06 + bk * 0.32;
     b.position.set(Math.cos(a) * r, 0.42 + Math.sin(bk * Math.PI) * 0.22 + bk * 0.08, Math.sin(a) * r);
-    b.scale.setScalar(Math.max(0.01, 1.2 - bk)); b.rotation.y = s * 5;
+    b.scale.setScalar(Math.max(0.001, (1.2 - bk) * b.userData.k));
   });
   if (U.tail) U.tail.rotation.z = Math.sin(s * 18) * 0.9;
   const y = Math.abs(Math.sin(k * Math.PI * 6)) * 0.15 * (1 - k * 0.5);
