@@ -1,0 +1,9 @@
+{
+  "appId": "com.kaida.nightmarket",
+  "appName": "夜市地圖",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#F6EDE3"
+  }
+}
