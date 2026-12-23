@@ -1,0 +1,6 @@
+node_modules/
+www/
+build/
+*.log
+ExportOptions.plist
+ios/App/App/public/
