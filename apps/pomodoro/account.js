@@ -21,12 +21,12 @@ const ls = {
 K.addStrings({
   zh: { "ac.sec": "帳號", "ac.h": "用 Google 帳號登入", "ac.p": "自動備份到雲端，換手機也能找回角色、番茄種子和家", "ac.in": "Google 登入", "ac.out": "登出",
     "ac.synced": "已同步", "ac.saving": "同步中…", "ac.pending": "等一下就同步", "ac.errS": "同步失敗，稍後再試", "ac.loaded": "已載入雲端的存檔",
-    "ac.offline": "沒有網路，連上後會自動同步", "ac.err": "登入失敗", "ac.outQ": "要登出嗎？登出後要再登入才能繼續使用。", "lg.p": "挑一間讀書房，跟大家一起專注", "lg.note": NOHOME ? "登入後角色和番茄種子會自動備份，換手機也找得回來。" : "登入後角色、番茄種子和家會自動備份，換手機也找得回來。", "lg.wait": "登入中…", "lg.guest": "先用訪客身分試試", "ac.guestH": "訪客模式", "ac.guestP": "進度只存在這台裝置。登入 Google 就會備份到雲端，換手機也找得回來。",
+    "ac.offline": "沒有網路，連上後會自動同步", "ac.err": "登入失敗", "ac.outQ": "要登出嗎？登出後要再登入才能繼續使用。", "lg.p": "挑一間讀書房，跟大家一起專注", "lg.note": NOHOME ? "登入後角色和番茄種子會自動備份，換手機也找得回來。" : "登入後角色、番茄種子和家會自動備份，換手機也找得回來。", "lg.wait": "登入中…", "lg.iab": "LINE、IG、FB 這類 App 裡的瀏覽器不能用 Google 登入。請按右上角「⋯」選「用瀏覽器開啟」（Safari 或 Chrome）。網址已經幫你複製好了。", "lg.iab0": "請用 Safari 或 Chrome 打開才能用 Google 登入（右上角「⋯」→「用瀏覽器開啟」）。", "lg.blocked": "登入視窗被瀏覽器擋住了，請再按一次 Google 登入。", "lg.guest": "先用訪客身分試試", "ac.guestH": "訪客模式", "ac.guestP": "進度只存在這台裝置。登入 Google 就會備份到雲端，換手機也找得回來。",
     "ac.pick": "這個帳號雲端已經有存檔了。\n\n雲端：{cw} 顆番茄種子、{cd} 天紀錄\n這台：{mw} 顆番茄種子、{md} 天紀錄\n\n按「確定」用雲端的存檔；按「取消」用這台的進度覆蓋雲端。",
     "ac.both": "另一台裝置也改過進度。\n\n雲端：{cw} 顆番茄種子、{cd} 天紀錄\n這台：{mw} 顆番茄種子、{md} 天紀錄\n\n按「確定」用雲端的；按「取消」用這台的。" },
   en: { "ac.sec": "Account", "ac.h": "Sign in with Google", "ac.p": "Back up to the cloud and get your character, seeds and home back on any phone", "ac.in": "Sign in with Google", "ac.out": "Sign out",
     "ac.synced": "Synced", "ac.saving": "Syncing…", "ac.pending": "Will sync shortly", "ac.errS": "Sync failed, will retry", "ac.loaded": "Loaded your cloud save",
-    "ac.offline": "You're offline. It'll sync when you're back online.", "ac.err": "Sign-in failed", "ac.outQ": "Sign out? You'll need to sign in again to keep using the app.", "lg.p": "Pick a study room and focus together", "lg.note": NOHOME ? "Signing in backs up your character and seeds, so you can get them back on any phone." : "Signing in backs up your character, seeds and home, so you can get them back on any phone.", "lg.wait": "Signing in…", "lg.guest": "Try it as a guest first", "ac.guestH": "Guest mode", "ac.guestP": "Progress stays on this device only. Sign in with Google to back it up and get it back on any phone.",
+    "ac.offline": "You're offline. It'll sync when you're back online.", "ac.err": "Sign-in failed", "ac.outQ": "Sign out? You'll need to sign in again to keep using the app.", "lg.p": "Pick a study room and focus together", "lg.note": NOHOME ? "Signing in backs up your character and seeds, so you can get them back on any phone." : "Signing in backs up your character, seeds and home, so you can get them back on any phone.", "lg.wait": "Signing in…", "lg.iab": "Google sign-in doesn't work inside apps like LINE, Instagram or Facebook. Tap \"⋯\" and choose \"Open in browser\" (Safari or Chrome). The link is copied for you.", "lg.iab0": "Open this page in Safari or Chrome to sign in with Google (tap \"⋯\" → \"Open in browser\").", "lg.blocked": "The sign-in window was blocked. Tap Sign in with Google again.", "lg.guest": "Try it as a guest first", "ac.guestH": "Guest mode", "ac.guestP": "Progress stays on this device only. Sign in with Google to back it up and get it back on any phone.",
     "ac.pick": "This account already has a cloud save.\n\nCloud: {cw} seeds, {cd} days\nThis device: {mw} seeds, {md} days\n\nOK uses the cloud save. Cancel overwrites the cloud with this device.",
     "ac.both": "Another device changed your progress too.\n\nCloud: {cw} seeds, {cd} days\nThis device: {mw} seeds, {md} days\n\nOK uses the cloud. Cancel keeps this device." }
 });
@@ -39,11 +39,17 @@ function saveAcct() { if (acct) ls.set(ACCT, JSON.stringify(acct)); else ls.del(
 
 // iPhone App（Capacitor）裡 Google 不准在內嵌網頁登入，改用原生的 Google 登入拿 idToken 再交給 Firebase
 const NATIVE = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication;
+// LINE、IG、FB 等 App 內建的瀏覽器：Google 會擋登入（顯示「無法登入，這個瀏覽器或應用程式可能不安全」）
+const IAB = !NATIVE && /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|KAKAOTALK|Barcelona|musical_ly|BytedanceWebview|Snapchat/i.test(navigator.userAgent || "");
+// LINE 支援用網址參數直接改用外部瀏覽器打開
+if (IAB && /\bLine\//i.test(navigator.userAgent) && !/[?&]openExternalBrowser=1/.test(location.search)) {
+  location.replace(location.href.replace(/#.*$/, "") + (location.search ? "&" : "?") + "openExternalBrowser=1" + location.hash);
+}
 let fb = null, auth = null, db = null, user = null, busy = false, state = "idle", pushT = 0, frozen = false;
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261211h");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261223a");
   const app = fb.initializeApp(CONFIG);
   // iPhone App 裡 getAuth 會去載 Google 的登入 iframe 而卡住，改用 initializeAuth、只用 IndexedDB 存登入狀態
   auth = NATIVE && fb.initializeAuth ? fb.initializeAuth(app, { persistence: fb.indexedDBLocalPersistence }) : fb.getAuth(app); db = fb.getDatabase(app);
@@ -52,7 +58,10 @@ async function boot() {
     if (u) {
       const first = !acct || acct.uid !== u.uid;
       acct = Object.assign(first ? { at: 0, dirty: true } : acct, { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "" });
-      ls.del(GUEST); saveAcct(); gate(false); sync(first);
+      ls.del(GUEST); saveAcct();
+      // 剛登入：先停在登入畫面（登入中…），等確定要用雲端還是這台的存檔再進 App，不會先閃出別的畫面又重新載入
+      if (first && gated()) { waiting(true); sync(true).finally(() => { if (!frozen) gate(false); }); }
+      else { gate(false); sync(first); }
     } else { if (acct) { acct = null; saveAcct(); } gate(!guest()); }
     render();
   });
@@ -94,8 +103,8 @@ function adopt(cloud) {
   frozen = true;
   ls.set(STORE, cloud.d);
   acct.at = cloud.ts; acct.dirty = false; saveAcct();
-  K.toast(t("ac.loaded"));
-  setTimeout(() => location.reload(), 700);
+  try { sessionStorage.setItem("kaida-loaded", "1"); } catch (e) {}
+  location.reload();
 }
 
 async function sync(first) {
@@ -146,9 +155,10 @@ function waiting(on) {
   if (on) document.getElementById("lg-err").textContent = "";
 }
 async function signIn() {
+  if (IAB) { copyUrl(); document.getElementById("lg-err").textContent = t("lg.iab"); if (!gated()) K.toast(t("lg.iab")); return; }
   waiting(true);
   try {
-    await boot();
+    if (!fb || !auth) await boot();
     if (NATIVE) {
       let r;
       try { r = await NATIVE.signInWithGoogle(); }
@@ -159,12 +169,17 @@ async function signIn() {
       return;
     }
     const p = new fb.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+    // 只用彈出視窗。跳轉登入在 Safari／新版 Chrome 會因為擋第三方儲存而回來時沒登入（又回到登入畫面）
     try { await fb.signInWithPopup(auth, p); }
     catch (e) {
-      if (/popup-blocked|operation-not-supported|web-storage/.test(e.code || "")) await fb.signInWithRedirect(auth, p);
-      else throw e;
+      if (/popup-blocked/.test(e.code || "")) { waiting(false); const m = t("lg.blocked"); if (gated()) document.getElementById("lg-err").textContent = m; else K.toast(m); return; }
+      throw e;
     }
   } catch (e) { fail(e); }
+}
+function copyUrl() {
+  const u = location.href.replace(/[?&]openExternalBrowser=1/, "");
+  try { navigator.clipboard.writeText(u).catch(() => {}); } catch (e) {}
 }
 async function signOut() {
   if (!confirm(t("ac.outQ"))) return;
@@ -197,5 +212,7 @@ document.getElementById("lg-lang").onclick = () => K.setLang(K.lang() === "en" ?
 function langBtn() { document.getElementById("lg-lang").textContent = K.lang() === "en" ? "中文" : "English"; }
 langBtn(); K.onLang(langBtn);
 boot().catch(fail);
+if (IAB) document.getElementById("lg-err").textContent = t("lg.iab0");
+try { if (sessionStorage.getItem("kaida-loaded")) { sessionStorage.removeItem("kaida-loaded"); setTimeout(() => K.toast(t("ac.loaded")), 600); } } catch (e) {}
 K.onLang(render);
 window.KaidaAccount = { signIn, signOut, sync, push, state: () => ({ acct, user: !!user, state }) };
