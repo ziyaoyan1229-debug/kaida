@@ -4,7 +4,8 @@
 
 - Bundle ID：`com.kaida.pomodorm`
 - App 名稱：Pomodorm
-- 只支援 iPhone（iOS 15 以上）
+- 支援 iPhone 和 iPad（iOS 15 以上）
+- 登入：用 Apple 登入（原生，需要 Firebase 開 Apple 登入、App ID 開 Sign in with Apple；App.entitlements 已加）和 Google 登入。沒有訪客模式
 - App 版先不放「家」（上方分頁、拜訪好友的家、家書房主題都藏起來），之後 2.0 再開。網頁加 `?nohome=1` 可以預覽 App 版的樣子
 
 ## 第一次設定（只要做一次）
