@@ -461,7 +461,7 @@
       var ph = p.photo && p.photo.url ? '<figure class="pick-ph"><img src="' + esc(p.photo.url) + '" alt="' + esc(name) + '" loading="lazy" onerror="this.parentNode.remove()"><figcaption><a href="' + esc(p.photo.page || p.photo.url) + '" target="_blank" rel="noopener">' + esc(t("photoBy")) + " " + esc(p.photo.author || "") + " · " + esc(p.photo.license || "") + "</a></figcaption></figure>" : "";
       var no = all.indexOf(p);
       var lk = liked(p);
-      return '<li class="pick' + (hit(p) ? " hit" : "") + '" id="pick-' + no + '">' + ph + '<div class="pick-body">' +
+      return '<li class="pick' + (hit(p) ? " hit" : "") + '" id="pick-' + no + '">' + (ph || (view.matchPick ? '<div class="gp" data-gp="' + no + '"></div>' : "")) + '<div class="pick-body">' +
         '<button class="like-btn" type="button" data-like="' + esc(p.zh) + '" aria-pressed="' + lk + '" aria-label="' + esc(t(lk ? "unlike" : "like")) + '">' + (lk ? "♥" : "♡") + "</button><h4>" + (loc[p.zh] ? '<span class="pick-no">' + (no + 1) + "</span>" : "") + esc(name) + (sub ? " <small>" + esc(sub) + "</small>" : "") + devScore(p, cs.byPick[no]) + "</h4>" + radarSvg(cs.byPick[no]) +
         (foods.length ? '<ul class="foods">' + foods.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
         '<p class="pick-sum">' + esc(en ? (p.summaryEn || p.summaryZh) : p.summaryZh) + "</p>" +
@@ -485,7 +485,58 @@
         '<p class="pick-links"><a href="' + gq2 + '" target="_blank" rel="noopener">' + esc(t("picksMap")) + '</a><a href="' + aq2 + '" target="_blank" rel="noopener">' + esc(t("picksApple")) + "</a></p>" +
         visitBtn(g.stall) + commHtml(g.items, true) + "</div></li>";
     }).join("");
+    watchGoogle(m, all);
   }
+
+  /* ---------- Google 照片、星等、評論：卡片滑到畫面裡才載入，只保存地點代號 ---------- */
+  var GP_KEY = "nm-gpid", gpIds = {}, gpObs = null, gpCache = {};
+  try { gpIds = JSON.parse(localStorage.getItem(GP_KEY) || "{}") || {}; } catch (e) {}
+  function gpId(m, p) {
+    var k = m.id + "|" + p.zh;
+    if (typeof gpIds[k] === "string") return Promise.resolve(gpIds[k]);
+    return view.matchPick(m, p.zh).then(function (id) {
+      gpIds[k] = id; try { localStorage.setItem(GP_KEY, JSON.stringify(gpIds)); } catch (e) {}
+      return id;
+    });
+  }
+  function watchGoogle(m, all) {
+    if (!view.matchPick) return;
+    if (gpObs) gpObs.disconnect();
+    var boxes = [].slice.call(document.querySelectorAll("#dPicks .gp"));
+    if (!boxes.length) return;
+    var load = function (el) {
+      var p = all[+el.getAttribute("data-gp")];
+      if (!p || el._done) return;
+      el._done = true;
+      gpId(m, p).then(function (id) { return id ? (gpCache[id] = gpCache[id] || view.pickPlace(id)) : null; }).then(function (g) {
+        if (!g || (!g.photo && !g.rating)) { el.remove(); return; }
+        el._g = g;
+        el.innerHTML = (g.photo ? '<figure class="pick-ph"><img src="' + esc(g.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><figcaption>' + esc(t("photoBy")) + " " +
+          (g.authorUrl ? '<a href="' + esc(g.authorUrl) + '" target="_blank" rel="noopener">' + esc(g.author) + "</a>" : esc(g.author)) + " · Google</figcaption></figure>" : "") +
+          (g.rating ? '<button class="gp-rate" type="button" data-gprev aria-expanded="false">★ ' + g.rating.toFixed(1) + ' <small>(' + g.count.toLocaleString() + ") Google " + esc(t("reviewsTitle")) + "</small> ›</button>" : "") +
+          '<ul class="gp-revs" hidden></ul>';
+      }).catch(function (e) { console.warn("[gp]", e); el.remove(); });
+    };
+    if (!("IntersectionObserver" in window)) { boxes.forEach(load); return; }
+    gpObs = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { gpObs.unobserve(e.target); load(e.target); } }); }, { rootMargin: "200px" });
+    boxes.forEach(function (b) { gpObs.observe(b); });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-gprev]");
+    if (!b) return;
+    var box = b.parentNode, ul = box.querySelector(".gp-revs"), g = box._g;
+    var open = ul.hidden;
+    ul.hidden = !open; b.setAttribute("aria-expanded", open);
+    if (!open || ul._loaded) return;
+    ul._loaded = true;
+    ul.innerHTML = '<li class="muted">' + esc(t("reviewsLoading")) + "</li>";
+    view.fetchReviews(g).then(function (rs) {
+      ul.innerHTML = (rs.length ? rs.map(function (r) {
+        return '<li class="review"><b>' + esc(r.author) + "</b> " + "★".repeat(Math.round(r.rating)) + ' <span class="muted">' + esc(r.when) + "</span><p>" + esc(r.text) + "</p></li>";
+      }).join("") : '<li class="muted">' + esc(t("noReviews")) + "</li>") +
+        '<li class="fine">' + esc(t("reviewsFrom")) + (g.url ? ' <a href="' + esc(g.url) + '" target="_blank" rel="noopener">' + esc(t("allReviews")) + "</a>" : "") + "</li>";
+    }).catch(function () { ul._loaded = false; ul.innerHTML = '<li class="muted">' + esc(t("reviewsError")) + "</li>"; });
+  });
 
   /* ---------- 篩選 ---------- */
   function matches(m, q) {
