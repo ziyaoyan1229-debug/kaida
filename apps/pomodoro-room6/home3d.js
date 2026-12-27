@@ -2,8 +2,8 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, makePet, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt, petCelebrate, celebK, petYay, petJoy, petSad } from "./scene3d.js?v=20261227r9"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261227r9";
+import { makeChar, makePet, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt, petCelebrate, celebK, petYay, petJoy, petSad } from "./scene3d.js?v=20261228r10"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261228r10";
 
 /* ===== 軟膠玩具風的材質 =====
    家具可以搬，不能先烘光：靠近地板的地方用算的壓暗一點，底下再墊一片柔和的影子；木頭色的零件加上順著長邊的木紋 */
@@ -925,7 +925,7 @@ function showSel() {
   selBox.material.color.set(ghostOK ? 0x4caf6a : 0xd9534f);
 }
 function person(look) {
-  const c = makeChar(look || {}, LIGHT); c.root.add(blob(0.34, 0.3));
+  const c = makeChar(look || {}, LIGHT); c.shade = blob(0.34, 0.3); c.root.add(c.shade);
   c.root.rotation.order = "YXZ";
   scene.add(c.root);
   const pt = look && look.pet ? makePet(look.pet, look.ps, look.pm) : null;
@@ -1129,7 +1129,7 @@ function animPerson(st, dt, s, wander) {
   c.book.visible = act === "book"; c.cup.visible = act === "mug"; c.cookie.visible = false;
   let dr = st.ry - c.root.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.root.rotation.y += dr * Math.min(1, dt * 8);
   if (st.hop) c.root.position.lerpVectors(st.hop.from, st.hop.to, st.hop.t / 0.4); else c.root.position.copy(st.pos);
-  c.root.rotation.x = 0; c.root.children[0].visible = !lie;
+  c.root.rotation.x = 0; c.shade.visible = !lie;
   const k = s - (st.actAt || 0);
   if (walking) {
     const sw = Math.sin(s * 10) * 0.55;

@@ -2,10 +2,11 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261227r9";
-import { SIGNS } from "./signs.js?v=20261227r9";
+import V7 from "./vinyl.js?v=20261228r10";
+import { SIGNS } from "./signs.js?v=20261228r10";
+import OUTSIDE from "./outside.js?v=20261228r10";
 for (let i = 1; ; i++) {
-  try { await V7.load("20261227r9", (k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
+  try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
     await new Promise((ok) => setTimeout(ok, i * 1200));   // 網路不穩：等一下再試
   }
@@ -945,7 +946,7 @@ const LAND = {
     g.globalAlpha = 1;
   }
 };
-function applyEnv(e) { V7.applyEnv(e, renderer); drawSky(e); }
+function applyEnv(e) { V7.applyEnv(e, renderer); OUTSIDE.light(e, scene); drawSky(e); }
 
 /* ===== 房間主題 =====
    房間本身（牆、地板、家具、擺設）在 vinyl/<主題>.bin，這裡只有座位、走道和窗外 */
@@ -1199,7 +1200,7 @@ function makeParticles(n, color, size, spawn) {
   return { pts, pos, life, spawn, n };
 }
 
-function lighting() { V7.lighting(scene, renderer); scene.background = V7.background(); scene.fog = null; applyEnv(env); }
+function lighting() { V7.lighting(scene, renderer); scene.fog = null; OUTSIDE.build(scene, THEME, V7.softBox); applyEnv(env); }
 
 /* ===== 角色狀態 ===== */
 function seatPos(i) { const s = SEATS[i]; return { x: s.x, z: s.z }; }
@@ -1724,7 +1725,7 @@ function step() {
   // 房間畫面沒顯示時（例如暫離）不畫圖，但人物照樣走動，回來時才看得到他慢慢走回座位
   if (!container.offsetParent) { const d0 = Math.min(0.05, clock.getDelta()), n0 = performance.now(); Object.values(chars).forEach((st) => animChar(st, d0, n0)); return; }
   const dt = Math.min(0.05, clock.getDelta()), now = performance.now(), t = now / 1000;
-  tickRipples(dt); V7.sit(chars); V7.tick(t, camera, chars);
+  tickRipples(dt); V7.sit(chars); V7.tick(t, camera, chars); OUTSIDE.tick(t, dt);
   tickParticles(embers, dt, { rate: 0.6, move: (a, i, d) => { a[i + 1] += d * 0.9; a[i] += d * 0.15; a[i + 2] += Math.sin(t * 3 + i) * d * 0.2; } });
   tickParticles(dust, dt, { rate: 0.05, move: (a, i, d) => { a[i] += Math.sin(t * 0.3 + i) * d * 0.05; a[i + 1] += Math.cos(t * 0.2 + i) * d * 0.04; } });
   tickParticles(steam, dt, { rate: 0.5, move: (a, i, d, l) => { a[i + 1] += d * 0.35; a[i] += Math.sin(t * 2 + i) * d * 0.05; } });
@@ -1897,6 +1898,7 @@ async function enterRoom() {
 window.addEventListener("online", () => { if (!isReady()) enterRoom(); });
 function rebuild() {
   Object.keys(chars).forEach((id) => removeChar(id)); chars = {}; reserved = {};
+  scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material && o.material.map; if (m && m.isCanvasTexture) m.dispose(); });   // 舊房間的網格和招牌貼圖還給手機；人已經先移走了，公仔的網格是共用的不能清
   while (scene.children.length) scene.remove(scene.children[0]);
   notes = []; seatProps = [];
   applyLayout(); buildRoom(); lighting(); envNext = 0; focusMe = true;
