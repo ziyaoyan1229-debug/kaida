@@ -2,9 +2,9 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./three.module.min.js";
 
-import V7 from "./vinyl7.js?v=20261227r7";
+import V7 from "./vinyl7.js?v=20261227r8";
 const bar7 = document.getElementById("k7-bar");
-try { await V7.load("20261227r7", 11140594, (k) => { if (bar7) bar7.style.width = (k * 100).toFixed(1) + "%"; }); }
+try { await V7.load("20261227r8", 11140594, (k) => { if (bar7) bar7.style.width = (k * 100).toFixed(1) + "%"; }); }
 catch (e) { const b = document.getElementById("k7-load"); if (b) b.textContent = "房間載入失敗，請重新整理：" + e.message; throw e; }
 
 const ACTS3 = ["read", "novel", "homework", "research", "report", "code", "pc", "draw", "vocab", "journal", "calligraphy", "lesson", "music", "piano", "sing", "craft"];
@@ -2228,7 +2228,7 @@ function buildHome7() {
   skyCanvas = document.createElement("canvas"); skyCanvas.width = 512; skyCanvas.height = 384; skyCanvas.getContext("2d").scale(2, 2);
   skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace; skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
   const tc = document.createElement("canvas"); tc.width = 128; tc.height = 96; tvTex = new THREE.CanvasTexture(tc); tvTex.colorSpace = THREE.SRGBColorSpace; tvTex.userData = { c: tc };
-  V7.buildRoom(scene, skyTex, tvTex);
+  V7.buildRoom(scene, skyTex, tvTex, renderer, env);
   MODS = {}; fireLight = { intensity: 0, color: new THREE.Color() }; lampLight = { intensity: 0 }; floorLight = { intensity: 0 }; tvLight = { intensity: 0 }; barLight = { intensity: 0 };
   pendulum = new THREE.Group(); houseCat = new THREE.Group(); beam = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
   record = V7.recordMesh(); scene.add(record);
@@ -2250,7 +2250,7 @@ function buildHome7() {
   snowPts = null; seaMesh = null;
 }
 function buildRoom() {
-  V7.on = THEME === "home"; if (V7.on) { buildHome7(); return; }
+  V7.on = THEME === "home" && !CLASSIC; if (V7.on) { buildHome7(); return; }
   const TH = T(); REMAP = TH.remap || null;
   let floorTex, wallTex;
   if (TH.floor) floorTex = TH.floor(); else { floorTex = woodTexture("#c08a5a", "#6b3f20", 8, false, 512, 512); floorTex.repeat.set(3.2, 2.7); }
@@ -2579,7 +2579,7 @@ function makeParticles(n, color, size, spawn) {
 
 function lighting() {
   if (V7.on) { V7.lighting(scene, renderer); scene.background = V7.background(); scene.fog = null; applyEnv(env); return; }
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; scene.environment = null;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; scene.environment = null; renderer.shadowMap.autoUpdate = true;
   hemi = new THREE.HemisphereLight(0xfff1dc, 0x8a5a38, 1); scene.add(hemi);
   sunLight = new THREE.DirectionalLight(0xfff2d8, 1.8);
   sunLight.position.set(1.5, 6, -9); sunLight.target.position.set(0.5, 0, 0.5);
@@ -2616,7 +2616,7 @@ const DND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 function addChar(m, seat) {
   const c = makeChar(m.look);
   scene.add(c.root);
-  if (c.cat) scene.add(c.cat);
+  if (c.cat) { V7.fuse(c.cat, c.cat.userData); scene.add(c.cat); c.cat.updateMatrixWorld(true); c.cat.traverse((o) => { if (o.isMesh && o.castShadow) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.05) o.castShadow = false; } }); }
   c.root.userData.cid = m.id;
   const tag = document.createElement("div"); tag.className = "k3-tag" + (m.me ? " me" : "");
   tag.dnd = document.createElement("span"); tag.dnd.className = "k3-dnd"; tag.dnd.hidden = !m.dnd; tag.dnd.innerHTML = DND_SVG;
@@ -2742,13 +2742,20 @@ function update(members) {
   for (let i = 0; i < SEATS.length; i++) {
     const m = atSeat[i], act = m ? (ACTS3.indexOf(m.act) >= 0 ? m.act : "read") : "";
     const sp = seatProps[i];
-    if (sp.act !== act) { sp.group.remove(sp.prop); sp.prop = makeProp(act); sp.group.add(sp.prop); sp.act = act; }
+    if (sp.act !== act) { sp.group.remove(sp.prop); sp.prop = V7.fuse(makeProp(act)); sp.group.add(sp.prop); sp.act = act; }
   }
 }
 
 /* ===== 每格動畫 ===== */
 const tmpV = new THREE.Vector3();
+let walkAll = false;
+function farSpot(st) { for (let k = 0; k < 60; k++) { const c = Math.floor(Math.random() * GRID.cols), r = Math.floor(Math.random() * GRID.rows); if (!free(c, r)) continue; const p = centerOf(c, r); if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > 3) return p; } return SPOTS[0]; }
+function setWalkAll(on) {
+  if (!!on === walkAll) return; walkAll = !!on;
+  if (!walkAll) Object.values(chars).forEach((st) => { if (st.visTo) return; if (st.m.up) { const si = pickSpot(st.m.id); st.spot = si; walkTo(st, SPOTS[si], "idle"); } else walkTo(st, seatPos(st.seat), "sit"); });
+}
 function animChar(st, dt, now) {
+  if (walkAll && !st.visTo && (st.mode !== "walk" || !st.path.length || st.after === "sit")) { releaseSpot(st.m.id); st.spot = -1; st.emo = null; st.carry = st.sip = false; st.resumeAt = 0; walkTo(st, farSpot(st), "idle"); }
   const c = st.c; st.t += dt;
   const s = st.t;
   if (st.mode === "walk") {
@@ -3088,10 +3095,10 @@ function frame() {
   const r = camR * zoom, tg = tmpT.copy(target).add(panOff);
   camera.position.set(tg.x + Math.sin(yy) * Math.cos(pp) * r, tg.y + Math.sin(pp) * r, tg.z + Math.cos(yy) * Math.cos(pp) * r);
   camera.lookAt(tg);
+  V7.pace(renderer, now);
   renderer.render(scene, camera);
-  V7.pace(renderer, now, resize);
   // 名牌與對話泡泡
-  const w = container.clientWidth, h = container.clientHeight;
+  const w = rsW, h = rsH;
   Object.values(chars).forEach((st) => {
     const sp0 = st.mode === "idle" && SPOTS[st.spot], sp0p = sp0 && sp0.pose, sitting = st.mode === "sit" || SIT_POSES.indexOf(sp0p) >= 0;
     tmpV.set(st.pos.x, sp0p === "float" ? 2.15 : sp0p === "tea" || sp0p === "zen" || sp0p === "lounge" ? 1.32 : sitting ? 1.62 : 1.72, st.pos.z).project(camera);
@@ -3109,29 +3116,31 @@ function panBy(px, py) {
 }
 function setZoom(z) { zoomT = Math.max(0.4, Math.min(1.45, z)); if (zoomT >= 0.95) panT.multiplyScalar(0); clampPan(); }
 function clampPan() { const k = Math.max(0, 1 - zoomT) * 9; panT.x = Math.max(-k, Math.min(k, panT.x)); panT.z = Math.max(-k, Math.min(k, panT.z)); panT.y = 0; }
+let rsW = 0, rsH = 0;
 function resize() {
   const w = container.clientWidth, h = container.clientHeight;
-  if (!w || !h) return;
-  renderer.setSize(w, h, false);
+  if (!w || !h || (w === rsW && h === rsH)) return;
+  rsW = w; rsH = h; renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // 直式手機畫面比較高：保持左右看得到整間房，上下多看到房間外面
   const a = w / h;
   camera.fov = a < 1.2 ? 2 * Math.atan(Math.tan(19 * Math.PI / 180) * Math.min(1, 0.92 / a)) * 180 / Math.PI : 32;
   camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
 }
 
 let resizeObs = null; // 換容器（登入畫面 ↔ 房間）時要改看新容器的大小，不然畫面會被拉扁
 function mount(el) {
   if (mounted) { if (el !== container) { el.appendChild(renderer.domElement); el.appendChild(overlay); if (resizeObs) { resizeObs.disconnect(); resizeObs.observe(el); } container = el; resize(); } return true; }
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
   } catch (e) { return false; }
   container = el;
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.domElement.className = "k3-canvas";
+  renderer.domElement.className = "k3-canvas"; V7.guard(renderer);
   el.appendChild(renderer.domElement);
   overlay = document.createElement("div"); overlay.className = "k3-overlay"; el.appendChild(overlay);
   scene = new THREE.Scene();
@@ -3245,6 +3254,6 @@ function proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r
 // 自己的角色正在走動、離開座位或做動作（對話、喝咖啡…）：座位專注時間先暫停
 function meBusy() { const st = Object.values(chars).find((c) => c.m.me); if (!st) return false; return st.mode !== "sit" || !!(st.emo && performance.now() - st.emoT0 < 3000); }
 function meState() { const st = Object.values(chars).find((c) => c.m.me); return st ? { mode: st.mode, spot: st.spot, pose: SPOTS[st.spot] ? SPOTS[st.spot].pose : "", x: +st.pos.x.toFixed(2), z: +st.pos.z.toFixed(2) } : null; }
-window.KaidaScene3D = { seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
+window.KaidaScene3D = { walkAll: setWalkAll, viewNow: () => focusZoom, pace: V7.PC, seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
 window.dispatchEvent(new Event("kaida3d-ready"));
 export { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt, petCelebrate, celebK, petYay, petJoy, petSad, PET_LOOK };
