@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset=utf8><style>body{margin:0;background:#ddd}#h{width:100vw;height:100vh}</style><div id=h></div><script type=module>
+import "./home3d.js?v=dev"; 
+const q=new URLSearchParams(location.search), H=window.KaidaHome;
+const K=['rugRound', 'runner', 'plant', 'monstera', 'cactus', 'hanger', 'tree', 'fern', 'snake', 'fiddle', 'orchid', 'succulent', 'bonsai', 'sunflower', 'lavender', 'pothos', 'vase', 'fishTank', 'globe', 'lanterns', 'mirror', 'teddy', 'birdcage', 'terrarium', 'record', 'wallShelf', 'macrame', 'neon', 'tv', 'fridge', 'coffee', 'fan', 'speaker', 'piano', 'painting', 'frame', 'poster', 'clock', 'desk', 'deskWhite', 'studyset', 'setBooth', 'setCafe', 'setLibrary', 'setSchool', 'setSpace', 'setCabin', 'setBeach', 'setPlants', 'chair', 'stool', 'armchair', 'sofa', 'beanbag', 'shelf', 'shelfTall', 'shelfLow', 'lamp', 'lampArc', 'table', 'coffeeTable', 'dining', 'bed', 'bedDouble', 'wardrobe', 'drawer', 'curtain', 'curtainBlue', 'parasol', 'lounger', 'flowerbed', 'petbed', 'catTree', 'ball', 'xmasTree', 'lights', 'pumpkin'];
+// 把所有家具分成幾頁，照大小排進 10×8 格
+const pages=[]; let pg=[], x=0,z=0,row=0; for(const k of K){const f=H.FURN[k]; if(x+f.w>10){x=0;z+=row;row=0} if(z+f.d>8){pages.push(pg);pg=[];x=z=row=0} pg.push({k,x,z,r:0}); x+=f.w; row=Math.max(row,f.d)} pages.push(pg); window.pages=pages.length;
+const HOME_DEF=pages;
+const f=+(q.get("f")||0);
+H.mount(document.getElementById("h")); H.set({owner:{look:{g:"girl",skin:0,hair:4,style:"bob",top:"tee-blue",hat:"crown",pet:"cat"}},items:HOME_DEF[f],floor:+(q.get("fl")||2),edit:false});
+window.OK=1;
+</script>

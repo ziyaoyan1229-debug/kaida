@@ -1,23 +1,22 @@
 /* 番茄讀書會：3D 原木風讀書房（three.js）
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
-import * as THREE from "./three.module.min.js";
+import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl7.js?v=20261227r8";
-const bar7 = document.getElementById("k7-bar");
-try { await V7.load("20261227r8", 11140594, (k) => { if (bar7) bar7.style.width = (k * 100).toFixed(1) + "%"; }); }
-catch (e) { const b = document.getElementById("k7-load"); if (b) b.textContent = "房間載入失敗，請重新整理：" + e.message; throw e; }
+import V7 from "./vinyl.js?v=20261227r9";
+import { SIGNS } from "./signs.js?v=20261227r9";
+for (let i = 1; ; i++) {
+  try { await V7.load("20261227r9", (k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
+    if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
+    await new Promise((ok) => setTimeout(ok, i * 1200));   // 網路不穩：等一下再試
+  }
+}
 
 const ACTS3 = ["read", "novel", "homework", "research", "report", "code", "pc", "draw", "vocab", "journal", "calligraphy", "lesson", "music", "piano", "sing", "craft"];
 const WRITE_ACTS = ["homework", "draw", "report", "vocab", "journal", "calligraphy", "craft"];
-const SKINS = ["#f6d7bd", "#e9b994", "#c98e64", "#fbe6d4", "#d9a27a", "#a8704a", "#8a5532", "#5e3a24"];
-const HAIRS = ["#3b2a20", "#7a4a2a", "#c58b4c", "#2c2c34", "#151515", "#e6c27a", "#b0302a", "#9a9aa0", "#f2efe8", "#e88aa8", "#5a7ad0", "#7a5ad0", "#4a8a6a"];
-const TOPS = { "tee-blue": "#7fa6c9", "tee-pink": "#e7a6a8", stripe: "#f3efe6", hoodie: "#8fae7a", sweater: "#e0b04f", cardigan: "#e6d3b3", plaid: "#c8574a", sport: "#3f6f6a", overalls: "#f3efe6", denim: "#5d7fa8", turtle: "#3a3640", suit: "#2f3445", pjtop: "#b9c9e6" };
-const PANTS = { jeans: { c: "#4f6f9a" }, khaki: { c: "#c9b48a" }, blackp: { c: "#2f2d33" }, shorts: { c: "#e6d3b3", short: true }, skirt: { c: "#c8574a", skirt: true }, suitp: { c: "#2f3445" }, trackp: { c: "#3f6f6a" }, pjp: { c: "#b9c9e6" } };
 
 /* ===== 小工具 ===== */
 const mats = {};
 function mat(color, opt) {
-  if (REMAP && REMAP[color]) color = REMAP[color];
   const key = color + JSON.stringify(opt || {});
   if (!mats[key]) mats[key] = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6, metalness: 0 }, opt || {}));
   return mats[key];
@@ -46,75 +45,6 @@ function cap(r, len, m, parent) {
   return o;
 }
 
-/* 原木紋理 */
-function woodTexture(base, dark, planks, vertical, w, h) {
-  const c = document.createElement("canvas"); c.width = w || 512; c.height = h || 512;
-  const g = c.getContext("2d");
-  g.fillStyle = base; g.fillRect(0, 0, c.width, c.height);
-  const n = planks, size = (vertical ? c.width : c.height) / n;
-  for (let i = 0; i < n; i++) {
-    const shade = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-    g.fillStyle = "rgba(" + (shade > 0 ? "255,240,220," + (Math.abs(shade) * 0.12) : "60,30,10," + (Math.abs(shade) * 0.14)) + ")";
-    if (vertical) g.fillRect(i * size, 0, size, c.height); else g.fillRect(0, i * size, c.width, size);
-    g.strokeStyle = dark; g.globalAlpha = 0.18; g.lineWidth = 1.2;
-    for (let k = 0; k < 5; k++) {
-      g.beginPath();
-      const off = (k + 1) * size / 6;
-      for (let t = 0; t <= (vertical ? c.height : c.width); t += 16) {
-        const wob = Math.sin(t * 0.02 + i * 3 + k) * 2.2;
-        if (vertical) { if (t === 0) g.moveTo(i * size + off + wob, t); else g.lineTo(i * size + off + wob, t); }
-        else { if (t === 0) g.moveTo(t, i * size + off + wob); else g.lineTo(t, i * size + off + wob); }
-      }
-      g.stroke();
-    }
-    g.globalAlpha = 0.25; g.fillStyle = dark;
-    const kx = ((i * 97) % 83) / 83 * (vertical ? c.height : c.width);
-    g.beginPath(); if (vertical) g.ellipse(i * size + size / 2, kx, size / 7, size / 4, 0, 0, 7); else g.ellipse(kx, i * size + size / 2, size / 4, size / 7, 0, 0, 7); g.fill();
-    g.globalAlpha = 0.55; g.fillStyle = dark;
-    if (vertical) g.fillRect(i * size, 0, 2, c.height); else g.fillRect(0, i * size, c.width, 2);
-    const cut = ((i * 53) % 71) / 71 * (vertical ? c.height : c.width);
-    if (vertical) g.fillRect(i * size, cut, size, 2); else g.fillRect(cut, i * size, 2, size);
-    g.globalAlpha = 1;
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
-  return tex;
-}
-function rugTexture(rc) {
-  rc = rc || ["#c9825e", "#f3e3c6", "#e8b07a"];
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d");
-  g.fillStyle = rc[0]; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = rc[1]; g.lineWidth = 6; g.setLineDash([14, 10]);
-  g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke();
-  g.setLineDash([]); g.strokeStyle = rc[2]; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 70, 0, 7); g.stroke();
-  g.fillStyle = rc[1]; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.beginPath(); g.arc(128 + Math.cos(a) * 40, 128 + Math.sin(a) * 40, 6, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function skyTexture(kind) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 192;
-  const g = c.getContext("2d");
-  const grad = g.createLinearGradient(0, 0, 0, 192);
-  if (kind === "day") { grad.addColorStop(0, "#8cc4ec"); grad.addColorStop(1, "#d8eef7"); }
-  else if (kind === "sunset") { grad.addColorStop(0, "#f1a56b"); grad.addColorStop(0.6, "#f8cf98"); grad.addColorStop(1, "#fbe3bd"); }
-  else { grad.addColorStop(0, "#14203a"); grad.addColorStop(1, "#33476e"); }
-  g.fillStyle = grad; g.fillRect(0, 0, 256, 192);
-  if (kind === "night") {
-    g.fillStyle = "#fff"; for (let i = 0; i < 50; i++) { g.globalAlpha = 0.4 + (i % 5) / 8; g.fillRect((i * 73) % 256, (i * 41) % 120, 1.6, 1.6); }
-    g.globalAlpha = 1; g.fillStyle = "#fff4d2"; g.beginPath(); g.arc(190, 50, 16, 0, 7); g.fill();
-    g.fillStyle = "#33476e"; g.beginPath(); g.arc(198, 45, 14, 0, 7); g.fill();
-  } else {
-    g.fillStyle = kind === "day" ? "#fff8dc" : "#fff1c9"; g.beginPath(); g.arc(kind === "day" ? 70 : 128, kind === "day" ? 50 : 120, 18, 0, 7); g.fill();
-    g.fillStyle = "rgba(255,255,255,.75)";
-    [[40, 90], [150, 60], [210, 100]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 26, 9, 0, 0, 7); g.ellipse(x + 14, y - 6, 16, 9, 0, 0, 7); g.fill(); });
-  }
-  // 遠山與樹
-  g.fillStyle = kind === "night" ? "#1c2a44" : "#9cbf8a";
-  g.beginPath(); g.moveTo(0, 160); g.quadraticCurveTo(60, 120, 120, 150); g.quadraticCurveTo(190, 115, 256, 150); g.lineTo(256, 192); g.lineTo(0, 192); g.fill();
-  g.fillStyle = kind === "night" ? "#15213a" : "#6f9a62";
-  for (let i = 0; i < 8; i++) { const x = 10 + i * 34; g.beginPath(); g.moveTo(x, 192); g.lineTo(x + 10, 150 + (i % 3) * 8); g.lineTo(x + 20, 192); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 function glowTexture() {
   const c = document.createElement("canvas"); c.width = c.height = 64;
   const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -140,14 +70,14 @@ const BASE_SPOTS = [
   { x: -3.85, z: -1.6, ry: -Math.PI / 2, pose: "warm", m: "fire" },              // 火爐前
   { x: -2.95, z: 1.45, ry: -Math.PI / 2, pose: "sofa", seat: 0.5, m: "sofa" },   // 沙發看電視
   { x: -2.95, z: 2.35, ry: -Math.PI / 2, pose: "sofa", seat: 0.5, m: "sofa" },
-  { x: 2.55, z: -2.95, ry: Math.PI, pose: "mug", m: "bar" },                    // 飲料吧
+  { x: 2.52, z: -2.86, ry: Math.PI, pose: "mug", m: "bar" },                    // 飲料吧
   { x: 4.3, z: -3.05, ry: Math.PI, pose: "snack", m: "snack" },                   // 零食櫃
   { x: -2.95, z: -3.05, ry: Math.PI, pose: "book", m: "books" },                  // 書櫃
   { x: -3.45, z: -2.45, ry: -2.3, pose: "pet", m: "cat" },                      // 摸貓窩裡的貓
-  { x: 6.0, z: 2.4, ry: -1.0, pose: "sofa", seat: 0.3, m: "bean" },             // 懶骨頭
-  { x: -3.0, z: -0.85, ry: -2.09, pose: "sofa", seat: 0.48, m: "arm" },         // 單人沙發烤火
-  { x: -3.25, z: 3.75, ry: Math.PI, pose: "sofa", seat: 0.48, m: "love" },       // 雙人沙發
-  { x: -2.45, z: 3.75, ry: Math.PI, pose: "sofa", seat: 0.48, m: "love" },
+  { x: 5.92, z: 2.48, ry: -1.0, pose: "sofa", seat: 0.45, m: "bean" },             // 懶骨頭
+  { x: -3.17, z: -0.95, ry: -2.09, pose: "sofa", seat: 0.5, m: "arm" },         // 單人沙發烤火
+  { x: -3.2, z: 4.0, ry: Math.PI, pose: "sofa", seat: 0.5, m: "love" },       // 雙人沙發
+  { x: -2.5, z: 4.0, ry: Math.PI, pose: "sofa", seat: 0.5, m: "love" },
   { x: -4.05, z: 0.45, ry: -Math.PI / 2, pose: "music", m: "tv" },             // 換唱片
   { x: -1.1, z: -3.05, ry: Math.PI, pose: "stand" },                  // 看窗外
   { x: 1.9, z: -0.9, ry: -0.4, pose: "stretch" },
@@ -179,7 +109,7 @@ const BASE_OBST = [
   [-2.75, 0.4, -2.45, 0.7, "lamp"],    // 落地燈
   [5.85, 2.15, 6.3, 2.65, "bean"],     // 懶骨頭
   [-3.4, -1.3, -2.6, -0.4, "arm"],    // 單人沙發
-  [-3.75, 3.3, -1.95, 4.3, "love"]     // 雙人沙發
+  [-3.75, 3.74, -1.95, 4.68, "love"]     // 雙人沙發
 ];
 // 依主題重算這間房的座位、休息點和障礙物（家裡用原本的配置）
 // 經典版：每個主題房間都用同一套家具擺法（舊版），只換顏色和窗外
@@ -237,6 +167,9 @@ function buildGrid() {
     for (const o of OBST) if (x > o[0] - 0.18 && x < o[2] + 0.18 && z > o[1] - 0.18 && z < o[3] + 0.18) { b = true; break; }
     blocked[r * GRID.cols + c] = b ? 1 : 0;
   }
+  // 家具真正的形狀也算進去，走路才不會穿過去；座位和做動作的位置留著
+  const keep = SEATS.concat(SPOTS);
+  V7.solid().forEach((i) => { const p = centerOf(i % GRID.cols, Math.floor(i / GRID.cols)); if (!keep.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 0.34)) blocked[i] = 1; });
 }
 function cellOf(x, z) { return [Math.max(0, Math.min(GRID.cols - 1, Math.floor((x - GRID.x0) / GRID.cell))), Math.max(0, Math.min(GRID.rows - 1, Math.floor((z - GRID.z0) / GRID.cell)))]; }
 function centerOf(c, r) { return { x: GRID.x0 + (c + 0.5) * GRID.cell, z: GRID.z0 + (r + 0.5) * GRID.cell }; }
@@ -290,36 +223,14 @@ function findPath(from, to) {
 }
 
 /* ===== 角色 ===== */
-// 角色外面描一圈深色邊，避免跟顏色相近的地板、牆壁糊在一起
-const OUTLINE_M = new THREE.MeshBasicMaterial({ color: 0x2a1d16, side: THREE.BackSide });
-const tmpBox = new THREE.Box3(), tmpSize = new THREE.Vector3();
-function outline(root, t) {
-  return; // 新風格不描黑邊
-  const list = [];
-  root.traverse((o) => { if (o.isMesh && !o.userData.noOL && !o.material.isMeshBasicMaterial && !o.material.transparent && !o.material.wireframe) list.push(o); });
-  list.forEach((o) => {
-    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
-    if (g.boundingSphere.radius < 0.05) return; // 眼睛、嘴巴這些小東西不描
-    if (!g.boundingBox) g.computeBoundingBox();
-    g.boundingBox.getSize(tmpSize);
-    const e = new THREE.Mesh(g, OUTLINE_M);
-    const pr = g.parameters || {};
-    // 頭髮這種開口的半球殼：照外框盒縮放會把邊緣往外、往下撐開，看起來像頭髮岔開；改成以球心等比放大，邊才貼著
-    if (g.type === "SphereGeometry" && (pr.phiLength < Math.PI * 2 - 1e-3 || pr.thetaLength < Math.PI - 1e-3)) e.scale.setScalar(1 + t / pr.radius);
-    else if (g.type === "CylinderGeometry" && pr.openEnded) { const k = 1 + t / Math.max(pr.radiusTop, pr.radiusBottom); e.scale.set(k, 1, k); }
-    else e.scale.set(1 + t / Math.max(tmpSize.x / 2, 0.04), 1 + t / Math.max(tmpSize.y / 2, 0.04), 1 + t / Math.max(tmpSize.z / 2, 0.04));
-    e.castShadow = false; e.receiveShadow = false; e.userData.outline = true;
-    o.add(e);
-  });
-}
 function has(v, id) { return (" " + (v || "") + " ").indexOf(" " + id + " ") >= 0; }
-function makeChar(look) {
+function makeChar(look, light) {
   look = look || {};
-  const { root, hips, torso, head, legs, arms, eyes, u } = V7.makeChar(look);
+  const { root, hips, torso, head, legs, arms, eyes, u } = V7.makeChar(look, light);
   // 寵物夥伴
   const cat = look.pet ? makePet(look.pet, look.ps, look.pm) : null;
   // 手上的小東西：書（翻頁）、杯子、餅乾，依動作顯示
-  const book = new THREE.Group(); book.position.set(0, 0.3, 0.26); book.rotation.x = -0.75; torso.add(book);
+  const book = new THREE.Group(); book.position.set(0, 0.3, 0.26); book.rotation.x = -0.42; torso.add(book);
   box(0.36, 0.012, 0.24, "#7a5c8a", 0, -0.008, 0, book);
   [-1, 1].forEach((sd) => box(0.165, 0.02, 0.22, "#fffaf0", sd * 0.087, 0.006, 0, book));
   const page = new THREE.Group(); page.position.set(0, 0.018, 0); book.add(page);
@@ -334,7 +245,8 @@ function makeChar(look) {
   [[-0.02, 0.01], [0.02, -0.015], [0.015, 0.025]].forEach(([x, y]) => sph(0.009, "#5a3a22", x, y, 0.012, cookie, 6, 4));
   cookie.visible = false;
   [book, cup, cookie].forEach((g) => g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }));
-  return { root, hips, torso, head, legs, arms, eyes, cat, book, cup, cookie, u };
+  const wide = { straw: 0.66, bucket: 0.55, beanie: 0.49 }[look.hat] || (has(look.ears, "phones") || has(look.ears, "muffs") ? 0.54 : look.style === "twins" ? 0.56 : 0.47);
+  return { root, hips, torso, head, legs, arms, eyes, cat, book, cup, cookie, u, wide, brim: look.hat === "straw" || look.hat === "bucket" };
 }
 
 /* ===== 寵物 ===== */
@@ -563,7 +475,6 @@ function makePet(kind, ps, pm) {
   g.userData.joy = joy; g.userData.kind = kind;
   if (ps > 2) ps = 2; // 舊版的「進化」階段當成成年
   if (ps === 0 || ps === 1) petStage(g, kind, ps);
-  petOutline(g, ps);
   // 頭上的表情泡泡（休息時玩耍、專注時睡覺）
   const ic = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); ic.scale.set(0.24, 0.24, 1); ic.position.set(0, 0.66, 0); ic.visible = false; g.add(ic);
   g.userData.icon = ic; g.userData.pm = pm;
@@ -574,41 +485,6 @@ function makePet(kind, ps, pm) {
   return g;
 }
 
-// 寵物的描邊：每個零件往外沿法線推一層背面黑殼，厚度用世界單位算（扣掉零件自己的縮放），
-// 不會像照外框盒放大那樣偏移、在轉動時露出黑塊
-// 幼年、少年整隻比較小，描邊跟著變細，不然線條會顯得很粗
-const PET_OL_T = [0.0058, 0.0072, 0.009], PET_OL_MS = {};
-function petOLMat(ps) {
-  const k = ps != null ? ps : 2; if (PET_OL_MS[k]) return PET_OL_MS[k];
-  const m = new THREE.MeshBasicMaterial({ color: 0x2a1d16, side: THREE.BackSide });
-  m.onBeforeCompile = (sh) => {
-  sh.uniforms.olT = { value: PET_OL_T[k] };
-  sh.vertexShader = "uniform float olT;\n" + sh.vertexShader.replace("#include <begin_vertex>",
-    "vec3 transformed = vec3(position);\nvec3 olS = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));\ntransformed += normalize(normal) * olT / olS;");
-  };
-  m.customProgramCacheKey = () => "petol" + k;
-  return (PET_OL_MS[k] = m);
-}
-function petOutline(g, ps) {
-  return;
-  const OLM = petOLMat(ps), olT = PET_OL_T[ps != null ? ps : 2];
-  const list = [];
-  g.updateMatrixWorld(true);
-  const ws = new THREE.Vector3();
-  const skip = (o) => { for (let p = o; p && p !== g; p = p.parent) if (p.userData.noOLTree) return true; return false; };
-  g.traverse((o) => { if (o.isMesh && o.visible && !o.userData.noOL && !o.material.transparent && !o.userData.outline && !skip(o)) list.push(o); });
-  list.forEach((o) => {
-    const gm = o.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere();
-    o.getWorldScale(ws);
-    if (gm.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) < 0.026) return; // 眼睛、鼻子這些小東西不描
-    const cone = gm.type === "ConeGeometry";
-    const e = new THREE.Mesh(gm, cone ? OUTLINE_M : OLM); e.castShadow = false; e.receiveShadow = false; e.userData.outline = true; e.userData.noOL = 1;
-    if (cone) { const pr = gm.parameters, k = olT / Math.max(ws.x, ws.z) / pr.radius; e.scale.set(1 + k, 1 + olT * 1.3 / ws.y / pr.height, 1 + k * 1.6); }
-    o.add(e);
-  });
-  // 之後角色的 outline() 不要再描一次
-  g.traverse((o) => { if (o.isMesh) o.userData.noOL = 1; });
-}
 /* 三個階段主要靠體型（PET_SCALE）分；幼年、少年頭身比例再可愛一點，不加任何配件 */
 function petStage(g, kind, ps) {
   const baby = ps === 0, U = g.userData, body = U.body, head = U.head;
@@ -786,16 +662,6 @@ function petYay(P, k, s) {
 }
 
 /* ===== 書桌上的東西 ===== */
-function makeSofa(w, c, c2) {
-  const g = new THREE.Group();
-  box(w, 0.36, 0.9, c, 0, 0.26, 0, g);
-  box(w + 0.3, 0.75, 0.24, c, 0, 0.5, -0.36, g);
-  [-1, 1].forEach((sd) => box(0.16, 0.55, 0.9, c, sd * (w / 2 + 0.07), 0.38, 0, g));
-  const n = w > 1 ? 2 : 1;
-  for (let i = 0; i < n; i++) box(w / n - 0.06, 0.12, 0.66, c2, -w / 2 + (i + 0.5) * w / n, 0.49, 0.08, g);
-  [-1, 1].forEach((sd) => [-0.32, 0.32].forEach((z) => cyl(0.03, 0.025, 0.1, "#5a3a22", sd * (w / 2 + 0.07), 0.05, z, g, 6)));
-  return g;
-}
 
 let _codeTex = null, _lessonTex = null;
 function codeTex() {
@@ -923,9 +789,9 @@ function makeProp(act) {
 
 /* ===== 場景 ===== */
 let renderer, scene, camera, container, overlay, clock, raf = 0, mounted = false;
-let skyNext = 0, fillLight, envNext = 0, fireLight, fireMeshes = [], embers, dust, steam, bulbs = [], pendulum, curtains = [], beam, sunLight, hemi, lampLight, skyMat, plants = [];
+let skyNext = 0, envNext = 0, embers, dust, steam, skyMat;
 let seatProps = [], chars = {}, reserved = {};
-let barLight, tvTex, tvLight, record, speakers = [], notes = [], floorLight, houseCat;
+let tvTex, record, notes = [];
 // 一進房間就稍微放大，看不到房間外圍的邊
 const ZOOM0 = 0.8;
 let yaw = 0.64, pitch = 0.72, dragYaw = 0, dragPitch = 0, zoom = ZOOM0, zoomT = ZOOM0;
@@ -960,7 +826,7 @@ function envAt(h) {
   Object.keys(a).forEach((key) => { e[key] = typeof a[key] === "string" ? lerpC(a[key], b[key], k) : a[key] + (b[key] - a[key]) * k; });
   return e;
 }
-let env = envAt(hourNow()), skyCanvas = null, skyTex = null, wallPicTex = null;
+let env = envAt(hourNow()), skyCanvas = null, skyTex = null;
 function drawSky(e) {
   const c = skyCanvas, g = c.getContext("2d"), W = 256, H = 192, h = e.h;
   if (T().sky === "space") {
@@ -1079,534 +945,25 @@ const LAND = {
     g.globalAlpha = 1;
   }
 };
-function applyEnv(e) {
-  if (V7.on) { V7.applyEnv(e, renderer); drawSky(e); return; }
-  hemi.intensity = e.hemi;
-  sunLight.intensity = e.sun; sunLight.color.set(e.sunC);
-  // 太陽從窗戶那邊慢慢移動，影子跟著轉
-  const k = Math.max(0, Math.min(1, (e.h - 6) / 12.5));
-  sunLight.position.set(-6 + k * 12, 3 + Math.sin(Math.PI * k) * 5, -9);
-  fillLight.intensity = e.fill;
-  const space = T().sky === "space";
-  beam.material.opacity = space ? 0 : e.beam; beam.material.color.set(e.beamC);
-  scene.background.set(space ? "#05070f" : lerpC(e.bot, e.top, 0.35));
-  if (!scene.fog) scene.fog = new THREE.Fog(0xffffff, 40, 80);
-  scene.fog.color.copy(scene.background);
-  if (space) { sunLight.color.set("#cfe0ff"); }
-  renderer.toneMappingExposure = e.exp;
-  drawSky(e);
-}
-function timeKind() { return env.dark > 0.6 ? "night" : "day"; }
+function applyEnv(e) { V7.applyEnv(e, renderer); drawSky(e); }
 
 /* ===== 房間主題 =====
-   同一個格局（座位、走道、家具位置不變，角色走路才不會卡住），
-   換掉地板、牆面、家具配色，再加上各主題自己的裝飾。 */
-let THEME = "home", REMAP = null;
-function canvasTex(w, h, draw, rx, ry) {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d"), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-  if (rx) t.repeat.set(rx, ry || 1);
-  return t;
-}
-function speckle(g, w, h, n, col, a) { g.fillStyle = col; for (let i = 0; i < n; i++) { g.globalAlpha = a * (0.4 + ((i * 37) % 10) / 10); g.fillRect((i * 97.3) % w, (i * 53.7) % h, 2, 2); } g.globalAlpha = 1; }
-const TEX = {
-  brick: () => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#6e4a3a"; g.fillRect(0, 0, w, h);
-    const bh = 32, bw = 96;
-    for (let r = 0; r < h / bh; r++) for (let k = -1; k < w / bw + 1; k++) {
-      const x = k * bw + (r % 2 ? bw / 2 : 0), sh = (Math.sin(r * 7.1 + k * 3.3) + 1) / 2;
-      g.fillStyle = "rgb(" + Math.round(150 + sh * 40) + "," + Math.round(80 + sh * 22) + "," + Math.round(58 + sh * 14) + ")";
-      g.fillRect(x + 3, r * bh + 3, bw - 6, bh - 6);
-    }
-    speckle(g, w, h, 900, "#2a1a14", 0.25);
-  }, 4, 1.6),
-  paint: (base, dot) => canvasTex(256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); speckle(g, w, h, 500, dot, 0.08); }, 2, 1),
-  vinyl: (a, b) => canvasTex(512, 512, (g, w, h) => {
-    const s = 64; for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) { g.fillStyle = ((x + y) / s) % 2 ? a : b; g.fillRect(x, y, s, s); }
-    g.strokeStyle = "rgba(0,0,0,.12)"; g.lineWidth = 2; for (let i = 0; i <= w; i += s) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
-    speckle(g, w, h, 700, "#000", 0.06);
-  }, 3.2, 2.7),
-  carpet: () => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#2f5a48"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#3d6e58"; g.lineWidth = 3;
-    for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x + 32, y + 8); g.lineTo(x + 56, y + 32); g.lineTo(x + 32, y + 56); g.lineTo(x + 8, y + 32); g.closePath(); g.stroke(); }
-    g.fillStyle = "#c9a45a"; for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) g.fillRect(x + 30, y + 30, 4, 4);
-    speckle(g, w, h, 1500, "#10261c", 0.15);
-  }, 3.2, 2.7),
-  panel: () => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#dfe4ea"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#a9b3bf"; g.lineWidth = 3; for (let x = 0; x <= w; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-    g.beginPath(); g.moveTo(0, 170); g.lineTo(w, 170); g.moveTo(0, 340); g.lineTo(w, 340); g.stroke();
-    g.fillStyle = "#9aa4b0"; for (let x = 0; x < w; x += 128) [12, 158, 182, 328, 352, 500].forEach((y) => { g.beginPath(); g.arc(x + 10, y, 3, 0, 7); g.arc(x + 118, y, 3, 0, 7); g.fill(); });
-    g.fillStyle = "rgba(90,200,255,.35)"; g.fillRect(0, 252, w, 6);
-  }, 3, 1),
-  grid: () => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#3a4250"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#566174"; g.lineWidth = 2; for (let i = 0; i <= w; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
-    g.fillStyle = "#4a5466"; for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) for (let k = 0; k < 4; k++) g.fillRect(x + 12 + k * 12, y + 28, 6, 6);
-  }, 3.2, 2.7),
-  school: () => canvasTex(256, 512, (g, w, h) => {
-    g.fillStyle = "#f1e7cf"; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#7d9a86"; g.fillRect(0, h * 0.72, w, h * 0.28);       // 下半部油漆牆裙
-    g.fillStyle = "#5c7766"; g.fillRect(0, h * 0.71, w, 8);
-    speckle(g, w, h, 400, "#000", 0.05);
-  }, 3, 1),
-  books: (dark) => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = dark; g.fillRect(0, 0, w, h);
-    const cols = ["#7a2a2a", "#2f4a6a", "#3f6a4a", "#8a6a2a", "#5a3a5a", "#a0522d", "#2a5a5a", "#6a2a3a", "#c9a45a"];
-    for (let r = 0; r < 4; r++) {
-      const y0 = r * 128 + 14; let x = 6, k = r * 3;
-      while (x < w - 10) { const bw = 10 + ((k * 7) % 4) * 3, bh = 92 + ((k * 13) % 5) * 5; g.fillStyle = cols[k % cols.length]; g.fillRect(x, y0 + 100 - bh, bw, bh); g.fillStyle = "rgba(255,230,160,.5)"; g.fillRect(x + 2, y0 + 100 - bh + 12, bw - 4, 3); x += bw + 1; k++; }
-      g.fillStyle = "#3a2216"; g.fillRect(0, y0 + 100, w, 14);
-    }
-  }, 1, 1),
-  wood: (a, b, n) => { const t = woodTexture(a, b, n || 8, false, 512, 512); t.repeat.set(3.2, 2.7); return t; },
-  // 便利商店：白牆加三色招牌條
-  stripe: (base, bands) => canvasTex(256, 512, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h); speckle(g, w, h, 300, "#90a0b0", 0.06);
-    bands.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, h * 0.62 + i * 14, w, 10); });
-  }, 3, 1),
-  // 榻榻米：草蓆紋路加深色布邊
-  tatami: () => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#c9c08a"; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 3) { g.fillStyle = y % 6 ? "rgba(120,110,60,.10)" : "rgba(255,250,200,.10)"; g.fillRect(0, y, w, 2); }
-    g.fillStyle = "#3a3a2a"; [[0, 0, w, 10], [0, h / 2 - 5, w, 10], [0, 0, 10, h], [w / 2 - 5, 0, 10, h / 2], [w - 10, 0, 10, h]].forEach((r) => g.fillRect(...r));
-    speckle(g, w, h, 800, "#6a6030", 0.12);
-  }, 3.2, 2.7),
-  // 和室牆：米色土牆加木柱
-  shoji: () => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#e8dcc0"; g.fillRect(0, 0, w, h); speckle(g, w, h, 1400, "#a08a60", 0.12);
-    g.fillStyle = "#5a4030"; for (let x = 0; x < w; x += 256) g.fillRect(x, 0, 18, h);
-    g.fillRect(0, h * 0.2, w, 12); g.fillRect(0, h - 26, w, 26);
-  }, 3, 1),
-  // 原木牆：一根根橫放的圓木
-  logs: (base) => canvasTex(512, 512, (g, w, h) => {
-    const n = 8, lh = h / n;
-    for (let i = 0; i < n; i++) {
-      const gr = g.createLinearGradient(0, i * lh, 0, (i + 1) * lh);
-      gr.addColorStop(0, lerpC(base, "#000000", 0.35)); gr.addColorStop(0.3, lerpC(base, "#ffffff", 0.12)); gr.addColorStop(0.75, base); gr.addColorStop(1, lerpC(base, "#000000", 0.45));
-      g.fillStyle = gr; g.fillRect(0, i * lh, w, lh);
-      g.strokeStyle = lerpC(base, "#000000", 0.25); g.lineWidth = 1.5; for (let k = 0; k < 5; k++) { g.beginPath(); const y = i * lh + 8 + ((k * 17 + i * 5) % (lh - 16)); g.moveTo((k * 131 + i * 47) % w, y); g.lineTo(((k * 131 + i * 47) % w) + 60 + k * 9, y + 1); g.stroke(); }
-    }
-    speckle(g, w, h, 600, "#2a1a10", 0.15);
-  }, 2.5, 1.6),
-  // 頂樓水泥：灰色板塊和縫
-  concrete: (base, s) => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h); speckle(g, w, h, 2500, "#000", 0.08); speckle(g, w, h, 900, "#fff", 0.05);
-    g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 3; for (let i = 0; i <= w; i += s) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
-  }, 3.2, 2.7)
-};
+   房間本身（牆、地板、家具、擺設）在 vinyl/<主題>.bin，這裡只有座位、走道和窗外 */
+let THEME = "home";
 // 每個主題：地板、牆、家具換色（舊色 → 新色）、窗外、火的顏色、要不要每張桌子都有隔板
 const THEMES = {
-  home: {},
-  cafe: {
-    rug: ["#6e4a34", "#e8d3b0", "#a0603a"],
-    floor: () => TEX.wood("#7a5038", "#3a2214", 10), wall: () => TEX.brick(),
-    remap: { "#8a5a38": "#4a2f22", "#7a4a2a": "#3a2418", "#a06a42": "#5a3a28", "#b07a4f": "#6e4a34", "#9a6640": "#553524", "#c26f5e": "#3f5f4a", "#d27d6b": "#4f7058", "#c9746a": "#2f4a3c", "#b5655c": "#263d31", "#e0b04f": "#d9a050" },
-    bg: "#2a1c16", decor: cafeDecor
-  },
-  library: {
-    rug: ["#7a2a2a", "#c9a45a", "#5a1e1e"],
-    floor: () => TEX.carpet(), wall: () => TEX.wood("#5a3a26", "#2a180e", 14),
-    remap: { "#8a5a38": "#5a3424", "#7a4a2a": "#432418", "#a06a42": "#6a3a26", "#b07a4f": "#7a4a32", "#9a6640": "#5e3626", "#c26f5e": "#7a2a2a", "#d27d6b": "#8e3a34", "#c9746a": "#2f4a3c", "#b5655c": "#263d31", "#e0b04f": "#2f7a52", "#d9a77e": "#7a2a2a" },
-    bg: "#24160e", decor: libraryDecor
-  },
-  study: {
-    rug: null,
-    floor: () => TEX.vinyl("#c9ccd0", "#bfc3c8"), wall: () => TEX.paint("#eef0f2", "#90a0b0"),
-    remap: { "#8a5a38": "#8e96a0", "#7a4a2a": "#6e7884", "#a06a42": "#b9bfc7", "#b07a4f": "#e2dccf", "#9a6640": "#c8c2b4", "#5a3a22": "#4a525c", "#c26f5e": "#7c8ea0", "#d27d6b": "#8fa0b2", "#c9746a": "#c9d2da", "#b5655c": "#b4bec8", "#b4a08c": "#c9ccd0", "#d9a77e": "#9aa6b2" },
-    allBooth: true, bg: "#5a6470", decor: studyDecor
-  },
-  space: {
-    rug: ["#1a2440", "#4ad8ff", "#2f4a7a"],
-    floor: () => TEX.grid(), wall: () => TEX.panel(),
-    remap: { "#8a5a38": "#9aa4b0", "#7a4a2a": "#6c7684", "#a06a42": "#c9d0d8", "#b07a4f": "#e8ecf0", "#9a6640": "#b0b8c2", "#5a3a22": "#3e4654", "#6b4a32": "#4a5262", "#c26f5e": "#2f4a7a", "#d27d6b": "#3d5c90", "#c9746a": "#2a3550", "#b5655c": "#222c44", "#b4a08c": "#8a94a2", "#9c8b7a": "#6c7684", "#d9a77e": "#4a5a7a", "#c98f6a": "#9aa4b0" },
-    sky: "space", fire: [0x4ad8ff, 0x8ae8ff, 0xd8f8ff], bg: "#0b1020", decor: spaceDecor
-  },
-  school: {
-    rug: null,
-    floor: () => TEX.wood("#d4a874", "#8a5a38", 12), wall: () => TEX.school(),
-    remap: { "#b07a4f": "#d9b98a", "#9a6640": "#c9a878", "#8a5a38": "#6b7a88", "#a06a42": "#3f6fa0", "#7a4a2a": "#56636f", "#c26f5e": "#d98c4a", "#d27d6b": "#e3a060", "#c9746a": "#e8d8a8", "#b5655c": "#d8c898" },
-    bg: "#8a7050", decor: schoolDecor
-  },
-  konbini: {
-    rug: null, sky: "city", rain: true, skyAnim: true,
-    floor: () => TEX.vinyl("#eceef0", "#e1e4e7"), wall: () => TEX.stripe("#f4f6f7", ["#2f9a6a", "#f08a3c", "#3a78c8"]),
-    remap: { "#8a5a38": "#9aa2ab", "#7a4a2a": "#7d8792", "#a06a42": "#e8ecef", "#b07a4f": "#dfe3e6", "#9a6640": "#c4cad0", "#5a3a22": "#4a525c", "#c26f5e": "#2f9a6a", "#d27d6b": "#43b07e", "#c9746a": "#e6eef2", "#b5655c": "#cfd8de", "#b4a08c": "#a8b0b8", "#9c8b7a": "#8a929a", "#d9a77e": "#f08a3c", "#e0b04f": "#f6c445", "#6b4a32": "#7d8792" },
-    bg: "#1e2632", decor: konbiniDecor
-  },
-  washitsu: {
-    rug: null, sky: "bamboo", skyAnim: true,
-    floor: () => TEX.tatami(), wall: () => TEX.shoji(),
-    remap: { "#8a5a38": "#5a4030", "#7a4a2a": "#4a3426", "#a06a42": "#8a6a4a", "#b07a4f": "#a8835a", "#9a6640": "#7a5a3e", "#c26f5e": "#5e6e4a", "#d27d6b": "#7a8a5a", "#c9746a": "#f1ead8", "#b5655c": "#d8ccb0", "#b4a08c": "#8a8478", "#9c8b7a": "#6e6a60", "#e0b04f": "#f1ead8", "#d9a77e": "#a8b47a" },
-    bg: "#2a2218", decor: washitsuDecor
-  },
-  cabin: {
-    rug: ["#5a3a26", "#c9a45a", "#3f6a3a"], sky: "forest", skyAnim: true,
-    floor: () => TEX.wood("#8a5a3a", "#4a2a18", 8), wall: () => TEX.logs("#9a6a42"),
-    remap: { "#c26f5e": "#a83a2e", "#d27d6b": "#c25a44", "#c9746a": "#3f6a3a", "#b5655c": "#2f5230", "#d9a77e": "#8a6a4a" },
-    bg: "#1e2416", decor: cabinDecor
-  },
-  beach: {
-    rug: ["#7ac4c4", "#f6f2e8", "#f2a65a"], sky: "sea", skyAnim: true,
-    floor: () => TEX.wood("#d8b88a", "#a07a50", 10), wall: () => { const t = woodTexture("#eef4f4", "#b8ccd0", 12, false, 512, 512); t.repeat.set(2.5, 1); return t; },
-    remap: { "#8a5a38": "#e8eef0", "#7a4a2a": "#c8d4d8", "#a06a42": "#d8c8a8", "#b07a4f": "#e2cfa8", "#9a6640": "#c9b48a", "#5a3a22": "#7a6a50", "#c26f5e": "#3a8ab0", "#d27d6b": "#f2f0e6", "#c9746a": "#f6f2e8", "#b5655c": "#e6e0d0", "#e0b04f": "#f2a65a", "#d9a77e": "#7ac4c4", "#b4a08c": "#e0d6c4", "#9c8b7a": "#c4b8a4" },
-    bg: "#3a6a8a", decor: beachDecor
-  },
-  rooftop: {
-    rug: ["#2e3236", "#f2a65a", "#c94a6a"], sky: "city", skyAnim: true,
-    floor: () => TEX.concrete("#8a8e94", 128), wall: () => { const t = TEX.concrete("#6e7278", 256); t.repeat.set(2.5, 1); return t; },
-    remap: { "#8a5a38": "#3a3e44", "#7a4a2a": "#2e3236", "#a06a42": "#b08a5a", "#b07a4f": "#c49a68", "#9a6640": "#9a7a52", "#c26f5e": "#e8d8b8", "#d27d6b": "#f2a65a", "#c9746a": "#3a3e44", "#b5655c": "#2e3236", "#b4a08c": "#6a6e74", "#9c8b7a": "#4a4e54", "#d9a77e": "#c94a6a" },
-    bg: "#1c2030", decor: rooftopDecor
-  },
-  lodge: {
-    rug: ["#b0302a", "#f2ece0", "#2f5a44"], sky: "snow", skyAnim: true,
-    floor: () => TEX.wood("#a8784a", "#5a3a20", 8), wall: () => TEX.logs("#b08458"),
-    remap: { "#c26f5e": "#b0302a", "#d27d6b": "#e8e2d6", "#c9746a": "#a8302a", "#b5655c": "#7a2420", "#8fae7a": "#2f5a44", "#9cbf7a": "#3f6a54", "#e0b04f": "#e8e2d6" },
-    bg: "#3a4458", decor: lodgeDecor
-  }
+  home: {}, cafe: {}, library: {}, study: { allBooth: true }, space: { sky: "space" }, school: {},
+  konbini: { sky: "city", rain: true, skyAnim: true }, washitsu: { sky: "bamboo", skyAnim: true }, cabin: { sky: "forest", skyAnim: true },
+  beach: { sky: "sea", skyAnim: true }, rooftop: { sky: "city", skyAnim: true }, lodge: { sky: "snow", skyAnim: true }
 };
 function T() { return THEMES[THEME] || THEMES.home; }
-function signTex(lines, opt) {
-  opt = opt || {};
-  return canvasTex(opt.w || 256, opt.h || 128, (g, w, h) => {
-    g.fillStyle = opt.bg || "#2f3a34"; g.fillRect(0, 0, w, h);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    lines.forEach((l, i) => { g.fillStyle = l.c || opt.fg || "#f3efe6"; g.font = (l.b ? "bold " : "") + (l.s || 22) + "px sans-serif"; if (opt.glow) { g.shadowColor = l.c || opt.fg; g.shadowBlur = 14; } g.fillText(l.t, w / 2, l.y != null ? l.y : (h / (lines.length + 1)) * (i + 1)); });
-  });
-}
-function wallPlane(tex, w, h, x, y, z, side, basic) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic ? new THREE.MeshBasicMaterial({ map: tex, transparent: !!basic.t }) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
-  m.position.set(x, y, z); if (side === "left") m.rotation.y = Math.PI / 2; scene.add(m); return m;
-}
-function glowBulb(x, y, z, col, s) {
-  const b = sph(0.045, new THREE.MeshBasicMaterial({ color: col }), x, y, z, scene, 8, 6); b.castShadow = false;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
-  sp.scale.setScalar(s || 0.35); sp.position.set(x, y, z); scene.add(sp); bulbs.push({ sp, phase: x * 2 + z });
-}
-// 鏡頭看得到的牆面：後牆 x -2.15~-1.0 的中段、吧台上方的菜單板位置（主題房間蓋掉它），左牆電視上方 z 0.9~2.9
-const SPOT_BACK = { x: -1.58, y: 1.62 }, SPOT_SNACK = { x: 2.55, y: 1.85 }, SPOT_LEFT = { z: 2.0, y: 1.98 };
-function framed(tex, w, h, x, y, z, side, fc) {
-  if (side === "left") { box(0.05, h + 0.1, w + 0.1, fc || "#3a2418", x + 0.01, y, z, scene); return wallPlane(tex, w, h, x + 0.04, y, z, "left"); }
-  box(w + 0.1, h + 0.1, 0.05, fc || "#3a2418", x, y, z + 0.01, scene); return wallPlane(tex, w, h, x, y, z + 0.04, "back");
-}
-// 咖啡廳：霓虹招牌、手寫菜單牆、垂吊的愛迪生燈泡
-function cafeDecor() {
-  wallPlane(signTex([{ t: "COFFEE", s: 50, b: 1, c: "#ff9ec0" }, { t: "☕ & STUDY", s: 26, c: "#ffe08a" }], { bg: "#1a1210", glow: 1, w: 256, h: 160 }), 1.05, 0.66, SPOT_BACK.x, SPOT_BACK.y, -3.96, "back", {});
-  const neon = new THREE.PointLight(0xff8fb8, 1.4, 3.5, 1.6); neon.position.set(SPOT_BACK.x, 2.2, -3.4); scene.add(neon);
-  framed(signTex([{ t: "MENU", s: 30, b: 1 }, { t: "美式咖啡 ……… 60", s: 18 }, { t: "拿鐵 ………… 80", s: 18 }, { t: "焦糖瑪奇朵 … 95", s: 18 }, { t: "抹茶歐蕾 …… 85", s: 18 }, { t: "今日蛋糕 …… 70", s: 18, c: "#ffe08a" }], { w: 300, h: 160 }), 1.8, 0.78, -4.99, SPOT_LEFT.y, SPOT_LEFT.z, "left");
-  wallPlane(signTex([{ t: "OPEN", s: 40, b: 1, c: "#7cffb2" }, { t: "每天 7:00 – 23:00", s: 16 }], { bg: "#1a1210", glow: 1, w: 256, h: 128 }), 0.6, 0.3, 4.3, 2.3, -3.97, "back", {});
-  [[-1.7, 0.2], [0.9, -0.9], [3.2, 1.4], [-0.6, 3.0], [2.2, 3.9], [4.6, -1.0]].forEach(([x, z]) => { box(0.008, 1.7, 0.008, "#1a1210", x, 3.45, z, scene); glowBulb(x, 2.58, z, 0xffb060, 0.42); });
-}
-// 圖書館：書牆、地球儀、梯子、安靜標示
-function libraryDecor() {
-  const b1 = framed(TEX.books("#3a2216"), 1.05, 2.4, SPOT_BACK.x, 1.42, -3.99, "back", "#432418"); b1.material.map.repeat.set(0.5, 1.2);
-  const b2 = framed(TEX.books("#3a2216"), 1.8, 0.78, -4.99, SPOT_LEFT.y, SPOT_LEFT.z, "left", "#432418"); b2.material.map.repeat.set(1, 0.5);
-  const ld = new THREE.Group(); ld.position.set(-2.2, 0, -3.62); ld.rotation.x = -0.12; scene.add(ld);
-  [-0.2, 0.2].forEach((x) => box(0.05, 2.5, 0.05, "#6a3a26", x, 1.25, 0, ld)); for (let i = 0; i < 6; i++) box(0.44, 0.04, 0.04, "#6a3a26", 0, 0.3 + i * 0.38, 0, ld);
-  const gb = new THREE.Group(); gb.position.set(4.3, 2.03, -3.72); scene.add(gb);
-  cyl(0.12, 0.15, 0.04, "#432418", 0, 0.02, 0, gb); cyl(0.02, 0.02, 0.2, "#432418", 0, 0.12, 0, gb, 6);
-  const ge = sph(0.22, "#3d6e9a", 0, 0.42, 0, gb, 20, 14); ge.rotation.z = 0.4;
-  sph(0.11, "#7a9a52", 0.12, 0.47, 0.11, gb, 10, 8).scale.set(1, 0.6, 0.6); sph(0.08, "#7a9a52", -0.1, 0.36, 0.15, gb, 10, 8).scale.set(1, 0.7, 0.5);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.012, 6, 32), mat("#c9a45a")); ring.position.y = 0.42; gb.add(ring); plants.push(gb);
-  framed(signTex([{ t: "請保持安靜", s: 30, b: 1 }, { t: "SILENCE PLEASE", s: 16 }], { bg: "#2a180e", fg: "#e8d3a0", w: 256, h: 110 }), 0.9, 0.39, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#c9a45a");
-  const warm = new THREE.PointLight(0xffc070, 0.7, 5, 1.6); warm.position.set(-1.6, 2.6, -3.2); scene.add(warm);
-}
-// 自習室：日光燈、大時鐘、公告欄、安靜標示
-function studyDecor() {
-  [[-1.0, 0.4], [2.4, 0.4], [-1.0, 3.6], [2.4, 3.6], [5.0, 1.8]].forEach(([x, z]) => {
-    [-0.5, 0.5].forEach((d) => box(0.006, 1.3, 0.006, "#8e96a0", x + d, 3.4, z, scene));
-    box(1.3, 0.06, 0.32, "#d8dde2", x, 2.75, z, scene).castShadow = false;
-    const tube = box(1.2, 0.02, 0.24, new THREE.MeshBasicMaterial({ color: 0xf4fbff }), x, 2.715, z, scene); tube.castShadow = false;
-  });
-  const cool = new THREE.PointLight(0xe8f4ff, 1.4, 12, 1.2); cool.position.set(1.5, 2.8, 1.7); scene.add(cool);
-  const cg = new THREE.Group(); cg.position.set(SPOT_BACK.x, SPOT_BACK.y + 0.1, -3.94); scene.add(cg);
-  cyl(0.4, 0.4, 0.06, "#2a2f38", 0, 0, 0, cg, 32).rotation.x = Math.PI / 2;
-  cyl(0.36, 0.36, 0.07, "#ffffff", 0, 0, 0.01, cg, 32).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; box(0.025, 0.07, 0.01, "#2a2f38", Math.sin(a) * 0.3, Math.cos(a) * 0.3, 0.05, cg).rotation.z = -a; }
-  box(0.025, 0.24, 0.01, "#2a2f38", 0, 0.11, 0.06, cg); box(0.03, 0.16, 0.01, "#2a2f38", 0.06, -0.04, 0.06, cg).rotation.z = 2.2;
-  box(0.05, 0.85, 1.9, "#b48a5a", -4.99, SPOT_LEFT.y, SPOT_LEFT.z, scene);
-  [["#fff8dc", -0.6, 0.15, 0.1], ["#ffe08a", 0.05, -0.2, -0.08], ["#cfe8ff", 0.65, 0.18, 0.05], ["#ffd0d6", -0.3, -0.25, 0.12], ["#ffffff", 0.45, -0.22, -0.1]].forEach(([c, dz, dy, r]) => box(0.01, 0.3, 0.3, c, -4.955, SPOT_LEFT.y + dy * 0.7, SPOT_LEFT.z + dz, scene).rotation.x = r);
-  framed(signTex([{ t: "請保持安靜", s: 30, b: 1 }, { t: "QUIET ZONE", s: 16 }], { bg: "#3f6fa0", w: 256, h: 110 }), 0.9, 0.39, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#d8dde2");
-}
-// 太空艙：圓窗看星空和地球、霓虹燈條、螢幕
-function spaceDecor() {
-  const stars = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = "#050814"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 160; i++) { g.fillStyle = "#fff"; g.globalAlpha = 0.3 + (i % 7) / 10; g.fillRect((i * 97) % w, (i * 61) % h, 1.5, 1.5); }
-    g.globalAlpha = 1; const gr = g.createRadialGradient(170, 200, 10, 170, 200, 90); gr.addColorStop(0, "#5ab0ff"); gr.addColorStop(0.7, "#2a5aa0"); gr.addColorStop(1, "rgba(40,80,160,0)");
-    g.fillStyle = gr; g.beginPath(); g.arc(170, 200, 90, 0, 7); g.fill(); g.fillStyle = "#6aa86a"; g.beginPath(); g.ellipse(150, 180, 26, 14, 0.4, 0, 7); g.fill();
-  });
-  [1.45, 2.55].forEach((z, i) => {
-    const pw = new THREE.Mesh(new THREE.CircleGeometry(0.36, 40), new THREE.MeshBasicMaterial({ map: stars })); pw.rotation.y = Math.PI / 2; pw.position.set(-4.96, SPOT_LEFT.y, z); if (i) pw.rotation.x = 1.4; scene.add(pw);
-    const fr = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.06, 10, 40), mat("#9aa4b0", { metalness: 0.6, roughness: 0.3 })); fr.rotation.y = Math.PI / 2; fr.position.set(-4.95, SPOT_LEFT.y, z); scene.add(fr);
-  });
-  const neonM = new THREE.MeshBasicMaterial({ color: 0x4ad8ff });
-  [[12.8, 0.04, 0.04, 1.4, 0.2, -3.95], [0.04, 0.04, 11, -4.95, 0.2, 1.5], [12.8, 0.04, 0.04, 1.4, 3.0, -3.93], [0.04, 0.04, 11, -4.93, 3.0, 1.5]].forEach(([w, h, d, x, y, z]) => { box(w, h, d, neonM, x, y, z, scene).castShadow = false; });
-  const bl = new THREE.PointLight(0x4ad8ff, 1.0, 8, 1.4); bl.position.set(1.5, 2.8, -3.0); scene.add(bl);
-  const scr = canvasTex(256, 160, (g, w, h) => { g.fillStyle = "#06121e"; g.fillRect(0, 0, w, h); g.strokeStyle = "#4ad8ff"; g.lineWidth = 2; g.beginPath(); for (let x = 0; x < w; x += 4) g.lineTo(x, 100 + Math.sin(x / 12) * 22); g.stroke(); g.fillStyle = "#7cffb2"; g.font = "bold 18px monospace"; g.fillText("O2 98%", 12, 28); g.fillText("FOCUS MODE ON", 12, 52); g.fillStyle = "#ffd84a"; g.fillText("ORBIT 421 km", 12, 150); });
-  framed(scr, 1.05, 0.7, SPOT_BACK.x, SPOT_BACK.y, -3.99, "back", "#9aa4b0");
-  framed(signTex([{ t: "🚀 KAIDA-1", s: 34, b: 1, c: "#4ad8ff" }], { bg: "#0b1020", glow: 1, w: 256, h: 90 }), 1.05, 0.37, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#9aa4b0");
-}
-// 學校：大黑板、時鐘、三角旗、班牌
-function schoolDecor() {
-  const today = new Date();
-  const bt = signTex([{ t: (today.getMonth() + 1) + " 月 " + today.getDate() + " 日", s: 24, y: 34 }, { t: "今天的目標：專心讀書！", s: 36, b: 1, y: 110, c: "#fff8dc" }, { t: "值日生：小熊、Mia", s: 22, y: 180, c: "#ffd0d6" }, { t: "加油 ✿", s: 24, y: 226, c: "#ffe08a" }], { bg: "#2f5a46", w: 512, h: 256 });
-  framed(bt, 1.9, 0.8, -4.99, SPOT_LEFT.y, SPOT_LEFT.z, "left", "#8a6a3a");
-  box(0.16, 0.05, 1.9, "#8a6a3a", -4.88, SPOT_LEFT.y - 0.45, SPOT_LEFT.z, scene);
-  [[1.4, "#f3efe6"], [1.55, "#ffe08a"], [2.6, "#ffd0d6"]].forEach(([z, c]) => box(0.05, 0.04, 0.12, c, -4.84, SPOT_LEFT.y - 0.4, z, scene));
-  const cg = new THREE.Group(); cg.position.set(SPOT_BACK.x, SPOT_BACK.y + 0.1, -3.94); scene.add(cg);
-  cyl(0.32, 0.32, 0.05, "#c2453b", 0, 0, 0, cg, 28).rotation.x = Math.PI / 2; cyl(0.28, 0.28, 0.06, "#ffffff", 0, 0, 0.01, cg, 28).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; box(0.02, 0.05, 0.01, "#2a2620", Math.sin(a) * 0.23, Math.cos(a) * 0.23, 0.05, cg).rotation.z = -a; }
-  box(0.02, 0.18, 0.01, "#2a2620", 0, 0.08, 0.05, cg); box(0.025, 0.12, 0.01, "#2a2620", 0.05, -0.02, 0.05, cg).rotation.z = 1.9;
-  const cols = ["#c2453b", "#e0b04f", "#5d7fa8", "#8fae7a", "#e7a6a8"];
-  for (let i = 0; i < 15; i++) {
-    const x = -4.5 + i * 0.68, y = 2.95 - Math.sin(i / 14 * Math.PI) * 0.2;
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.28, 3), mat(cols[i % cols.length])); f.rotation.z = Math.PI; f.position.set(x, y - 0.14, -3.9); scene.add(f);
-  }
-  framed(signTex([{ t: "三年二班", s: 36, b: 1 }], { bg: "#f8f4ec", fg: "#2a2620", w: 256, h: 90 }), 1.0, 0.35, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#8a6a3a");
-}
 
-function tubeLights(list, col) {
-  list.forEach(([x, z]) => {
-    [-0.5, 0.5].forEach((d) => box(0.006, 1.3, 0.006, "#8e96a1", x + d, 3.4, z, scene));
-    box(1.3, 0.06, 0.32, "#d8dde3", x, 2.75, z, scene).castShadow = false;
-    box(1.2, 0.02, 0.24, new THREE.MeshBasicMaterial({ color: col || 0xf4fbff }), x, 2.715, z, scene).castShadow = false;
-  });
-}
-function hangLantern(x, y, z, body, glowC, s) {
-  box(0.008, 3.3 - y, 0.008, "#2a2620", x, (3.3 + y) / 2 + 0.1, z, scene);
-  const l = sph(0.16 * (s || 1), new THREE.MeshStandardMaterial({ color: body, emissive: body, emissiveIntensity: 0.55, roughness: 0.9 }), x, y, z, scene, 16, 12); l.scale.y = 1.25; l.castShadow = false;
-  cyl(0.07 * (s || 1), 0.07 * (s || 1), 0.04, "#2a2620", x, y + 0.2 * (s || 1), z, scene, 10); cyl(0.07 * (s || 1), 0.07 * (s || 1), 0.04, "#2a2620", x, y - 0.2 * (s || 1), z, scene, 10);
-  glowBulb(x, y, z, glowC, 0.7 * (s || 1));
-}
-// 深夜便利商店：發光飲料櫃、日光燈、招牌、特價海報
-function konbiniDecor() {
-  tubeLights([[-1.0, 0.4], [2.4, 0.4], [-1.0, 3.6], [2.4, 3.6], [5.0, 1.8]]);
-  const cool = new THREE.PointLight(0xeef6ff, 1.6, 12, 1.2); cool.position.set(1.5, 2.8, 1.7); scene.add(cool);
-  const fr = new THREE.Group(); fr.position.set(SPOT_BACK.x, 0, -3.82); scene.add(fr);
-  box(1.12, 2.3, 0.34, "#dfe4e9", 0, 1.15, 0, fr);
-  box(1.0, 2.0, 0.02, new THREE.MeshBasicMaterial({ color: 0xd8f0ff }), 0, 1.1, 0.06, fr).castShadow = false;
-  const bc = ["#e8473a", "#3a8ad8", "#f6c445", "#43b07e", "#f08a3c", "#e86aa0", "#ffffff"];
-  [0.35, 0.82, 1.29, 1.76].forEach((y, r) => { box(1.0, 0.02, 0.2, "#c4cad0", 0, y - 0.11, 0.08, fr); for (let k = 0; k < 8; k++) cyl(0.04, 0.04, 0.18 + (k % 2) * 0.04, new THREE.MeshBasicMaterial({ color: bc[(k + r * 3) % 7] }), -0.42 + k * 0.12, y, 0.1, fr, 8); });
-  box(1.02, 2.02, 0.01, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, roughness: 0.05 }), 0, 1.1, 0.19, fr).castShadow = false;
-  box(1.12, 0.14, 0.02, new THREE.MeshBasicMaterial({ color: 0x2f9a6a }), 0, 2.22, 0.18, fr);
-  const fl = new THREE.PointLight(0xcfeaff, 0.9, 3, 1.6); fl.position.set(SPOT_BACK.x, 1.2, -3.2); scene.add(fl);
-  wallPlane(signTex([{ t: "KAIDA MART", s: 40, b: 1, c: "#ffffff" }, { t: "24H · 讀書補給站", s: 20, c: "#ffe08a" }], { bg: "#2f9a6a", w: 256, h: 128 }), 0.9, 0.45, SPOT_SNACK.x, SPOT_SNACK.y, -3.93, "back", {});
-  framed(signTex([{ t: "本日特價", s: 34, b: 1, c: "#e8473a" }, { t: "關東煮 ……… 2 串 50", s: 18, c: "#2a2620" }, { t: "飯糰 ………… 第二件 6 折", s: 18, c: "#2a2620" }, { t: "熱拿鐵 ……… 45", s: 18, c: "#2a2620" }, { t: "考生加油 ✿", s: 20, c: "#f08a3c" }], { bg: "#fff8dc", w: 300, h: 160 }), 1.8, 0.78, -4.99, SPOT_LEFT.y, SPOT_LEFT.z, "left", "#f08a3c");
-}
-// 日式和室：掛軸、紙拉門、燈籠
-function washitsuDecor() {
-  const scroll = canvasTex(128, 320, (g, w, h) => {
-    g.fillStyle = "#4a6a5a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f4ecd8"; g.fillRect(12, 30, w - 24, h - 60);
-    g.fillStyle = "#1a1a1a"; g.font = "bold 76px serif"; g.textAlign = "center"; g.fillText("靜", w / 2, 130); g.fillText("心", w / 2, 220);
-    g.fillStyle = "#c2302a"; g.fillRect(w / 2 + 18, 240, 14, 14);
-  });
-  wallPlane(scroll, 0.5, 1.25, SPOT_BACK.x, SPOT_BACK.y + 0.1, -3.96, "back");
-  [0.75, -0.55].forEach((dy) => { const r = cyl(0.025, 0.025, 0.62, "#3a2618", SPOT_BACK.x, SPOT_BACK.y + 0.1 + dy * 0.98, -3.94, scene, 8); r.rotation.z = Math.PI / 2; });
-  const shoji = canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle = "#fbf3dc"; g.fillRect(0, 0, w, h); g.strokeStyle = "#6a4a30"; g.lineWidth = 3;
-    for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    g.lineWidth = 8; g.strokeRect(0, 0, w, h); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
-  });
-  framed(shoji, 1.9, 0.95, -4.99, SPOT_LEFT.y, SPOT_LEFT.z, "left", "#6a4a30").material = new THREE.MeshBasicMaterial({ map: shoji, color: 0xfff0d0 });
-  framed(signTex([{ t: "一期一會", s: 40, b: 1, c: "#1a1a1a" }], { bg: "#e8d8b0", w: 256, h: 96 }), 0.9, 0.34, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#3a2618");
-  [[-1.2, 0.8], [2.2, 1.5], [0.3, 3.4], [4.6, 0.3]].forEach(([x, z]) => hangLantern(x, 2.55, z, "#f4ecd8", 0xffd9a0));
-  [[-3.2, -3.7], [3.6, -3.7]].forEach(([x, z]) => hangLantern(x, 2.35, z, "#d8402e", 0xff8a5a, 0.8));
-  const warm = new THREE.PointLight(0xffd090, 0.9, 8, 1.5); warm.position.set(1.0, 2.4, 1.6); scene.add(warm);
-}
-// 森林木屋：木招牌、步道地圖、油燈、柴堆
-function cabinDecor() {
-  framed(signTex([{ t: "森林小屋", s: 40, b: 1, c: "#f4e2b8" }, { t: "歡迎光臨 · 慢慢讀", s: 18, c: "#e8c890" }], { bg: "#5a3a20", w: 256, h: 120 }), 0.9, 0.42, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#3a2414");
-  const map = canvasTex(300, 160, (g, w, h) => {
-    g.fillStyle = "#efe0bc"; g.fillRect(0, 0, w, h); speckle(g, w, h, 500, "#8a6a3a", 0.15);
-    g.fillStyle = "#7aa070"; [[60, 60, 30], [120, 110, 26], [230, 50, 34], [200, 120, 22]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
-    g.fillStyle = "#6aa0c8"; g.beginPath(); g.ellipse(160, 70, 26, 14, 0.3, 0, 7); g.fill();
-    g.strokeStyle = "#c2302a"; g.setLineDash([6, 5]); g.lineWidth = 3; g.beginPath(); g.moveTo(20, 140); g.quadraticCurveTo(90, 60, 150, 100); g.quadraticCurveTo(220, 140, 270, 30); g.stroke(); g.setLineDash([]);
-    g.fillStyle = "#3a2414"; g.font = "bold 18px sans-serif"; g.fillText("步道地圖", 12, 24); g.font = "14px sans-serif"; g.fillText("▲ 山頂", 248, 22); g.fillText("🏠 你在這裡", 16, 155);
-  });
-  framed(map, 1.8, 0.95, -4.99, SPOT_LEFT.y, SPOT_LEFT.z, "left", "#5a3a20");
-  const leaf = canvasTex(128, 160, (g, w, h) => { g.fillStyle = "#f4ecd8"; g.fillRect(0, 0, w, h); [["#c25a2a", 40, 50, 0.4], ["#e0a030", 88, 70, -0.5], ["#6a8a3a", 60, 115, 0.1]].forEach(([c, x, y, r]) => { g.save(); g.translate(x, y); g.rotate(r); g.fillStyle = c; g.beginPath(); g.ellipse(0, 0, 14, 28, 0, 0, 7); g.fill(); g.strokeStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.moveTo(0, -26); g.lineTo(0, 34); g.stroke(); g.restore(); }); });
-  framed(leaf, 0.6, 0.75, SPOT_BACK.x, SPOT_BACK.y + 0.1, -3.97, "back", "#5a3a20");
-  [[-1.2, 0.8], [2.2, 1.5], [0.3, 3.4], [4.6, 0.3]].forEach(([x, z]) => {
-    box(0.008, 0.75, 0.008, "#2a2620", x, 3.0, z, scene);
-    box(0.16, 0.03, 0.16, "#2a2620", x, 2.6, z, scene); box(0.16, 0.03, 0.16, "#2a2620", x, 2.36, z, scene);
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(0.012, 0.24, 0.012, "#2a2620", x + a * 0.07, 2.48, z + b * 0.07, scene));
-    glowBulb(x, 2.48, z, 0xffb050, 0.55);
-  });
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) { const l = cyl(0.07, 0.07, 0.55, "#6b4a32", -4.62, 0.08 + r * 0.13, -0.15 + k * 0.15 + r * 0.075, scene, 8); l.rotation.z = Math.PI / 2; }
-  const warm = new THREE.PointLight(0xffb060, 0.8, 8, 1.5); warm.position.set(1.0, 2.3, 1.6); scene.add(warm);
-}
-// 海邊露台：衝浪板、救生圈、ALOHA 招牌、彩色小燈
-function beachDecor() {
-  const sb = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.4, 6, 16), mat("#f2a65a")); sb.scale.z = 0.14; sb.position.set(SPOT_BACK.x, 1.05, -3.86); sb.rotation.z = 0.12; sb.castShadow = true; scene.add(sb);
-  const st = box(0.08, 1.6, 0.04, new THREE.MeshStandardMaterial({ color: 0x3a8ab0 }), SPOT_BACK.x - 0.09, 1.05, -3.82, scene); st.rotation.z = 0.12;
-  framed(signTex([{ t: "ALOHA", s: 46, b: 1, c: "#e8574a" }, { t: "🌺 study by the sea 🌊", s: 16, c: "#2a7aa8" }], { bg: "#fff6e0", w: 256, h: 120 }), 0.9, 0.42, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#7ac4c4");
-  const lb = new THREE.Group(); lb.position.set(-4.9, SPOT_LEFT.y, SPOT_LEFT.z - 0.45); lb.rotation.y = Math.PI / 2; scene.add(lb);
-  for (let k = 0; k < 8; k++) { const seg = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 10, 8, Math.PI / 4), mat(k % 2 ? "#ffffff" : "#e8473a")); seg.rotation.z = k * Math.PI / 4; lb.add(seg); }
-  const pic = canvasTex(200, 140, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ffb07a"); gr.addColorStop(0.55, "#ffd8a0"); gr.addColorStop(0.56, "#3a8ab0"); gr.addColorStop(1, "#1a5a80"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = "#fff0c0"; g.beginPath(); g.arc(100, 78, 22, Math.PI, 0); g.fill(); g.fillStyle = "rgba(255,240,192,.6)"; for (let i = 0; i < 6; i++) g.fillRect(84 + (i % 2) * 8, 84 + i * 8, 32 - i * 4, 2); });
-  framed(pic, 0.8, 0.56, -4.99, SPOT_LEFT.y, SPOT_LEFT.z + 0.5, "left", "#e8eef0");
-  const cols = [0xff6a6a, 0xffd04a, 0x6ad0ff, 0x8aff9a, 0xff9ad8];
-  for (let i = 0; i < 12; i++) { const x = -4.6 + i * 0.95, y = 2.95 - Math.sin(i / 11 * Math.PI) * 0.35; hangLantern(x, y, -2.9, "#" + cols[i % 5].toString(16).padStart(6, "0"), cols[i % 5], 0.45); }
-  const sun = new THREE.PointLight(0xffc890, 0.8, 9, 1.4); sun.position.set(0.5, 2.5, -2.4); scene.add(sun);
-}
-// 頂樓天台：霓虹字、塗鴉牆、頭頂一串串燈泡
-function rooftopDecor() {
-  wallPlane(signTex([{ t: "ROOFTOP", s: 44, b: 1, c: "#ff6ab0" }, { t: "夜讀俱樂部", s: 26, c: "#6ae8ff" }], { bg: "#14161c", glow: 1, w: 256, h: 140 }), 1.05, 0.58, SPOT_BACK.x, SPOT_BACK.y, -3.96, "back", {});
-  const neon = new THREE.PointLight(0xff6ab0, 1.2, 3.5, 1.6); neon.position.set(SPOT_BACK.x, 1.9, -3.4); scene.add(neon);
-  wallPlane(signTex([{ t: "★ OPEN AIR ★", s: 30, b: 1, c: "#ffe06a" }], { bg: "#14161c", glow: 1, w: 256, h: 90 }), 0.9, 0.32, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", {});
-  const graf = canvasTex(320, 160, (g, w, h) => {
-    g.fillStyle = "#5a5e66"; g.fillRect(0, 0, w, h);
-    [["#ff6ab0", 70, 70, 60], ["#6ae8ff", 180, 90, 70], ["#ffe06a", 270, 60, 46]].forEach(([c, x, y, r]) => { g.fillStyle = c; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0.3, 0, 7); g.fill(); });
-    g.globalAlpha = 1; g.font = "bold 64px sans-serif"; g.textAlign = "center"; g.lineWidth = 8; g.strokeStyle = "#14161c"; g.strokeText("KAIDA", w / 2, 102); g.fillStyle = "#ffffff"; g.fillText("KAIDA", w / 2, 102);
-    g.fillStyle = "#ffe06a"; g.font = "bold 20px sans-serif"; g.fillText("study hard · dream big", w / 2, 140);
-  });
-  wallPlane(graf, 1.9, 0.95, -4.98, SPOT_LEFT.y, SPOT_LEFT.z, "left");
-  [[-4.6, -1.0, 6.6, 0.5], [-4.6, 1.8, 6.6, 2.8], [-4.6, 4.3, 6.6, 4.8]].forEach(([x0, z0, x1, z1], L) => {
-    for (let i = 0; i <= 12; i++) { const k = i / 12, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, y = 3.0 - Math.sin(k * Math.PI) * 0.35; glowBulb(x, y, z, [0xffd27a, 0xffb8a0, 0xfff0c0][(i + L) % 3], 0.4); }
-  });
-  const warm = new THREE.PointLight(0xffc880, 1.0, 10, 1.4); warm.position.set(1.0, 2.6, 2.0); scene.add(warm);
-}
-// 雪山小屋：交叉的雪板、窗台積雪、熱可可招牌、雪花
-function lodgeDecor() {
-  [[-0.32, "#c2302a"], [0.32, "#2a5aa8"]].forEach(([r, c]) => { const sk = box(0.1, 1.7, 0.03, c, SPOT_BACK.x, SPOT_BACK.y, -3.94, scene); sk.rotation.z = r; box(0.11, 0.12, 0.04, "#2a2620", SPOT_BACK.x + Math.sin(-r) * 0.1, SPOT_BACK.y - 0.1, -3.92, scene).rotation.z = r; });
-  [[-0.6, 0.15], [0.6, -0.15]].forEach(([dx, r]) => { const pl = cyl(0.012, 0.012, 1.3, "#c9c3b8", SPOT_BACK.x + dx * 0.55, SPOT_BACK.y - 0.1, -3.93, scene, 6); pl.rotation.z = r; });
-  box(2.4, 0.06, 0.32, "#ffffff", 0.2, 1.25, -3.84, scene); box(2.3, 0.05, 0.1, "#ffffff", 0.2, 2.83, -3.88, scene);
-  framed(signTex([{ t: "熱可可 ☕", s: 34, b: 1, c: "#f4e2b8" }, { t: "雪屋限定 · 暖暖讀書", s: 18, c: "#ffd0c0" }], { bg: "#6a2a20", w: 256, h: 120 }), 0.9, 0.42, SPOT_SNACK.x, SPOT_SNACK.y, -3.94, "back", "#3a2414");
-  const flake = canvasTex(300, 160, (g, w, h) => {
-    g.fillStyle = "#2f4a6a"; g.fillRect(0, 0, w, h); g.strokeStyle = "#ffffff"; g.lineWidth = 3;
-    [[60, 70, 34], [160, 60, 24], [240, 100, 30], [110, 125, 16]].forEach(([x, y, r]) => { for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.moveTo(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6); g.lineTo(x + Math.cos(a + 0.5) * r * 0.85, y + Math.sin(a + 0.5) * r * 0.85); g.stroke(); } });
-    g.fillStyle = "#ffffff"; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText("SNOW LODGE", w / 2, 150);
-  });
-  framed(flake, 1.8, 0.95, -4.99, SPOT_LEFT.y, SPOT_LEFT.z, "left", "#5a3a20");
-  const gw = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 8, 20), mat("#2f5a44")); gw.position.set(-4.92, 2.45, -0.4); gw.rotation.y = Math.PI / 2; scene.add(gw);
-  sph(0.04, "#c2302a", -4.88, 2.27, -0.4, scene);
-  [[-1.2, 0.8], [2.2, 1.5], [0.3, 3.4], [4.6, 0.3]].forEach(([x, z]) => hangLantern(x, 2.6, z, "#f4e2b8", 0xffc070, 0.7));
-  const warm = new THREE.PointLight(0xffb070, 0.9, 8, 1.5); warm.position.set(1.0, 2.3, 1.6); scene.add(warm);
-}
 
 /* ===== 各主題的房間配置 =====
    家裡用原本的擺設；其他主題各自決定：座位怎麼排、哪些家具不要、多放哪些專屬家具、休息時能去哪裡做什麼 */
-function xg(x, z, ry) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0; scene.add(g); return g; }
 // 圓咖啡桌＋兩張椅子（椅子位置跟 cafeChairs 一樣）
 const CAFE_CH = [[-0.6, 0.4], [0.55, -0.45]];
 function cafeChairs(x, z) { return CAFE_CH.map(([a, b]) => ({ x: x + a, z: z + b, ry: Math.atan2(-a, -b), pose: "sitmug", seat: 0.45, in: true })); }
-function xCafeTable(x, z, top, seat) {
-  const g = xg(x, z);
-  cyl(0.36, 0.36, 0.04, top || "#b07a4f", 0, 0.72, 0, g, 24); cyl(0.03, 0.03, 0.7, "#2a2620", 0, 0.36, 0, g, 8); cyl(0.2, 0.22, 0.03, "#2a2620", 0, 0.015, 0, g, 16);
-  cyl(0.045, 0.04, 0.08, "#f8f4ec", -0.1, 0.78, 0.08, g, 12); sph(0.06, "#c98f52", 0.12, 0.76, -0.05, g, 10, 8).scale.y = 0.5;
-  CAFE_CH.forEach(([a, b]) => { const c = new THREE.Group(); c.position.set(a, 0, b); c.rotation.y = Math.atan2(-a, -b); g.add(c); cyl(0.2, 0.2, 0.04, seat || "#c26f5e", 0, 0.45, 0, c, 16); box(0.36, 0.34, 0.03, "#2a2620", 0, 0.66, -0.18, c); [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].forEach(([p, q]) => cyl(0.015, 0.015, 0.45, "#2a2620", p, 0.225, q, c, 6)); });
-}
-function xArmchair(x, z, ry, c1, c2) { const a = makeSofa(0.85, c1, c2); a.position.set(x, 0, z); a.rotation.y = ry; scene.add(a); return a; }
-// 一座兩面都放書的書架（前面朝 +z）
-function xShelf(x, z, ry, w, wood) {
-  const g = xg(x, z, ry), wd = wood || "#5a3424", cols = ["#7a2a2a", "#2f5a7a", "#c9a45a", "#3f6a4a", "#8a5a8a", "#d98c4a", "#e8d3b0"];
-  box(w, 2.2, 0.42, wd, 0, 1.1, 0, g).castShadow = true; box(w + 0.06, 0.06, 0.46, wd, 0, 2.22, 0, g);
-  [0.12, 0.66, 1.2, 1.74].forEach((y, r) => [-1, 1].forEach((sd) => { let px = -w / 2 + 0.08; for (let k = 0; px < w / 2 - 0.12; k++) { const bw = 0.06 + ((k + r) % 3) * 0.025, bh = 0.3 + ((k * 3 + r) % 4) * 0.04; box(bw, bh, 0.06, cols[(k * 2 + r + (sd > 0 ? 0 : 3)) % cols.length], px + bw / 2, y + bh / 2 + 0.02, sd * 0.2, g); px += bw + 0.012; } }));
-  return g;
-}
-function xMat(x, z, ry, col, bells) {
-  const g = xg(x, z, ry);
-  box(0.64, 0.015, 1.5, col, 0, 0.008, 0, g).castShadow = false;
-  const roll = cyl(0.06, 0.06, 0.64, col, 0, 0.06, -0.8, g, 12); roll.rotation.z = Math.PI / 2;
-  if (bells) [-0.42, 0.42].forEach((dx) => { const b = new THREE.Group(); b.position.set(dx, 0.05, 0.75); g.add(b); const h = cyl(0.015, 0.015, 0.22, "#5a5f6b", 0, 0, 0, b, 6); h.rotation.x = Math.PI / 2; [-0.11, 0.11].forEach((q) => { const w = cyl(0.05, 0.05, 0.04, bells, 0, 0, q, b, 12); w.rotation.x = Math.PI / 2; }); });
-  return g;
-}
-function xBench(x, z, ry, len, col) {
-  const g = xg(x, z, ry);
-  box(len, 0.06, 0.42, col || "#a06a42", 0, 0.44, 0, g); box(len, 0.32, 0.05, col || "#a06a42", 0, 0.7, -0.19, g);
-  [-1, 1].forEach((sd) => box(0.06, 0.44, 0.38, "#3a3e44", sd * (len / 2 - 0.08), 0.22, 0, g));
-  return g;
-}
-function xLockers(x, z, ry, n) {
-  const g = xg(x, z, ry), cols = ["#5d7fa8", "#7c8ea0", "#8fa0b2"];
-  for (let i = 0; i < n; i++) {
-    const lx = (i - (n - 1) / 2) * 0.5;
-    box(0.48, 1.3, 0.45, cols[i % 3], lx, 0.65, 0, g);
-    [0.35, 1.0].forEach((y) => { for (let k = 0; k < 3; k++) box(0.3, 0.015, 0.01, "#4a525c", lx, y + k * 0.05, 0.226, g); });
-    box(0.03, 0.12, 0.02, "#d8dde2", lx + 0.17, 0.75, 0.23, g);
-  }
-  return g;
-}
-function xCooler(x, z, ry) {
-  const g = xg(x, z, ry);
-  box(0.4, 1.0, 0.4, "#e8ecef", 0, 0.5, 0, g); box(0.3, 0.12, 0.02, "#5d7fa8", 0, 0.75, 0.205, g);
-  const jug = cyl(0.15, 0.15, 0.42, new THREE.MeshStandardMaterial({ color: 0x9ad0f0, transparent: true, opacity: 0.6, roughness: 0.1 }), 0, 1.22, 0, g, 16); jug.castShadow = false;
-  [-0.07, 0.07].forEach((dx, i) => box(0.04, 0.05, 0.04, i ? "#3a78c8" : "#e8473a", dx, 0.62, 0.21, g));
-  return g;
-}
-// 太空艙中間的控制台：一根柱子頂著發亮的全像地球
-function xConsole(x, z) {
-  const g = xg(x, z);
-  cyl(0.5, 0.62, 0.8, "#9aa4b0", 0, 0.4, 0, g, 24); cyl(0.55, 0.55, 0.05, "#3e4654", 0, 0.82, 0, g, 24);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.02, 6, 40), new THREE.MeshBasicMaterial({ color: 0x4ad8ff })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.85; g.add(ring);
-  const holo = sph(0.24, new THREE.MeshBasicMaterial({ color: 0x4ad8ff, transparent: true, opacity: 0.35, wireframe: true }), 0, 1.3, 0, g, 14, 10); holo.castShadow = false; plants.push(holo);
-  const pl = new THREE.PointLight(0x4ad8ff, 0.8, 3.5, 1.6); pl.position.set(x, 1.4, z); scene.add(pl);
-  return g;
-}
-function xTreadmill(x, z, ry) {
-  const g = xg(x, z, ry);
-  box(0.62, 0.12, 1.4, "#3e4654", 0, 0.06, 0, g); box(0.5, 0.02, 1.3, "#1a1e26", 0, 0.13, 0, g);
-  [-1, 1].forEach((sd) => { const p = box(0.05, 1.0, 0.05, "#9aa4b0", sd * 0.28, 0.6, 0.62, g); p.rotation.x = -0.15; });
-  box(0.62, 0.05, 0.05, "#9aa4b0", 0, 1.08, 0.7, g);
-  box(0.4, 0.22, 0.05, "#3e4654", 0, 1.18, 0.72, g); box(0.34, 0.14, 0.01, new THREE.MeshBasicMaterial({ color: 0x7cffb2 }), 0, 1.18, 0.69, g);
-  return g;
-}
-function xPodium(x, z, ry) {
-  const g = xg(x, z, ry);
-  box(1.2, 0.76, 0.6, "#a8835a", 0, 0.38, 0, g); box(1.26, 0.05, 0.66, "#7a5a3e", 0, 0.78, 0, g);
-  box(0.36, 0.06, 0.26, "#c2453b", -0.3, 0.84, 0, g); box(0.3, 0.05, 0.22, "#5d7fa8", -0.28, 0.89, 0.02, g);
-  cyl(0.06, 0.05, 0.12, "#f3efe6", 0.35, 0.86, -0.1, g, 12); [0, 0.04, 0.08].forEach((d, i) => box(0.02, 0.1, 0.02, ["#f3efe6", "#ffe08a", "#ffd0d6"][i], 0.33 + d * 0.3, 0.96, -0.1 + d * 0.2, g));
-  return g;
-}
-// 便利商店的貨架（沿著自己的 x 方向，兩面都有商品）
-function xGondola(x, z, ry, len) {
-  const g = xg(x, z, ry), goods = ["#e8473a", "#3a8ad8", "#f6c445", "#43b07e", "#f08a3c", "#e86aa0", "#ffffff", "#8a5a38"];
-  box(len, 1.35, 0.12, "#dfe4e9", 0, 0.675, 0, g); box(len, 0.1, 0.62, "#c4cad0", 0, 0.05, 0, g);
-  [0.42, 0.82, 1.22].forEach((y, r) => [-1, 1].forEach((sd) => {
-    box(len, 0.025, 0.26, "#c4cad0", 0, y - 0.13, sd * 0.18, g);
-    for (let k = 0; k < Math.floor(len / 0.17); k++) box(0.13, 0.14 + ((k + r) % 3) * 0.04, 0.16, goods[(k * 3 + r + (sd > 0 ? 1 : 4)) % goods.length], -len / 2 + 0.1 + k * 0.17, y - 0.04, sd * 0.2, g);
-  }));
-  box(len, 0.16, 0.02, "#2f9a6a", 0, 1.43, 0.065, g); box(len, 0.16, 0.02, "#f08a3c", 0, 1.43, -0.065, g);
-  return g;
-}
-// 和室的矮桌和坐墊
-function xChabudai(x, z) {
-  const g = xg(x, z);
-  cyl(0.62, 0.62, 0.05, "#6a4a30", 0, 0.32, 0, g, 28); cyl(0.5, 0.5, 0.3, "#4a3426", 0, 0.15, 0, g, 4).rotation.y = Math.PI / 4;
-  cyl(0.06, 0.05, 0.08, "#f4ecd8", 0.15, 0.38, 0.1, g, 12); cyl(0.06, 0.05, 0.08, "#f4ecd8", -0.2, 0.38, -0.12, g, 12);
-  const pot = sph(0.1, "#3a5a4a", 0, 0.42, 0, g, 12, 10); pot.scale.y = 0.8;
-  return g;
-}
-function xCushion(x, z, col) { box(0.5, 0.07, 0.5, col || "#7a3a4a", x, 0.035, z, scene).rotation.y = 0.05; }
-function xBonsai(x, z) {
-  const g = xg(x, z);
-  box(0.5, 0.4, 0.5, "#3a2618", 0, 0.2, 0, g); box(0.42, 0.1, 0.3, "#5a6a7a", 0, 0.45, 0, g);
-  const tr = cyl(0.03, 0.05, 0.4, "#5a3a26", 0.03, 0.68, 0, g, 6); tr.rotation.z = 0.35;
-  [[-0.08, 0.86, 0, 0.16], [0.12, 0.8, 0.05, 0.12], [-0.18, 0.74, -0.04, 0.1]].forEach(([a, b, c, r]) => { const l = sph(r, "#4a7a3e", a, b, c, g, 10, 8); l.scale.y = 0.55; });
-  plants.push(g); return g;
-}
-function xLounger(x, z, ry, col) {
-  const g = xg(x, z, ry);
-  box(0.6, 0.05, 1.1, col || "#f3efe6", 0, 0.28, 0.2, g); const bk = box(0.6, 0.05, 0.7, col || "#f3efe6", 0, 0.5, -0.52, g); bk.rotation.x = 0.85;
-  [[-0.27, 0.65], [0.27, 0.65], [-0.27, -0.2], [0.27, -0.2]].forEach(([a, b]) => box(0.04, 0.28, 0.04, "#a07a50", a, 0.14, b, g));
-  box(0.5, 0.06, 0.3, "#f2a65a", 0, 0.66, -0.62, g).rotation.x = 0.85;
-  return g;
-}
-function xUmbrella(x, z, col) {
-  const g = xg(x, z);
-  cyl(0.025, 0.025, 2.2, "#f3efe6", 0, 1.1, 0, g, 6); cyl(0.18, 0.2, 0.06, "#c9c3b8", 0, 0.03, 0, g, 12);
-  const top = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.4, 10), mat(col || "#e8473a")); top.position.y = 2.25; top.castShadow = true; g.add(top);
-  return g;
-}
-function xTelescope(x, z, ry) {
-  const g = xg(x, z, ry);
-  [0, 2.1, 4.2].forEach((a) => { const l = cyl(0.015, 0.015, 1.1, "#2a2620", Math.sin(a) * 0.18, 0.52, Math.cos(a) * 0.18, g, 6); l.rotation.set(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3); });
-  const tb = new THREE.Group(); tb.position.y = 1.08; tb.rotation.x = -0.75; g.add(tb);
-  cyl(0.07, 0.06, 0.9, "#f3efe6", 0, 0.2, 0, tb, 14); cyl(0.08, 0.08, 0.06, "#2a2620", 0, 0.66, 0, tb, 14); cyl(0.025, 0.025, 0.12, "#2a2620", 0, -0.28, 0, tb, 8);
-  return g;
-}
 
 const R90 = Math.PI / 2, PI = Math.PI;
 const LAYOUTS = {
@@ -1618,8 +975,7 @@ const LAYOUTS = {
       { x: -1.4, z: 2.4, ry: 0.25, booth: "plants" }, { x: 2.0, z: 3.0, ry: -0.5 }, { x: 0.2, z: -2.72, ry: PI }
     ],
     obst: [[-4.35, -0.35, -2.85, 1.15], [-4.15, 1.75, -2.65, 3.25]],
-    spots: [...cafeChairs(-3.6, 0.4), ...cafeChairs(-3.4, 2.5), ...cafeChairs(5.6, 3.6)],
-    build() { xCafeTable(-3.6, 0.4, "#6e4a34", "#3f5f4a"); xCafeTable(-3.4, 2.5, "#6e4a34", "#3f5f4a"); }
+    spots: [...cafeChairs(-3.6, 0.4), ...cafeChairs(-3.4, 2.5), ...cafeChairs(5.6, 3.6)]
   },
   // 圖書館：一張長長的閱覽桌（兩排對坐），旁邊是書架和看書的單人沙發
   library: {
@@ -1634,8 +990,7 @@ const LAYOUTS = {
       { x: 4.2, z: 1.1, ry: PI, pose: "book" }, { x: 4.2, z: 3.1, ry: PI, pose: "book" }, { x: 4.2, z: -0.3, ry: 0, pose: "book" },
       { x: 6.05, z: -0.55, ry: -0.6, pose: "sitbook", seat: 0.48, in: true }, { x: 6.25, z: 1.65, ry: -1.2, pose: "sitbook", seat: 0.48, in: true },
       { x: -2.2, z: -3.1, ry: PI, pose: "book" }
-    ],
-    build() { xShelf(4.2, 0.4, 0, 1.6); xShelf(4.2, 2.4, 0, 1.6); xArmchair(6.05, -0.55, -0.6, "#7a2a2a", "#8e3a34"); xArmchair(6.25, 1.65, -1.2, "#2f4a3c", "#3f5f4a"); }
+    ]
   },
   // 自習室：整齊的隔板座位，左邊是置物櫃和伸展區
   study: {
@@ -1649,8 +1004,7 @@ const LAYOUTS = {
       { x: -3.2, z: -1.4, ry: 0.5, pose: "yoga", in: true }, { x: -2.0, z: -1.4, ry: 0.6, pose: "exercise", in: true },
       { x: 5.6, z: -2.85, ry: PI, pose: "mug" }, { x: 4.15, z: 4.4, ry: 0, pose: "sofa", seat: 0.45, in: true }, { x: 4.85, z: 4.4, ry: 0, pose: "sofa", seat: 0.45, in: true },
       { x: 5.4, z: 1.2, ry: -0.6, pose: "squat" }, { x: -3.8, z: 4.6, ry: 0.4, pose: "stretch" }
-    ],
-    build() { xLockers(-4.5, 2.25, R90, 6); xCooler(5.6, -3.4, 0); xBench(4.5, 4.4, 0, 1.6, "#7c8ea0"); xMat(-3.2, -1.5, 0, "#7c8ea0"); xMat(-2.0, -1.5, 0, "#d98c4a", "#3e4654"); }
+    ]
   },
   // 太空艙：六個座位圍著中間的控制台，旁邊有跑步機和無重力區
   space: {
@@ -1661,8 +1015,7 @@ const LAYOUTS = {
       { x: -3.6, z: 1.45, ry: -R90, pose: "run", in: true }, { x: -3.6, z: 2.55, ry: -R90, pose: "run", in: true },
       { x: 5.4, z: -0.6, ry: -0.8, pose: "float" }, { x: 5.8, z: 3.6, ry: -0.6, pose: "float" }, { x: 3.4, z: 5.0, ry: 0.3, pose: "float" },
       { x: 0.6, z: -3.0, ry: PI, pose: "gaze" }, { x: -3.6, z: -0.2, ry: -2.2, pose: "stretch" }
-    ],
-    build() { xConsole(1.3, 1.5); xTreadmill(-3.6, 1.45, -R90); xTreadmill(-3.6, 2.55, -R90); }
+    ]
   },
   // 教室：三排兩列的課桌都朝著黑板，前面有講台，後面是體育角
   school: {
@@ -1675,8 +1028,7 @@ const LAYOUTS = {
     spots: [
       { x: -4.25, z: 0.9, ry: -R90, pose: "chalk" }, { x: -4.25, z: 3.0, ry: -R90, pose: "chalk" },
       { x: 5.0, z: 0.8, ry: -0.7, pose: "exercise" }, { x: 5.8, z: 2.6, ry: -0.9, pose: "squat" }, { x: 4.4, z: 4.6, ry: -0.5, pose: "exercise" }
-    ],
-    build() { xPodium(-3.7, 2.0, R90); xMat(5.6, 1.6, -0.8, "#3f6fa0"); }
+    ]
   },
   // 便利商店：窗邊的內用吧台、兩排貨架，還有幾張小桌
   konbini: {
@@ -1689,8 +1041,7 @@ const LAYOUTS = {
     spots: [
       { x: -2.65, z: 0.9, ry: -R90, pose: "snack" }, { x: -2.65, z: 2.3, ry: R90, pose: "book" },
       { x: -1.05, z: 1.6, ry: -R90, pose: "snack" }, { x: -4.2, z: 1.6, ry: R90, pose: "book" }
-    ],
-    build() { xGondola(-3.4, 1.6, R90, 2.6); xGondola(-1.9, 1.6, R90, 2.6); }
+    ]
   },
   // 和室：書桌靠著牆和窗，中間是喝茶的矮桌，角落有打坐的坐墊和盆景
   washitsu: {
@@ -1704,8 +1055,7 @@ const LAYOUTS = {
     spots: [
       { x: 1.4, z: 0.75, ry: 0, pose: "tea", in: true }, { x: 1.4, z: 2.45, ry: PI, pose: "tea", in: true }, { x: 0.55, z: 1.6, ry: R90, pose: "tea", in: true }, { x: 2.25, z: 1.6, ry: -R90, pose: "tea", in: true },
       { x: 4.6, z: 3.6, ry: 0.6, pose: "zen" }, { x: 5.8, z: 4.4, ry: 0.6, pose: "zen" }, { x: 6.4, z: 2.6, ry: PI, pose: "gaze" }
-    ],
-    build() { xChabudai(1.4, 1.6); [[1.4, 0.75], [1.4, 2.45], [0.55, 1.6], [2.25, 1.6]].forEach(([x, z]) => xCushion(x, z, "#7a3a4a")); xCushion(4.6, 3.6, "#3f5a4a"); xCushion(5.8, 4.4, "#3f5a4a"); xBonsai(6.4, 2.0); }
+    ]
   },
   // 森林木屋：留著火爐和沙發，書桌斜斜散開，有瑜伽墊和戶外伸展
   cabin: {
@@ -1719,8 +1069,7 @@ const LAYOUTS = {
     spots: [
       { x: -3.6, z: 1.5, ry: 0.6, pose: "yoga", in: true }, { x: -3.6, z: 2.6, ry: 0.6, pose: "squat" },
       { x: 6.2, z: 4.6, ry: -0.6, pose: "exercise" }, { x: -3.85, z: -2.2, ry: -R90, pose: "warm" }
-    ],
-    build() { xMat(-3.6, 1.6, 0, "#3f6a3a"); }
+    ]
   },
   // 海邊露台：書桌面向大海，旁邊有躺椅、陽傘和跳舞的空地
   beach: {
@@ -1733,8 +1082,7 @@ const LAYOUTS = {
     spots: [
       { x: -3.6, z: -1.2, ry: 0.9, pose: "lounge", in: true }, { x: -3.6, z: 0.7, ry: 0.9, pose: "lounge", in: true }, { x: -3.6, z: 2.6, ry: 0.9, pose: "lounge", in: true },
       { x: -2.2, z: 4.4, ry: 0.8, pose: "yoga" }, { x: 3.4, z: 4.4, ry: 0.4, pose: "dance" }, { x: 1.6, z: 4.8, ry: 0.2, pose: "dance" }, { x: 4.6, z: 1.6, ry: 0.8, pose: "exercise" }
-    ],
-    build() { [[-3.6, -1.2, "#7ac4c4"], [-3.6, 0.7, "#f2a65a"], [-3.6, 2.6, "#7ac4c4"]].forEach(([x, z, c]) => xLounger(x, z, 0.9, c)); xUmbrella(-4.3, -0.25, "#e8473a"); xUmbrella(-4.3, 1.65, "#3a8ab0"); xMat(-2.2, 4.4, 0.8, "#f2a65a"); }
+    ]
   },
   // 頂樓天台：座位沿著邊散開，有望遠鏡看星星和運動區
   rooftop: {
@@ -1747,8 +1095,7 @@ const LAYOUTS = {
     spots: [
       { x: 5.4, z: -1.15, ry: PI, pose: "gaze" }, { x: 4.4, z: 4.0, ry: -0.4, pose: "exercise" }, { x: 6.2, z: 4.0, ry: -0.8, pose: "squat" },
       { x: 2.2, z: 5.2, ry: 0, pose: "sofa", seat: 0.45, in: true }, { x: 3.0, z: 5.2, ry: 0, pose: "sofa", seat: 0.45, in: true }, { x: -1.2, z: 4.8, ry: 0.4, pose: "dance" }
-    ],
-    build() { xTelescope(5.4, -1.7, 0); xBench(2.6, 5.2, 0, 1.6, "#b08a5a"); xMat(5.3, 4.6, -0.6, "#c94a6a", "#3a3e44"); }
+    ]
   },
   // 雪山小屋：兩排書桌對著大窗看雪，沙發改成喝熱可可，門邊有長椅
   lodge: {
@@ -1762,811 +1109,86 @@ const LAYOUTS = {
     spots: [
       { x: 5.11, z: 3.2, ry: -0.6, pose: "sitmug", seat: 0.45, in: true }, { x: 5.69, z: 3.6, ry: -0.6, pose: "sitmug", seat: 0.45, in: true },
       { x: -3.85, z: -0.2, ry: -R90, pose: "warm" }, { x: 5.0, z: 0.6, ry: -0.7, pose: "squat" }, { x: -3.4, z: 1.8, ry: -R90, pose: "stretch" }
-    ],
-    build() { xBench(5.4, 3.4, -0.6, 1.6, "#8a5a3a"); }
+    ]
   }
 };
 
 /* ===== 各主題房間的小擺設 =====
    每間再多放一些符合場景的東西：obst 是放在地上的家具範圍，spots 是休息時可以去的新地方 */
-function glowMat(c, k) { return new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k || 0.6, roughness: 0.6 }); }
-function potPlant(x, z, s, pot, leaf) {
-  const g = xg(x, z); g.scale.setScalar(s || 1);
-  cyl(0.2, 0.15, 0.36, pot || "#c98f6a", 0, 0.18, 0, g, 14);
-  for (let i = 0; i < 7; i++) { const l = sph(0.16, i % 2 ? (leaf || "#6f9a5a") : "#8fae7a", Math.cos(i * 0.9) * 0.14, 0.55 + (i % 3) * 0.16, Math.sin(i * 0.9) * 0.14, g, 10, 8); l.scale.set(0.8, 1.4, 0.8); }
-  plants.push(g); return g;
-}
-function wallShelf(x, y, z, side, w, items) {
-  // 牆上的小層板，items 是放在上面的東西 [顏色, 寬, 高, 形狀]
-  const g = new THREE.Group(); g.position.set(x, y, z); if (side === "left") g.rotation.y = R90; scene.add(g);
-  box(w, 0.04, 0.22, "#7a4a2a", 0, 0, 0.11, g);
-  let px = -w / 2 + 0.08;
-  items.forEach(([c, iw, ih, shape]) => { if (shape === "cup") cyl(iw / 2, iw / 2.4, ih, c, px + iw / 2, ih / 2 + 0.02, 0.12, g, 12); else if (shape === "ball") sph(iw / 2, c, px + iw / 2, iw / 2 + 0.02, 0.12, g, 10, 8); else box(iw, ih, 0.14, c, px + iw / 2, ih / 2 + 0.02, 0.12, g); px += iw + 0.05; });
-  return g;
-}
-function wallPic(tex, w, h, x, y, z, side, fc) { return framed(tex, w, h, x, y, z, side, fc); }
-function floorRug(x, z, rx, rz, c1, c2, ry) {
-  const r = new THREE.Mesh(new THREE.CircleGeometry(1, 40), mat(c1)); r.rotation.x = -R90; r.rotation.z = ry || 0; r.scale.set(rx, rz, 1); r.position.set(x, 0.007, z); r.receiveShadow = true; scene.add(r);
-  if (c2) { const r2 = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.88, 40), mat(c2)); r2.rotation.x = -R90; r2.rotation.z = ry || 0; r2.scale.set(rx, rz, 1); r2.position.set(x, 0.009, z); scene.add(r2); }
-}
-function standLamp(x, z, shade, light) {
-  const g = xg(x, z);
-  cyl(0.14, 0.16, 0.04, "#2a2620", 0, 0.02, 0, g, 14); cyl(0.015, 0.015, 1.5, "#2a2620", 0, 0.77, 0, g, 6);
-  const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.26, 18, 1, true), mat(shade || "#f3e3c6", { side: THREE.DoubleSide, emissive: 0xffc070, emissiveIntensity: 0.4 })); sh.position.y = 1.55; g.add(sh);
-  if (light) { const l = new THREE.PointLight(light, 0.6, 3, 1.6); l.position.set(x, 1.4, z); scene.add(l); }
-  return g;
-}
-function crate(x, z, ry, c, n) { const g = xg(x, z, ry); for (let i = 0; i < (n || 1); i++) { box(0.4, 0.3, 0.4, c || "#a07a50", 0, 0.15 + i * 0.31, 0, g); box(0.42, 0.04, 0.05, "#7a5a3e", 0, 0.15 + i * 0.31, 0.2, g); } return g; }
 
 const RICH = {
   cafe: {
     obst: [[6.25, 0.3, 6.95, 1.7], [-4.6, 4.9, -4.0, 5.5], [-4.75, 5.6, -4.05, 6.3]],
-    spots: [{ x: 5.75, z: 1.0, ry: R90, pose: "snack" }],
-    build() {
-      // 甜點櫃：玻璃罩裡放蛋糕
-      const pc = xg(6.6, 1.0, -R90);
-      box(1.3, 0.85, 0.6, "#4a2f22", 0, 0.425, 0, pc); box(1.32, 0.04, 0.62, "#2a1c16", 0, 0.87, 0, pc);
-      const gl = box(1.24, 0.45, 0.56, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.05 }), 0, 1.12, 0, pc); gl.castShadow = false;
-      [["#f6d6e0", -0.42], ["#c98f52", -0.14], ["#f3efe6", 0.14], ["#7a4a2a", 0.42]].forEach(([c, x], i) => { cyl(0.11, 0.11, 0.14, c, x, 0.97, 0, pc, 16); sph(0.025, "#c2453b", x, 1.06, 0, pc, 8, 6); cyl(0.13, 0.13, 0.01, "#f8f4ec", x, 0.9, 0, pc, 16); });
-      const cl = new THREE.PointLight(0xffd9a0, 0.5, 2, 1.6); cl.position.set(6.6, 1.3, 1.0); scene.add(cl);
-      // 牆上的馬克杯架、衣帽架、角落橄欖樹
-      wallShelf(-4.98, 1.55, -1.6, "left", 1.6, [["#f8f4ec", 0.13, 0.13, "cup"], ["#c2453b", 0.13, 0.13, "cup"], ["#3f5f4a", 0.13, 0.13, "cup"], ["#e0b04f", 0.13, 0.13, "cup"], ["#f8f4ec", 0.13, 0.13, "cup"], ["#7a4a2a", 0.2, 0.26], ["#c9a45a", 0.2, 0.22]]);
-      wallShelf(-4.98, 1.1, -1.6, "left", 1.6, [["#3a2418", 0.18, 0.32], ["#6e4a34", 0.18, 0.28], ["#e8d3b0", 0.18, 0.3], ["#3a2418", 0.18, 0.32], ["#9cbf7a", 0.2, 0.2, "ball"]]);
-      const cr = xg(-4.3, 5.2); cyl(0.02, 0.025, 1.7, "#2a1c16", 0, 0.85, 0, cr, 6); cyl(0.2, 0.22, 0.03, "#2a1c16", 0, 0.015, 0, cr, 12);
-      [0, 2.1, 4.2].forEach((a, i) => { const hk = cap(0.012, 0.12, "#2a1c16", cr); hk.position.set(Math.sin(a) * 0.08, 1.62, Math.cos(a) * 0.08); hk.rotation.set(Math.cos(a) * 0.8, 0, -Math.sin(a) * 0.8); });
-      const coat = cap(0.13, 0.45, "#a0603a", cr); coat.position.set(0.1, 1.25, 0.05); coat.scale.z = 0.6; sph(0.1, "#c2453b", -0.08, 1.58, -0.05, cr, 10, 8).scale.y = 0.5;
-      potPlant(-4.4, 5.95, 1.3, "#3a2418", "#7a8a5a");
-      floorRug(6.0, 1.0, 0.6, 1.0, "#a0603a");
-    }
+    spots: [{ x: 5.75, z: 1.0, ry: R90, pose: "snack" }]
   },
   library: {
     obst: [[-4.75, 0.7, -4.15, 1.7], [-4.75, 2.3, -4.25, 2.9], [5.5, 4.1, 6.3, 4.7], [6.5, -3.2, 7.0, -2.7]],
-    spots: [{ x: 5.9, z: 5.1, ry: PI, pose: "book" }, { x: -3.8, z: 1.2, ry: -R90, pose: "book" }],
-    build() {
-      // 卡片目錄櫃（很多小抽屜）
-      const cc = xg(-4.45, 1.2, R90);
-      box(1.0, 1.1, 0.55, "#6a3a26", 0, 0.55, 0, cc);
-      for (let r = 0; r < 5; r++) for (let k = 0; k < 4; k++) { box(0.2, 0.17, 0.02, "#8a5a3a", -0.33 + k * 0.22, 0.17 + r * 0.2, 0.28, cc); box(0.05, 0.02, 0.02, "#c9a45a", -0.33 + k * 0.22, 0.2 + r * 0.2, 0.3, cc); }
-      box(0.3, 0.2, 0.25, "#3a2216", 0.25, 1.2, 0, cc); box(0.02, 0.3, 0.02, "#c9a45a", -0.25, 1.25, 0, cc); sph(0.06, glowMat("#3f7a52", 0.3), -0.25, 1.42, 0, cc, 10, 8).scale.y = 0.5;
-      // 老爺鐘
-      const gc = xg(-4.5, 2.6, R90);
-      box(0.45, 2.0, 0.35, "#4a2416", 0, 1.0, 0, gc); box(0.5, 0.08, 0.4, "#3a1c10", 0, 2.04, 0, gc);
-      const fc = cyl(0.17, 0.17, 0.02, "#f4ecd8", 0, 1.65, 0.18, gc, 24); fc.rotation.x = R90;
-      box(0.012, 0.12, 0.01, "#2a2620", 0, 1.69, 0.2, gc); box(0.012, 0.09, 0.01, "#2a2620", 0.03, 1.63, 0.2, gc).rotation.z = 1.2;
-      box(0.26, 0.9, 0.01, new THREE.MeshStandardMaterial({ color: 0xffe8c0, transparent: true, opacity: 0.25 }), 0, 0.85, 0.18, gc).castShadow = false;
-      cyl(0.07, 0.07, 0.02, "#c9a45a", 0, 0.6, 0.15, gc, 16).rotation.x = R90;
-      // 還書推車
-      const bc = xg(5.9, 4.4, 0);
-      box(0.8, 0.04, 0.45, "#5a3424", 0, 0.35, 0, bc); box(0.8, 0.04, 0.45, "#5a3424", 0, 0.75, 0, bc);
-      [[-0.37, -0.2], [0.37, -0.2], [-0.37, 0.2], [0.37, 0.2]].forEach(([a, b]) => { box(0.03, 0.8, 0.03, "#2a2620", a, 0.42, b, bc); sph(0.04, "#2a2620", a, 0.04, b, bc, 8, 6); });
-      [0.37, 0.77].forEach((y, r) => { for (let k = 0; k < 7; k++) { const bk = box(0.07, 0.24 + (k % 3) * 0.03, 0.3, ["#7a2a2a", "#2f5a7a", "#c9a45a", "#3f6a4a", "#8a5a8a"][(k + r) % 5], -0.32 + k * 0.1, y + 0.14, 0, bc); bk.rotation.z = (k % 4 === 3) ? 0.3 : 0; } });
-      // 綠色檯燈的大書桌燈、地上的書堆、蕨類
-      const gl = xg(6.75, -2.95); cyl(0.14, 0.16, 0.9, "#4a2416", 0, 0.45, 0, gl, 8);
-      const fern = potPlant(6.75, -2.95, 1.0, "#5a3424", "#4a7a3e"); fern.position.y = 0.9;
-      [[5.2, 1.0], [3.3, 3.3]].forEach(([x, z], j) => { for (let k = 0; k < 5; k++) { const b = box(0.32 - k * 0.02, 0.06, 0.24, ["#7a2a2a", "#2f5a7a", "#c9a45a", "#3f6a4a", "#e8d3b0"][(k + j) % 5], x, 0.03 + k * 0.06, z, scene); b.rotation.y = k * 0.3; } });
-      standLamp(5.25, -0.8, "#2f5a44", 0xffd090);
-      floorRug(6.1, 0.6, 1.1, 1.4, "#7a2a2a", "#c9a45a");
-    }
+    spots: [{ x: 5.9, z: 5.1, ry: PI, pose: "book" }, { x: -3.8, z: 1.2, ry: -R90, pose: "book" }]
   },
   study: {
     obst: [[6.3, 0.9, 7.0, 2.1], [6.45, 2.6, 7.0, 3.4], [6.1, -0.9, 6.7, -0.3], [-4.4, 4.9, -3.6, 5.7]],
-    spots: [{ x: 5.8, z: 1.5, ry: R90, pose: "stand" }],
-    build() {
-      // 影印機桌
-      const pr = xg(6.65, 1.5, -R90);
-      box(1.1, 0.75, 0.6, "#b9bfc7", 0, 0.375, 0, pr);
-      box(0.6, 0.32, 0.45, "#e8ecef", -0.15, 0.91, 0, pr); box(0.5, 0.04, 0.3, "#4a525c", -0.15, 1.08, 0.02, pr); box(0.4, 0.01, 0.3, "#ffffff", -0.15, 0.8, 0.25, pr);
-      const led = sph(0.02, new THREE.MeshBasicMaterial({ color: 0x7cffb2 }), 0.08, 1.0, 0.23, pr, 8, 6); led.castShadow = false;
-      for (let k = 0; k < 4; k++) box(0.28, 0.02, 0.36, "#ffffff", 0.32, 0.77 + k * 0.022, 0, pr);
-      // 分類垃圾桶
-      [["#3a78c8", 2.75], ["#43b07e", 3.0], ["#f08a3c", 3.25]].forEach(([c, z]) => { cyl(0.12, 0.1, 0.5, c, 6.72, 0.25, z, scene, 14); cyl(0.125, 0.125, 0.03, "#e8ecef", 6.72, 0.51, z, scene, 14); });
-      // 考試倒數立牌
-      const cd = xg(6.4, -0.6, -0.6);
-      [-1, 1].forEach((sd) => box(0.03, 1.2, 0.03, "#4a525c", sd * 0.28, 0.6, 0, cd));
-      const days = 12 + (new Date().getDate() % 18);
-      wallPlaneIn(cd, signTex([{ t: "距離考試", s: 26, b: 1, c: "#2a2620" }, { t: days + " 天", s: 54, b: 1, c: "#c2453b" }, { t: "一起加油！", s: 20, c: "#3f6fa0" }], { bg: "#fff8dc", w: 200, h: 220 }), 0.56, 0.62, 0, 1.0, 0.02);
-      // 時間表、飲水機旁的杯子、前面的大盆栽
-      framed(signTex([{ t: "開放時間", s: 24, b: 1 }, { t: "08:00 – 22:00", s: 20 }, { t: "每 50 分鐘休息 10 分", s: 16, c: "#3f6fa0" }], { bg: "#f4f6f7", fg: "#2a2620", w: 256, h: 140 }), 0.9, 0.5, 6.2, 1.9, -3.94, "back", "#8e96a0");
-      for (let k = 0; k < 5; k++) cyl(0.035, 0.03, 0.08, "#f3efe6", 5.25 + k * 0.01, 0.04 + k * 0.07, -3.55, scene, 10);
-      potPlant(-4.0, 5.3, 1.3, "#e8ecef", "#5a8a4a"); potPlant(6.7, 5.4, 1.1, "#e8ecef", "#5a8a4a");
-      box(1.4, 0.006, 0.8, "#d8dde2", -2.6, 0.004, -1.5, scene).castShadow = false;
-    }
+    spots: [{ x: 5.8, z: 1.5, ry: R90, pose: "stand" }]
   },
   space: {
     obst: [[-3.9, -3.9, -1.8, -3.25], [6.3, -1.0, 7.0, 0.1], [6.35, 2.6, 7.05, 3.6], [-4.6, 4.6, -3.8, 5.4]],
-    spots: [{ x: -2.85, z: -2.85, ry: PI, pose: "stand" }, { x: 5.85, z: -0.45, ry: R90, pose: "gaze" }],
-    build() {
-      // 牆邊的控制面板，一排會閃的按鈕
-      const cp = xg(-2.85, -3.6);
-      box(2.0, 0.95, 0.55, "#c9d0d8", 0, 0.475, 0, cp); const top = box(2.0, 0.06, 0.6, "#3e4654", 0, 0.98, 0.05, cp); top.rotation.x = 0.3;
-      const blink = [];
-      for (let k = 0; k < 14; k++) { const b = sph(0.03, new THREE.MeshBasicMaterial({ color: [0x4ad8ff, 0x7cffb2, 0xffd84a, 0xff6a6a][k % 4] }), -0.85 + k * 0.13, 1.03, 0.08 + (k % 2) * 0.1, cp, 8, 6); b.castShadow = false; blink.push(b); }
-      const sc2 = canvasTex(256, 96, (g, w, h) => { g.fillStyle = "#06121e"; g.fillRect(0, 0, w, h); g.strokeStyle = "#7cffb2"; g.lineWidth = 2; g.beginPath(); for (let x = 0; x < w; x += 3) g.lineTo(x, 50 + Math.sin(x / 7) * 18 * Math.sin(x / 40)); g.stroke(); g.fillStyle = "#4ad8ff"; g.font = "bold 16px monospace"; g.fillText("NAV · OK", 8, 20); });
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.5), new THREE.MeshBasicMaterial({ map: sc2 })); scr.position.set(0, 1.55, -0.2); cp.add(scr);
-      blink.forEach((b, i) => { b.userData.ph = i * 1.3; }); spaceBlinks = blink;
-      // 太空衣展示架
-      const su = xg(6.65, -0.45, -R90);
-      cyl(0.25, 0.28, 0.06, "#3e4654", 0, 0.03, 0, su, 16); cyl(0.02, 0.02, 0.6, "#9aa4b0", 0, 0.3, 0, su, 6);
-      [-0.09, 0.09].forEach((x) => { const l = cap(0.08, 0.35, "#f3efe6", su); l.position.set(x, 0.5, 0); });
-      const bd = cap(0.2, 0.3, "#f3efe6", su); bd.position.y = 1.05; bd.scale.z = 0.8;
-      [-1, 1].forEach((sd) => { const a = cap(0.065, 0.3, "#f3efe6", su); a.position.set(sd * 0.26, 1.05, 0); a.rotation.z = sd * 0.25; });
-      box(0.12, 0.1, 0.03, "#c2453b", 0.07, 1.15, 0.18, su); box(0.16, 0.06, 0.02, "#2f4a7a", -0.06, 1.2, 0.18, su);
-      const hl = sph(0.2, new THREE.MeshStandardMaterial({ color: 0xd8e8f8, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.3 }), 0, 1.5, 0, su, 18, 14); hl.castShadow = false;
-      sph(0.14, "#f0c8a0", 0, 1.48, -0.02, su, 12, 10).visible = false;
-      // 氧氣筒、火箭模型、吊在天花板的行星
-      [[6.6, 2.85, "#e8e8f0"], [6.8, 3.2, "#f08a3c"], [6.55, 3.35, "#e8e8f0"]].forEach(([x, z, c]) => { cyl(0.13, 0.13, 0.95, c, x, 0.48, z, scene, 14); sph(0.13, c, x, 0.95, z, scene, 12, 8); cyl(0.03, 0.03, 0.1, "#3e4654", x, 1.1, z, scene, 8); });
-      const rk = xg(-4.2, 5.0, 0.4);
-      cyl(0.3, 0.35, 0.12, "#3e4654", 0, 0.06, 0, rk, 16); cyl(0.13, 0.15, 1.0, "#f3efe6", 0, 0.65, 0, rk, 16);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.35, 16), mat("#c2453b")); nose.position.y = 1.32; rk.add(nose);
-      [0, 2.1, 4.2].forEach((a) => { const f = box(0.02, 0.3, 0.22, "#c2453b", Math.sin(a) * 0.17, 0.3, Math.cos(a) * 0.17, rk); f.rotation.y = a; });
-      const win = cyl(0.06, 0.06, 0.02, "#4ad8ff", 0, 0.85, 0.14, rk, 14); win.rotation.x = R90;
-      [[-3.4, 3.3, -2.4, 0.35, "#f2a65a", 1], [5.6, 3.2, -2.3, 0.22, "#7a9ad8", 0], [6.2, 2.9, 5.2, 0.18, "#c9b48a", 0]].forEach(([x, y, z, r, c, ring]) => {
-        box(0.006, 4.4 - y, 0.006, "#9aa4b0", x, (4.4 + y) / 2, z, scene);
-        const pl = sph(r, c, x, y, z, scene, 18, 14); plants.push(pl);
-        if (ring) { const rg = new THREE.Mesh(new THREE.TorusGeometry(r * 1.6, 0.02, 6, 36), mat("#e8d8b0")); rg.position.set(x, y, z); rg.rotation.x = 1.2; scene.add(rg); }
-      });
-      floorRug(5.8, 3.8, 1.2, 1.2, "#1a2440", "#4ad8ff");
-    }
+    spots: [{ x: -2.85, z: -2.85, ry: PI, pose: "stand" }, { x: 5.85, z: -0.45, ry: R90, pose: "gaze" }]
   },
   school: {
     obst: [[6.25, 3.3, 7.0, 4.2], [-4.75, -1.95, -4.15, -0.85], [6.2, 0.2, 7.0, 0.9], [-1.6, 5.5, 3.4, 6.1]],
-    spots: [{ x: 5.75, z: 3.75, ry: R90, pose: "exercise" }, { x: -3.7, z: -1.4, ry: -R90, pose: "gaze" }],
-    build() {
-      // 體育角：裝球的籃子
-      const bk = xg(6.6, 3.75);
-      cyl(0.4, 0.35, 0.55, new THREE.MeshStandardMaterial({ color: 0x5a6a7a, wireframe: true }), 0, 0.28, 0, bk, 10).castShadow = false;
-      [[-0.12, 0.22, -0.1, "#e86a2a"], [0.14, 0.24, 0.08, "#f3efe6"], [0.0, 0.48, 0.0, "#e86a2a"], [-0.1, 0.5, 0.15, "#f6c445"], [0.15, 0.5, -0.12, "#3a78c8"]].forEach(([x, y, z, c]) => sph(0.12, c, x, y, z, bk, 12, 10));
-      // 班級魚缸
-      const ft = xg(-4.45, -1.4, R90);
-      box(1.0, 0.7, 0.5, "#8a6a3a", 0, 0.35, 0, ft);
-      const tank = box(0.9, 0.5, 0.4, new THREE.MeshStandardMaterial({ color: 0x9ad8f0, transparent: true, opacity: 0.45, roughness: 0.05 }), 0, 0.96, 0, ft); tank.castShadow = false;
-      box(0.88, 0.04, 0.38, "#d8c39a", 0, 0.73, 0, ft); [[-0.25, "#4a8a3a"], [0.2, "#6aa04a"]].forEach(([x, c]) => { const w = cap(0.03, 0.3, c, ft); w.position.set(x, 0.9, 0); });
-      [[-0.1, 0.95, "#f08a3c"], [0.15, 1.05, "#f6c445"]].forEach(([x, y, c]) => { const f = sph(0.04, c, x, y, 0.05, ft, 8, 6); f.scale.set(1.6, 1, 0.6); });
-      // 書包櫃、摺紙鶴、同學的畫
-      const cub = xg(6.6, 0.55, -R90);
-      box(1.4, 1.0, 0.5, "#c9a878", 0, 0.5, 0, cub);
-      for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) { box(0.3, 0.38, 0.02, "#a8835a", -0.5 + k * 0.33, 0.27 + r * 0.45, 0.24, cub); box(0.24, 0.26, 0.14, ["#c2453b", "#3a78c8", "#e0b04f", "#43b07e", "#e86aa0", "#f08a3c", "#5a5f6b", "#8a5a8a"][r * 4 + k], -0.5 + k * 0.33, 0.24 + r * 0.45, 0.25, cub); }
-      for (let i = 0; i < 12; i++) { const x = -1.2 + (i % 6) * 0.9, z = i < 6 ? 0.2 : 3.9; box(0.004, 0.6, 0.004, "#f3efe6", x, 3.0, z, scene); const cr = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 3), mat(["#e86a7a", "#f6c445", "#6ad0ff", "#8ae08a"][i % 4])); cr.position.set(x, 2.68, z); cr.rotation.z = R90; scene.add(cr); }
-      [[-0.55, "#ffd0d6", "🌈"], [0.0, "#cfe8ff", "🐱"], [0.55, "#fff8dc", "🌻"]].forEach(([dz, bg, em]) => framed(signTex([{ t: em, s: 64 }], { bg, w: 128, h: 128 }), 0.42, 0.42, -4.99, 1.75, -1.4 + dz, "left", "#e0b04f"));
-      // 前面一排小盆栽和澆水壺
-      const sill = xg(0.9, 5.8); box(5.0, 0.4, 0.5, "#c9a878", 0, 0.2, 0, sill);
-      for (let k = 0; k < 7; k++) { cyl(0.1, 0.08, 0.14, ["#e86a7a", "#f6c445", "#6ad0ff"][k % 3], -2.1 + k * 0.7, 0.47, 0, sill, 12); sph(0.11, "#6f9a5a", -2.1 + k * 0.7, 0.6, 0, sill, 10, 8); }
-      cyl(0.09, 0.1, 0.18, "#43b07e", 2.2, 0.49, 0.05, sill, 12);
-    }
+    spots: [{ x: 5.75, z: 3.75, ry: R90, pose: "exercise" }, { x: -3.7, z: -1.4, ry: -R90, pose: "gaze" }]
   },
   konbini: {
     obst: [[6.25, -1.6, 7.0, -0.8], [5.6, 3.4, 7.0, 4.2], [4.25, 5.35, 4.75, 5.85], [-4.75, 4.4, -3.55, 4.9]],
-    spots: [{ x: 5.85, z: -1.2, ry: R90, pose: "stand" }, { x: 6.3, z: 3.0, ry: PI, pose: "snack" }],
-    build() {
-      // ATM／事務機
-      const atm = xg(6.65, -1.2, -R90);
-      box(0.75, 1.45, 0.6, "#3a78c8", 0, 0.725, 0, atm); box(0.6, 0.35, 0.02, new THREE.MeshBasicMaterial({ color: 0xbfe6ff }), 0, 1.05, 0.31, atm);
-      box(0.55, 0.06, 0.2, "#2a2f38", 0, 0.78, 0.32, atm); box(0.75, 0.12, 0.62, "#f6c445", 0, 1.5, 0, atm);
-      // 冰淇淋冰櫃
-      const fz = xg(6.3, 3.8);
-      box(1.3, 0.75, 0.7, "#f4f6f7", 0, 0.375, 0, fz); box(1.2, 0.02, 0.6, new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.5, roughness: 0.05 }), 0, 0.76, 0, fz).castShadow = false;
-      for (let k = 0; k < 8; k++) box(0.12, 0.08, 0.2, ["#f6d6e0", "#f6c445", "#8ad8a8", "#c98f52"][k % 4], -0.5 + k * 0.14, 0.7, (k % 2) * 0.2 - 0.1, fz);
-      wallPlaneIn(fz, signTex([{ t: "ICE 🍦", s: 34, b: 1, c: "#3a78c8" }], { bg: "#ffffff", w: 200, h: 60 }), 0.9, 0.27, 0, 0.45, 0.36);
-      // 關東煮鍋（放在吧台上）
-      const od = xg(2.0, -3.62); box(0.5, 0.12, 0.36, "#9aa2ab", 0, 1.08, 0, od); box(0.46, 0.02, 0.32, "#c98f52", 0, 1.14, 0, od);
-      [[-0.15, 0, "#f3efe6"], [0, 0.06, "#e8c070"], [0.14, -0.05, "#a0603a"]].forEach(([x, z, c]) => { cyl(0.004, 0.004, 0.2, "#c9a878", x, 1.24, z, od, 4); sph(0.04, c, x, 1.17, z, od, 8, 6); });
-      // 雨傘架、分類垃圾桶、門口腳踏墊
-      const ub = xg(4.5, 5.6); cyl(0.17, 0.15, 0.5, "#9aa2ab", 0, 0.25, 0, ub, 12);
-      [["#e8473a", 0.4], ["#3a78c8", -0.3], ["#2a2620", 0.1]].forEach(([c, r], i) => { const u = cyl(0.02, 0.06, 0.8, c, Math.sin(i * 2) * 0.05, 0.6, Math.cos(i * 2) * 0.05, ub, 8); u.rotation.z = r * 0.3; });
-      [["#3a78c8", -4.5], ["#43b07e", -4.15], ["#f08a3c", -3.8]].forEach(([c, x]) => { box(0.3, 0.75, 0.4, c, x, 0.375, 4.65, scene); box(0.16, 0.04, 0.02, "#ffffff", x, 0.65, 4.86, scene); });
-      box(1.6, 0.01, 0.8, "#2f9a6a", 3.0, 0.006, 6.0, scene).castShadow = false;
-    }
+    spots: [{ x: 5.85, z: -1.2, ry: R90, pose: "stand" }, { x: 6.3, z: 3.0, ry: PI, pose: "snack" }]
   },
   washitsu: {
     obst: [[6.3, -1.4, 7.0, -0.2], [-4.1, 4.5, -3.5, 5.1], [6.2, -3.3, 7.0, -2.6], [-1.6, 5.6, 0.0, 6.2]],
-    spots: [{ x: -3.25, z: 4.8, ry: -R90, pose: "gaze" }],
-    build() {
-      // 屏風
-      const by = xg(6.6, -0.8, -R90 + 0.1);
-      for (let k = 0; k < 4; k++) { const p = new THREE.Group(); p.position.set(-0.45 + k * 0.3, 0, (k % 2) * 0.1); p.rotation.y = (k % 2 ? -1 : 1) * 0.3; by.add(p); box(0.3, 1.5, 0.03, "#3a2618", 0, 0.75, 0, p); box(0.26, 1.4, 0.035, ["#e8d8a8", "#f1ead8"][k % 2], 0, 0.78, 0, p); }
-      const crane = canvasTex(128, 128, (g) => { g.fillStyle = "rgba(0,0,0,0)"; g.clearRect(0, 0, 128, 128); g.fillStyle = "#c2302a"; g.beginPath(); g.arc(80, 30, 14, 0, 7); g.fill(); g.strokeStyle = "#3a5a4a"; g.lineWidth = 6; g.beginPath(); g.moveTo(10, 120); g.quadraticCurveTo(50, 60, 120, 110); g.stroke(); });
-      const cm = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: crane, transparent: true })); cm.position.set(0, 0.85, 0.12); by.add(cm);
-      // 插花台
-      const ik = xg(-3.8, 4.8);
-      box(0.6, 0.5, 0.6, "#3a2618", 0, 0.25, 0, ik); cyl(0.12, 0.14, 0.1, "#2a3a3a", 0, 0.55, 0, ik, 16);
-      [[0, 0.3, 0.0, "#5a8a3e"], [0.1, 0.22, 0.4, "#5a8a3e"], [-0.08, 0.18, -0.5, "#5a8a3e"]].forEach(([x, h, r, c]) => { const st = cyl(0.008, 0.008, h * 2, c, x, 0.6 + h, 0, ik, 4); st.rotation.z = r; });
-      [[0.0, 1.2, 0.02, "#f2a0b8"], [0.32, 0.98, 0.0, "#ffffff"], [-0.24, 0.92, 0.04, "#f2a0b8"]].forEach(([x, y, z, c]) => sph(0.06, c, x, y, z, ik, 10, 8));
-      // 衣櫃（簞笥）、門口的木屐、竹子盆栽
-      const tn = xg(6.6, -2.95, -R90);
-      box(1.2, 1.1, 0.55, "#6a4a30", 0, 0.55, 0, tn);
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 2; k++) { box(0.55, 0.3, 0.02, "#7a5a3e", -0.28 + k * 0.56, 0.2 + r * 0.34, 0.28, tn); cyl(0.04, 0.04, 0.02, "#2a2620", -0.28 + k * 0.56, 0.2 + r * 0.34, 0.3, tn, 10).rotation.x = R90; }
-      cyl(0.11, 0.1, 0.05, "#f4ecd8", 0.3, 1.13, 0, tn, 14); box(0.3, 0.2, 0.2, "#c2302a", -0.25, 1.2, 0, tn);
-      [[-0.15, "#8a6a4a"], [0.15, "#8a6a4a"]].forEach(([dx, c]) => { box(0.12, 0.03, 0.26, c, -0.8 + dx, 0.05, 5.9, scene); box(0.1, 0.04, 0.02, "#2a2620", -0.8 + dx, 0.02, 5.8, scene); });
-      const bm = xg(-0.6, 5.9); box(1.4, 0.3, 0.4, "#5a4030", 0, 0.15, 0, bm);
-      for (let k = 0; k < 7; k++) { const h = 1.2 + (k % 3) * 0.35; cyl(0.025, 0.03, h, "#7aa04a", -0.6 + k * 0.2, 0.3 + h / 2, (k % 2) * 0.08 - 0.04, bm, 6); const lf = sph(0.12, "#5a8a3e", -0.6 + k * 0.2 + 0.08, 0.3 + h, 0, bm, 8, 6); lf.scale.set(1.6, 0.4, 0.6); }
-      plants.push(bm);
-    }
+    spots: [{ x: -3.25, z: 4.8, ry: -R90, pose: "gaze" }]
   },
   cabin: {
     obst: [[6.3, 2.6, 7.0, 3.4], [6.2, 4.6, 7.0, 5.3], [-4.6, 4.6, -3.8, 5.4], [6.35, -0.9, 7.0, -0.1]],
-    spots: [{ x: 5.85, z: 3.0, ry: R90, pose: "music" }, { x: -3.35, z: -0.0, ry: -1.8, pose: "warm" }],
-    build() {
-      // 立在架上的吉他
-      const gt = xg(6.65, 3.0, -R90);
-      [-0.15, 0.15].forEach((x) => { const l = box(0.03, 0.5, 0.03, "#2a2620", x, 0.25, -0.1, gt); l.rotation.x = 0.2; });
-      const body = cyl(0.2, 0.2, 0.09, "#c98f52", 0, 0.45, 0, gt, 20); body.rotation.x = R90; body.scale.set(1, 1, 1);
-      const b2 = cyl(0.15, 0.15, 0.09, "#c98f52", 0, 0.75, 0, gt, 20); b2.rotation.x = R90;
-      cyl(0.05, 0.05, 0.1, "#2a1c16", 0, 0.6, 0.01, gt, 14).rotation.x = R90;
-      box(0.06, 0.6, 0.03, "#5a3a22", 0, 1.15, 0, gt); box(0.08, 0.14, 0.04, "#3a2414", 0, 1.5, 0, gt);
-      // 鹿角、獎槳、雪鞋掛在牆上
-      const ant = new THREE.Group(); ant.position.set(-4.95, 2.45, 0.1); ant.rotation.y = R90; scene.add(ant);
-      cyl(0.2, 0.2, 0.05, "#5a3a20", 0, 0, 0, ant, 16).rotation.x = R90;
-      [-1, 1].forEach((sd) => { const a = cyl(0.02, 0.025, 0.5, "#e8dcc4", sd * 0.18, 0.2, 0.08, ant, 6); a.rotation.z = sd * -0.7; [0.1, 0.25].forEach((t, k) => { const b = cyl(0.012, 0.015, 0.18, "#e8dcc4", sd * (0.1 + t * 0.6), 0.12 + t * 0.5, 0.08, ant, 5); b.rotation.z = sd * 0.3 * (k + 1); }); });
-      [[5.6, "#a83a2e"], [6.3, "#3f6a3a"]].forEach(([x, c], i) => { const pd = new THREE.Group(); pd.position.set(x, 2.1, -3.93); pd.rotation.z = i ? -0.35 : 0.35; scene.add(pd); box(0.04, 1.3, 0.03, "#8a5a3a", 0, 0, 0, pd); const bl = sph(0.13, c, 0, -0.65, 0, pd, 12, 8); bl.scale.set(1, 1.8, 0.2); });
-      // 背包、靴子、木箱、角落的小松樹
-      const bp = xg(6.6, 4.95, -R90 + 0.3);
-      box(0.4, 0.55, 0.25, "#a83a2e", 0, 0.32, 0, bp); box(0.3, 0.18, 0.08, "#7a2a20", 0, 0.25, 0.15, bp); const roll = cyl(0.08, 0.08, 0.42, "#3f6a3a", 0, 0.66, 0, bp, 10); roll.rotation.z = R90;
-      [[0.35, 0.2], [0.55, 0.25]].forEach(([dx, dz]) => { box(0.12, 0.25, 0.14, "#5a3a20", dx, 0.125, dz, bp); box(0.14, 0.06, 0.24, "#3a2414", dx, 0.03, dz + 0.04, bp); });
-      crate(6.65, -0.5, 0.2, "#a07a50", 2); sph(0.1, "#c2453b", 6.65, 0.72, -0.5, scene, 10, 8); sph(0.1, "#e0b04f", 6.75, 0.72, -0.38, scene, 10, 8);
-      const pt = xg(-4.2, 5.0); cyl(0.2, 0.16, 0.3, "#8a5a3a", 0, 0.15, 0, pt, 12);
-      [[0.45, 0.5, 0.55], [0.35, 0.45, 0.9], [0.22, 0.35, 1.2]].forEach(([r, h, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), mat("#3f6a44")); c.position.y = y; c.castShadow = true; pt.add(c); });
-      floorRug(-3.0, -0.2, 0.7, 0.5, "#e8dcc4");
-    }
+    spots: [{ x: 5.85, z: 3.0, ry: R90, pose: "music" }, { x: -3.35, z: -0.0, ry: -1.8, pose: "warm" }]
   },
   beach: {
     obst: [[6.3, -1.1, 7.0, 0.3], [-1.2, 5.55, 1.2, 6.25], [6.3, 4.8, 7.0, 5.6], [4.45, 2.6, 5.05, 3.0], [-4.5, 4.1, -4.1, 4.5], [-4.5, 5.4, -4.1, 5.8]],
-    spots: [{ x: 0.0, z: 5.9, ry: 0.3, pose: "lounge", in: true }, { x: 5.85, z: -0.4, ry: R90, pose: "stand" }],
-    build() {
-      // 衝浪板架
-      const sr = xg(6.65, -0.4, -R90);
-      [-0.55, 0.55].forEach((x) => box(0.05, 1.3, 0.05, "#a07a50", x, 0.65, -0.2, sr));
-      [["#f2a65a", 0.0], ["#7ac4c4", 0.17], ["#e8574a", 0.34]].forEach(([c, z], i) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.3, 6, 14), mat(c)); b.scale.z = 0.12; b.rotation.z = R90; b.position.set(0, 0.4 + i * 0.32, -0.15 + z * 0.2); b.castShadow = true; sr.add(b); });
-      // 吊床：兩根柱子拉一張網
-      const hm = xg(0, 5.9, 0.3);
-      [-1.1, 1.1].forEach((x) => cyl(0.05, 0.06, 1.4, "#a07a50", x, 0.7, 0, hm, 8));
-      const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.9, 16, 1, true, Math.PI * 0.55, Math.PI * 0.9), mat("#f2a65a", { side: THREE.DoubleSide })); cloth.rotation.z = R90; cloth.position.y = 0.75; cloth.scale.set(1, 1, 0.9); cloth.castShadow = true; hm.add(cloth);
-      [-1, 1].forEach((sd) => { const r = cyl(0.01, 0.01, 0.35, "#f3efe6", sd * 1.0, 0.95, 0, hm, 4); r.rotation.z = sd * 0.9; });
-      // 冰桶、海灘球、沙堡、火把
-      const cb = xg(4.75, 2.8, 0.4); box(0.55, 0.38, 0.36, "#3a8ab0", 0, 0.19, 0, cb); box(0.57, 0.08, 0.38, "#f3efe6", 0, 0.42, 0, cb);
-      [-0.12, 0.0, 0.12].forEach((x, i) => cyl(0.03, 0.03, 0.16, ["#e8473a", "#f6c445", "#8ad8a8"][i], x, 0.52, 0.05, cb, 8));
-      const bb = sph(0.22, "#ffffff", 3.9, 0.22, 5.2, scene, 16, 12); [0, 1, 2].forEach((k) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.225, 16, 12, k * 2.1, 0.7), mat(["#e8473a", "#3a8ab0", "#f6c445"][k])); s.position.copy(bb.position); scene.add(s); });
-      const sc = xg(6.65, 5.2); cyl(0.4, 0.45, 0.1, "#e8d0a0", 0, 0.05, 0, sc, 16); cyl(0.2, 0.25, 0.3, "#e8d0a0", 0, 0.25, 0, sc, 4).rotation.y = 0.78; [[-0.25, 0], [0.25, 0], [0, -0.25], [0, 0.25]].forEach(([a, b]) => cyl(0.07, 0.08, 0.25, "#e8d0a0", a, 0.22, b, sc, 6));
-      const flag = box(0.12, 0.08, 0.005, "#e8473a", 0.06, 0.62, 0, sc); cyl(0.005, 0.005, 0.3, "#3a3a34", 0, 0.5, 0, sc, 4); cyl(0.12, 0.08, 0.15, "#f6c445", 0.4, 0.075, 0.3, sc, 12);
-      [[-4.3, 4.3], [-4.3, 5.6]].forEach(([x, z]) => { cyl(0.04, 0.05, 1.5, "#8a6a40", x, 0.75, z, scene, 8); cyl(0.08, 0.06, 0.15, "#5a3a20", x, 1.55, z, scene, 8); const f = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 8), new THREE.MeshBasicMaterial({ color: 0xffa040 })); f.position.set(x, 1.72, z); scene.add(f); fireMeshes.push(f); f.userData.base = 0.2; glowBulb(x, 1.72, z, 0xffa040, 0.6); });
-      floorRug(2.2, 4.5, 1.1, 0.7, "#f6f2e8", "#7ac4c4", 0.3);
-    }
+    spots: [{ x: 0.0, z: 5.9, ry: 0.3, pose: "lounge", in: true }, { x: 5.85, z: -0.4, ry: R90, pose: "stand" }]
   },
   rooftop: {
     obst: [[6.3, 0.0, 7.0, 0.9], [-4.1, 5.0, -3.1, 5.8], [5.9, 2.0, 7.0, 2.8], [-1.0, 5.9, 1.4, 6.3]],
-    spots: [{ x: 5.85, z: 0.45, ry: R90, pose: "snack" }, { x: -3.6, z: 4.6, ry: PI, pose: "warm" }],
-    build() {
-      // 自動販賣機
-      const vm = xg(6.65, 0.45, -R90);
-      box(0.85, 1.8, 0.65, "#c2302a", 0, 0.9, 0, vm); box(0.62, 0.95, 0.02, new THREE.MeshBasicMaterial({ color: 0xe8f4ff }), -0.06, 1.2, 0.33, vm);
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) cyl(0.035, 0.035, 0.16, new THREE.MeshBasicMaterial({ color: [0x3a78c8, 0xf6c445, 0x43b07e, 0xe8473a, 0xffffff][(k + r) % 5] }), -0.28 + k * 0.11, 0.95 + r * 0.28, 0.32, vm, 8);
-      box(0.4, 0.12, 0.05, "#2a2620", -0.05, 0.35, 0.33, vm); box(0.1, 0.25, 0.03, "#2a2620", 0.33, 1.0, 0.33, vm);
-      const vl = new THREE.PointLight(0xffffff, 0.5, 2.5, 1.6); vl.position.set(6.1, 1.2, 0.45); scene.add(vl);
-      // 烤肉架
-      const bq = xg(-3.6, 5.4);
-      [0, 2.1, 4.2].forEach((a) => { const l = cyl(0.015, 0.015, 0.7, "#2a2620", Math.sin(a) * 0.2, 0.33, Math.cos(a) * 0.2, bq, 6); l.rotation.set(Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25); });
-      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat("#2a2620", { side: THREE.DoubleSide })); bowl.position.y = 0.75; bq.add(bowl);
-      const grill = cyl(0.31, 0.31, 0.01, new THREE.MeshStandardMaterial({ color: 0x8a8e94, wireframe: true }), 0, 0.75, 0, bq, 12); grill.castShadow = false;
-      [[-0.1, 0.05, "#a0603a"], [0.08, -0.08, "#c2453b"], [0.12, 0.1, "#6aa04a"]].forEach(([x, z, c]) => { const k = cap(0.03, 0.14, c, bq); k.rotation.z = R90; k.position.set(x, 0.78, z); });
-      const coal = new THREE.PointLight(0xff7a3a, 0.7, 2, 1.6); coal.position.set(-3.6, 0.9, 5.4); scene.add(coal);
-      // 一排盆栽、滑板、摺疊椅
-      [-0.8, -0.1, 0.6, 1.2].forEach((x, i) => potPlant(x, 6.1, 0.9, ["#c94a6a", "#3a3e44", "#f2a65a", "#3a3e44"][i], "#6a9a50"));
-      const sk = xg(6.4, 2.4, 0.5); box(0.22, 0.02, 0.8, "#f2a65a", 0, 0.1, 0, sk); [[-0.08, -0.28], [0.08, -0.28], [-0.08, 0.28], [0.08, 0.28]].forEach(([a, b]) => { const w = cyl(0.03, 0.03, 0.03, "#ffe06a", a, 0.04, b, sk, 10); w.rotation.z = R90; });
-      const fc = xg(6.6, 2.4, -2.2); box(0.42, 0.04, 0.42, "#6ae8ff", 0, 0.42, 0, fc); box(0.42, 0.4, 0.04, "#6ae8ff", 0, 0.66, -0.2, fc); [[-0.18, -1], [0.18, -1]].forEach(([x]) => { const a = box(0.03, 0.6, 0.03, "#3a3e44", x, 0.3, 0, fc); a.rotation.x = 0.4; const b = box(0.03, 0.6, 0.03, "#3a3e44", x, 0.3, 0, fc); b.rotation.x = -0.4; });
-      floorRug(-3.6, 5.0, 0.9, 0.7, "#3a3e44", "#f2a65a");
-    }
+    spots: [{ x: 5.85, z: 0.45, ry: R90, pose: "snack" }, { x: -3.6, z: 4.6, ry: PI, pose: "warm" }]
   },
   lodge: {
     obst: [[6.3, -1.2, 7.0, 0.2], [-4.3, 4.8, -3.3, 5.8], [6.3, 4.4, 7.0, 5.4], [-4.75, -0.2, -4.2, 0.5]],
-    spots: [{ x: -3.0, z: 5.3, ry: -1.6, pose: "gaze" }, { x: 5.85, z: -0.5, ry: R90, pose: "stand" }],
-    build() {
-      // 雪板架
-      const sk = xg(6.65, -0.5, -R90);
-      box(1.3, 0.06, 0.2, "#5a3a20", 0, 0.1, 0, sk); box(1.3, 0.06, 0.08, "#5a3a20", 0, 1.3, -0.1, sk);
-      [["#c2302a", -0.45], ["#2a5aa8", -0.15], ["#f6c445", 0.15], ["#3f6a54", 0.45]].forEach(([c, x]) => { const s = box(0.1, 1.6, 0.03, c, x, 0.85, -0.04, sk); s.rotation.x = -0.08; });
-      // 聖誕樹（掛燈和星星）
-      const tr = xg(-3.8, 5.3);
-      box(0.4, 0.3, 0.4, "#b0302a", 0, 0.15, 0, tr);
-      [[0.75, 0.7, 0.6], [0.6, 0.6, 1.05], [0.42, 0.55, 1.45], [0.25, 0.4, 1.8]].forEach(([r, h, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), mat("#2f5a44")); c.position.y = y; c.castShadow = true; tr.add(c); });
-      const star = sph(0.09, new THREE.MeshBasicMaterial({ color: 0xffd84a }), 0, 2.05, 0, tr, 10, 8); star.castShadow = false; glowBulb(-3.8, 2.05, 5.3, 0xffd84a, 0.5);
-      for (let i = 0; i < 18; i++) { const a = i * 1.4, y = 0.45 + (i / 18) * 1.4, r = 0.68 - (i / 18) * 0.5; const b = sph(0.035, new THREE.MeshBasicMaterial({ color: [0xff5a4a, 0xffd84a, 0x6ad0ff, 0xffffff][i % 4] }), Math.cos(a) * r, y, Math.sin(a) * r, tr, 6, 5); b.castShadow = false; }
-      [[0.5, 0.3, "#c2302a"], [-0.45, 0.4, "#2a5aa8"], [0.1, 0.55, "#f6c445"]].forEach(([x, z, c]) => { box(0.26, 0.2, 0.26, c, x, 0.1, z, tr); box(0.27, 0.03, 0.05, "#ffffff", x, 0.21, z, tr); });
-      const tl = new THREE.PointLight(0xffc070, 0.6, 3, 1.6); tl.position.set(-3.8, 1.3, 5.3); scene.add(tl);
-      // 木雪橇、門口的雪靴、牆上的駝鹿頭
-      const sl = xg(6.65, 4.9, -R90);
-      [-0.22, 0.22].forEach((x) => { box(0.04, 0.04, 1.0, "#5a3a20", x, 0.04, 0, sl); const tip = cyl(0.1, 0.1, 0.04, "#5a3a20", x, 0.12, 0.5, sl, 12, 0); tip.rotation.z = R90; });
-      for (let k = 0; k < 5; k++) box(0.55, 0.03, 0.12, "#a8784a", 0, 0.2, -0.36 + k * 0.17, sl);
-      [[-0.2, "#c2302a"], [0.2, "#ffffff"]].forEach(([x, c]) => box(0.18, 0.06, 0.14, c, x, 0.25, -0.2, sl));
-      [[-4.55, 0.0], [-4.35, 0.2]].forEach(([x, z]) => { box(0.16, 0.28, 0.2, "#5a3a20", x, 0.14, z, scene); box(0.18, 0.08, 0.3, "#3a2414", x, 0.04, z + 0.06, scene); cyl(0.09, 0.09, 0.06, "#f2ece0", x, 0.3, z, scene, 10); });
-      const mo = new THREE.Group(); mo.position.set(-4.92, 2.5, -2.3); mo.rotation.y = R90; scene.add(mo);
-      cyl(0.18, 0.18, 0.05, "#5a3a20", 0, 0, 0, mo, 14).rotation.x = R90;
-      const hd = sph(0.15, "#6a4a30", 0, -0.05, 0.15, mo, 12, 10); hd.scale.set(0.9, 1.0, 1.4); sph(0.07, "#3a2414", 0, -0.12, 0.33, mo, 8, 6);
-      [-1, 1].forEach((sd) => { const an = sph(0.14, "#d8c8a8", sd * 0.25, 0.12, 0.1, mo, 10, 8); an.scale.set(1.3, 0.3, 0.8); });
-      floorRug(-3.2, -1.8, 0.8, 0.6, "#f2ece0", "#b0302a");
-    }
+    spots: [{ x: -3.0, z: 5.3, ry: -1.6, pose: "gaze" }, { x: 5.85, z: -0.5, ry: R90, pose: "stand" }]
   }
 };
-let spaceBlinks = [];
-function wallPlaneIn(g, tex, w, h, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })); m.position.set(x, y, z); g.add(m); return m; }
 
 /* ===== 房間外面的景色 =====
    房間像一個放在戶外的模型：外面鋪一大片地面，再依主題擺樹、房子、海或星星，縮小時看得到 */
-const OUT = { home: "garden", school: "garden", cafe: "street", library: "street", study: "street", konbini: "street", rooftop: "city", washitsu: "zen", cabin: "forest", lodge: "snow", beach: "beach", space: "space" };
-function rnd(seed) { let x = seed; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; }
-function outsideSpots(n, seed, r0, r1) {
-  const R = rnd(seed), out = [];
-  let guard = 0;
-  while (out.length < n && guard++ < n * 30) {
-    const a = R() * Math.PI * 2, r = r0 + R() * (r1 - r0), x = 1.4 + Math.cos(a) * r, z = 1.5 + Math.sin(a) * r;
-    if (x > -6.2 && x < 9 && z > -5.2 && z < 8.2) continue;
-    out.push([x, z, R()]);
-  }
-  return out;
-}
-function roundTree(x, z, s, leaf, trunk) {
-  const g = new THREE.Group(); g.position.set(x, -0.2, z); g.scale.setScalar(s); scene.add(g);
-  cyl(0.12, 0.16, 1.2, trunk || "#7a5236", 0, 0.6, 0, g, 8);
-  [[0, 1.6, 0, 0.75], [0.35, 1.35, 0.2, 0.5], [-0.3, 1.4, -0.15, 0.55]].forEach(([a, b, c, r]) => sph(r, leaf || "#7fae5e", a, b, c, g, 12, 10));
-  plants.push(g); return g;
-}
-function pineTree(x, z, s, leaf, snow) {
-  const g = new THREE.Group(); g.position.set(x, -0.2, z); g.scale.setScalar(s); scene.add(g);
-  cyl(0.1, 0.14, 0.6, "#5a3a26", 0, 0.3, 0, g, 8);
-  [[0.9, 1.1, 0.75], [0.7, 0.95, 1.35], [0.5, 0.8, 1.9]].forEach(([r, h, y]) => {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), mat(leaf || "#3f6a44")); c.position.y = y; c.castShadow = true; g.add(c);
-    if (snow) { const sc = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, h * 0.45, 10), mat("#f6f9fc")); sc.position.y = y + h * 0.28; g.add(sc); }
-  });
-  return g;
-}
-function building(x, z, w, d, h, col, lit) {
-  const tex = canvasTex(64, 128, (g, W, H) => {
-    g.fillStyle = col; g.fillRect(0, 0, W, H);
-    for (let y = 6; y < H - 4; y += 12) for (let k = 6; k < W - 6; k += 14) { g.fillStyle = lit && ((k * 7 + y * 3) % 5 < 3) ? "#ffd98a" : "rgba(170,200,230,.55)"; g.fillRect(k, y, 8, 7); }
-  });
-  tex.repeat.set(Math.max(1, Math.round(w / 1.2)), Math.max(1, Math.round(h / 2.4)));
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, emissive: lit ? 0x332a18 : 0x000000, emissiveMap: lit ? tex : null }));
-  m.position.set(x, -0.2 + h / 2, z); scene.add(m); return m;
-}
-let outsideDark = [];
-function buildOutside() {
-  outsideDark = [];
-  const kind = OUT[THEME] || "garden";
-  if (kind === "space") {
-    const n = 900, pos = new Float32Array(n * 3), R = rnd(7);
-    for (let i = 0; i < n; i++) { const a = R() * Math.PI * 2, b = (R() - 0.3) * Math.PI, r = 45 + R() * 10; pos.set([1.4 + Math.cos(a) * Math.cos(b) * r, Math.sin(b) * r, 1.5 + Math.sin(a) * Math.cos(b) * r], i * 3); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
-    const pl = sph(7, new THREE.MeshStandardMaterial({ color: 0x3a6ab0, emissive: 0x0a1a3a, roughness: 0.8 }), 30, -9, 30, scene, 40, 28); pl.castShadow = false;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(10, 0.5, 6, 60), new THREE.MeshBasicMaterial({ color: 0xc9b48a, transparent: true, opacity: 0.6 })); ring.position.copy(pl.position); ring.rotation.x = 1.2; scene.add(ring);
-    const moon = sph(2, new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 1 }), -18, 6, 28, scene, 24, 16); moon.castShadow = false;
-    // 太空艙底座
-    box(13.4, 0.5, 11.6, "#5a6270", 1.4, -0.45, 1.5, scene);
-    return;
-  }
-  const G = { garden: "#8fb86a", street: "#9a9ea6", city: "#6e7278", zen: "#d8d0b8", forest: "#6a8a4a", snow: "#f2f6fa", beach: "#ead6a8" }[kind];
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(G)); ground.rotation.x = -Math.PI / 2; ground.position.set(1.4, -0.21, 1.5); ground.receiveShadow = true; scene.add(ground);
-  if (kind === "garden") {
-    // 草地、步道、花、圍籬、樹
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 30), mat("#d8c39a")); path.rotation.x = -Math.PI / 2; path.position.set(4, -0.2, 22); path.receiveShadow = true; scene.add(path);
-    outsideSpots(26, 11, 9, 30).forEach(([x, z, r], i) => i % 3 ? roundTree(x, z, 0.9 + r * 0.8, ["#7fae5e", "#6a9a50", "#9cc070"][i % 3]) : pineTree(x, z, 1 + r * 0.6, "#4f7a48"));
-    outsideSpots(40, 5, 8, 18).forEach(([x, z, r], i) => { sph(0.12, ["#e86a7a", "#f6c445", "#ffffff", "#c08ae0"][i % 4], x, -0.08, z, scene, 8, 6); sph(0.18, "#6a9a50", x, -0.15, z, scene, 8, 6); });
-    for (let i = 0; i < 26; i++) { const x = -7 + i * 0.75; box(0.08, 0.6, 0.08, "#f3efe6", x, 0.1, 9.6, scene); } box(19, 0.06, 0.05, "#f3efe6", 2.4, 0.25, 9.6, scene); box(19, 0.06, 0.05, "#f3efe6", 2.4, -0.02, 9.6, scene);
-  } else if (kind === "street") {
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(140, 6), mat("#4a4e56")); road.rotation.x = -Math.PI / 2; road.position.set(1.4, -0.205, 13); road.receiveShadow = true; scene.add(road);
-    const road2 = new THREE.Mesh(new THREE.PlaneGeometry(6, 140), mat("#4a4e56")); road2.rotation.x = -Math.PI / 2; road2.position.set(14, -0.205, 1.5); road2.receiveShadow = true; scene.add(road2);
-    for (let i = -10; i < 12; i++) { box(1.2, 0.01, 0.15, "#f3efe6", i * 3, -0.19, 13, scene); box(0.15, 0.01, 1.2, "#f3efe6", 14, -0.19, i * 3, scene); }
-    for (let k = 0; k < 6; k++) box(0.5, 0.01, 4, "#f3efe6", 10.2 + k * 0.9, -0.19, 13, scene);
-    [[9.5, 9.5], [9.5, -3], [3, 9.6], [-4, 9.6], [9.5, 4]].forEach(([x, z], i) => {
-      cyl(0.05, 0.06, 3, "#3a3e44", x, 1.3, z, scene, 8); box(0.6, 0.08, 0.2, "#3a3e44", x - 0.25, 2.8, z, scene);
-      const lb = sph(0.1, new THREE.MeshBasicMaterial({ color: 0xffe0a0 }), x - 0.45, 2.72, z, scene, 8, 6); lb.castShadow = false; outsideDark.push(glowBulbRet(x - 0.45, 2.7, z));
-    });
-    outsideSpots(14, 23, 10, 16).forEach(([x, z, r], i) => { if (Math.abs(z - 13) > 3.5 && Math.abs(x - 14) > 3.5) roundTree(x, z, 0.8 + r * 0.5, "#6a9a50"); });
-    const lit = THEME === "konbini";
-    [[-2, 20, 6, 4, 6, "#c9b8a0"], [6, 20, 5, 4, 9, "#a8b4c4"], [13, 21, 6, 5, 5, "#d8c8b0"], [22, 14, 4, 6, 8, "#b8a890"], [22, 4, 5, 6, 11, "#9aa8b8"], [21, -6, 5, 5, 7, "#c8b8a8"], [-12, 18, 6, 5, 12, "#a8a0b0"]].forEach(([x, z, w, d, h, c]) => building(x, z, w, d, h, c, lit));
-  } else if (kind === "city") {
-    // 頂樓：房子是建築物頂樓，四周是更高或更矮的大樓
-    box(13.6, 0.6, 0.3, "#8a8e94", 1.4, 0.1, 7.3, scene); box(0.3, 0.6, 11.6, "#8a8e94", 8.1, 0.1, 1.5, scene);
-    const R = rnd(3);
-    for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, r = 18 + R() * 14, x = 1.4 + Math.cos(a) * r, z = 1.5 + Math.sin(a) * r, h = 4 + R() * 22; building(x, z, 3 + R() * 3, 3 + R() * 3, h, ["#5a6070", "#6a7080", "#4a5060", "#7a7a88"][i % 4], true).position.y = h / 2 - 8; }
-    ground.position.y = -8;
-    const tank = new THREE.Group(); tank.position.set(10, 0, -2); scene.add(tank);
-    cyl(0.9, 0.9, 1.6, "#9aa2ab", 0, 2.0, 0, tank, 16); [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].forEach(([a, b]) => box(0.08, 1.2, 0.08, "#4a4e54", a, 0.6, b, tank));
-    box(5, 0.2, 5, "#8a8e94", 10, -0.3, -2, scene);
-  } else if (kind === "zen") {
-    // 枯山水：耙過的砂、石頭、竹林、石燈籠、小池塘
-    for (let i = 0; i < 40; i++) { const r = 9 + i * 0.35; const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.05, 64), mat("#b8b098")); ring.rotation.x = -Math.PI / 2; ring.position.set(1.4, -0.2, 1.5); scene.add(ring); }
-    [[10, 9, 0.9], [12, 3, 0.6], [-7, 10, 0.8], [6, 12, 0.5]].forEach(([x, z, s]) => { const st = sph(s, "#7a7870", x, -0.2 + s * 0.4, z, scene, 10, 8); st.scale.y = 0.6; });
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(2.4, 32), new THREE.MeshStandardMaterial({ color: 0x4a7a8a, roughness: 0.1, metalness: 0.2 })); pond.rotation.x = -Math.PI / 2; pond.position.set(11, -0.19, 12); scene.add(pond);
-    [[10.4, 11.6, "#f08a3c"], [11.6, 12.4, "#ffffff"]].forEach(([x, z, c]) => { const f = sph(0.15, c, x, -0.15, z, scene, 8, 6); f.scale.set(1.6, 0.4, 0.7); });
-    const lan = new THREE.Group(); lan.position.set(8.5, -0.2, 11); scene.add(lan);
-    box(0.3, 0.9, 0.3, "#9a968a", 0, 0.45, 0, lan); box(0.7, 0.15, 0.7, "#9a968a", 0, 0.95, 0, lan); box(0.45, 0.4, 0.45, "#9a968a", 0, 1.22, 0, lan);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.35, 4), mat("#8a867a")); roof.position.y = 1.6; roof.rotation.y = Math.PI / 4; lan.add(roof);
-    const R = rnd(9);
-    outsideSpots(160, 31, 14, 32).forEach(([x, z, r], i) => { const h = 4 + r * 4; const b = cyl(0.07, 0.08, h, i % 2 ? "#6a9a4a" : "#88b05a", x, h / 2 - 0.2, z, scene, 6); b.rotation.z = (R() - 0.5) * 0.1; if (i % 3 === 0) { const lf = sph(0.6, "#5a8a3e", x, h - 0.4, z, scene, 8, 6); lf.scale.y = 0.5; } });
-  } else if (kind === "forest" || kind === "snow") {
-    const snow = kind === "snow";
-    outsideSpots(70, snow ? 17 : 13, 8.5, 34).forEach(([x, z, r], i) => pineTree(x, z, 1.1 + r * 1.3, snow ? "#2f5a44" : ["#3f6a44", "#4f7a48", "#2f5a3a"][i % 3], snow));
-    if (snow) {
-      [[-20, -24, 14, 16], [8, -30, 18, 22], [30, -18, 12, 14], [36, 10, 10, 12]].forEach(([x, z, r, h]) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mat("#c8d4e2")); m.position.set(x, h / 2 - 0.3, z); scene.add(m); const c = new THREE.Mesh(new THREE.ConeGeometry(r * 0.38, h * 0.38, 7), mat("#ffffff")); c.position.set(x, h - h * 0.19 - 0.3, z); scene.add(c); });
-      const n = 500, pos = new Float32Array(n * 3), R = rnd(4); for (let i = 0; i < n; i++) pos.set([1.4 + (R() - 0.5) * 50, R() * 14, 1.5 + (R() - 0.5) * 50], i * 3);
-      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      snowPts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, map: glowTexture(), transparent: true, depthWrite: false })); scene.add(snowPts);
-    } else {
-      for (let i = 0; i < 8; i++) { const R = rnd(40 + i); const x = 9.5 + R() * 3, z = -2 + R() * 9; sph(0.25 + R() * 0.3, "#8a8578", x, -0.15, z, scene, 8, 6).scale.y = 0.6; }
-      const camp = new THREE.Group(); camp.position.set(11.5, -0.2, 10); scene.add(camp);
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; sph(0.16, "#8a8578", Math.cos(a) * 0.55, 0.08, Math.sin(a) * 0.55, camp, 8, 6); }
-      [0.4, -0.4].forEach((r) => { const l = cyl(0.06, 0.06, 0.7, "#6b4a32", 0, 0.1, 0, camp, 8); l.rotation.set(Math.PI / 2, r, 0); });
-      outsideDark.push(glowBulbRet(11.5, 0.2, 10, 0xff9a4a, 1.2));
-    }
-  } else if (kind === "beach") {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x3a9ac8, roughness: 0.25, metalness: 0.1 }));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(60, -0.24, 60); scene.add(sea); seaMesh = sea;
-    ground.geometry = new THREE.PlaneGeometry(36, 36); ground.position.set(1.4, -0.21, 1.5);
-    const foam = new THREE.Mesh(new THREE.RingGeometry(17.6, 18.6, 4, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); foam.rotation.x = -Math.PI / 2; foam.rotation.z = Math.PI / 4; foam.position.set(1.4, -0.205, 1.5); foam.scale.set(1.42, 1.42, 1); scene.add(foam);
-    [[10, 9], [-8, 11], [12, -3], [5, 13], [-9, -2]].forEach(([x, z], i) => {
-      const g = new THREE.Group(); g.position.set(x, -0.2, z); scene.add(g);
-      for (let k = 0; k < 6; k++) { const seg = cyl(0.14 - k * 0.012, 0.15 - k * 0.012, 0.75, "#a07a50", Math.sin(k * 0.35) * 0.4, 0.38 + k * 0.72, 0, g, 8); seg.rotation.z = -0.1 - k * 0.03; }
-      for (let k = 0; k < 7; k++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.2, 4), mat("#4a8a3a")); const a = k / 7 * Math.PI * 2; lf.position.set(1.0 + Math.cos(a) * 0.9, 4.2, Math.sin(a) * 0.9); lf.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2 - Math.PI / 2 * 0); lf.rotation.z = Math.PI / 2 * Math.cos(a) * -1 + 0; lf.lookAt(1.0 + Math.cos(a) * 3, 3.4, Math.sin(a) * 3); lf.rotateX(Math.PI / 2); g.add(lf); }
-      plants.push(g);
-    });
-    const um = new THREE.Group(); um.position.set(10, -0.2, 3); scene.add(um);
-    cyl(0.03, 0.03, 2.2, "#f3efe6", 0, 1.1, 0, um, 6); const top = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.5, 12), mat("#e8473a")); top.position.y = 2.25; um.add(top);
-    box(0.8, 0.1, 1.8, "#f3efe6", 0.9, 0.2, 0.5, um); box(0.8, 0.5, 0.1, "#f3efe6", 0.9, 0.45, -0.4, um).rotation.x = -0.5;
-    const bl = sph(0.25, "#f6c445", 8, 0.05, 6.5, scene, 12, 10);
-  }
-}
-let snowPts = null, seaMesh = null;
-function glowBulbRet(x, y, z, col, s) { glowBulb(x, y, z, col || 0xffd27a, s || 0.8); return bulbs[bulbs.length - 1]; }
 
-let MODS = {};
-function grab(name, n0) {
-  const g = MODS[name] || (MODS[name] = new THREE.Group());
-  scene.children.slice(n0).forEach((k) => g.add(k));
-  scene.add(g);
-}
-// 原木讀書房：用新的房間。會動的東西（電視、唱片、音符、熱氣、火星）照正式版更新，其他的接上空物件
-function buildHome7() {
+// 蓋房間：房間本身是一整塊，會動的東西（電視、唱片、音符、熱氣、火星）在這裡更新
+function buildRoom() {
+  const LH = (!CLASSIC && LAYOUTS[THEME] || {}).hide || [], has3 = (m) => LH.indexOf(m) < 0;
   skyCanvas = document.createElement("canvas"); skyCanvas.width = 512; skyCanvas.height = 384; skyCanvas.getContext("2d").scale(2, 2);
   skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace; skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
   const tc = document.createElement("canvas"); tc.width = 128; tc.height = 96; tvTex = new THREE.CanvasTexture(tc); tvTex.colorSpace = THREE.SRGBColorSpace; tvTex.userData = { c: tc };
   V7.buildRoom(scene, skyTex, tvTex, renderer, env);
-  MODS = {}; fireLight = { intensity: 0, color: new THREE.Color() }; lampLight = { intensity: 0 }; floorLight = { intensity: 0 }; tvLight = { intensity: 0 }; barLight = { intensity: 0 };
-  pendulum = new THREE.Group(); houseCat = new THREE.Group(); beam = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
-  record = V7.recordMesh(); scene.add(record);
+  record = V7.recordMesh(); scene.add(record); V7.signs(CLASSIC ? [] : SIGNS[THEME] ? SIGNS[THEME]() : []);
   const noteTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.font = "bold 48px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("♪", 32, 34); return new THREE.CanvasTexture(c); })();
-  for (let i = 0; i < 4; i++) { const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color: [0xff8a6a, 0x9cc8ff, 0xffd27a, 0xb8e08a][i], transparent: true, depthWrite: false })); n.scale.setScalar(0.24); n.userData = { ph: i / 4 }; n.raycast = () => {}; scene.add(n); notes.push(n); }
+  if (has3("tv")) for (let i = 0; i < 4; i++) { const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color: [0xff8a6a, 0x9cc8ff, 0xffd27a, 0xb8e08a][i], transparent: true, depthWrite: false })); n.scale.setScalar(0.24); n.userData = { ph: i / 4 }; n.raycast = () => {}; scene.add(n); notes.push(n); }
   // 桌椅已經在房間裡，這裡只放看不見的點擊範圍和桌上的東西
   SEATS.forEach((st, i) => {
     const d = new THREE.Group(); d.position.set(st.dx, 0, st.dz); d.rotation.y = st.ry; scene.add(d);
     const ch = new THREE.Group(); ch.position.set(st.x, 0, st.z); ch.rotation.y = st.ry; scene.add(ch);
     const hit = (w, h, dp, y, z, g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), mat("#ffffff")); o.position.set(0, y, z); o.visible = false; g.add(o); };
-    hit(1.2, 0.72, 0.66, 0.36, 0, d); if (st.booth) hit(1.3, 1.1, 0.2, 0.55, 0.42, d); hit(0.5, 0.9, 0.5, 0.45, 0, ch);
+    hit(1.2, 0.72, 0.66, 0.36, 0, d); if (st.booth || T().allBooth) hit(1.3, 1.1, 0.2, 0.55, 0.42, d); hit(0.5, 0.9, 0.5, 0.45, 0, ch);
     const prop = makeProp(""); d.add(prop); d.userData.seat = i; ch.userData.seat = i;
     seatProps[i] = { group: d, chair: ch, prop, act: "" };
   });
-  embers = makeParticles(40, 0xffa040, 0.06, () => new THREE.Vector3(-4.3 + Math.random() * 0.15, 0.45 + Math.random() * 0.4, -1.6 + (Math.random() - 0.5) * 0.5));
+  embers = makeParticles(40, THEME === "space" ? 0x7ae4ff : 0xffa040, 0.06, () => new THREE.Vector3(-4.3 + Math.random() * 0.15, 0.45 + Math.random() * 0.4, -1.6 + (Math.random() - 0.5) * 0.5));
   dust = makeParticles(50, 0xfff1d0, 0.03, () => new THREE.Vector3(-0.8 + Math.random() * 2.4, 0.2 + Math.random() * 2.4, -3.6 + Math.random() * 2.6));
   steam = makeParticles(14, 0xffffff, 0.1, () => new THREE.Vector3(2.2 + (Math.random() - 0.5) * 0.06, 1.62, -3.6));
-  [embers, dust, steam].forEach((p) => { p.pts.raycast = () => {}; });
-  snowPts = null; seaMesh = null;
-}
-function buildRoom() {
-  V7.on = THEME === "home" && !CLASSIC; if (V7.on) { buildHome7(); return; }
-  const TH = T(); REMAP = TH.remap || null;
-  let floorTex, wallTex;
-  if (TH.floor) floorTex = TH.floor(); else { floorTex = woodTexture("#c08a5a", "#6b3f20", 8, false, 512, 512); floorTex.repeat.set(3.2, 2.7); }
-  if (TH.wall) wallTex = TH.wall(); else { wallTex = woodTexture("#dcb58a", "#8a5a38", 10, false, 512, 512); wallTex.repeat.set(2.5, 1); }
-  const wallTex2 = wallTex.clone(); wallTex2.needsUpdate = true; wallTex2.repeat.set(wallTex.repeat.x * 0.64, wallTex.repeat.y);
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.2, 11), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.75 }));
-  floor.position.set(1.4, -0.1, 1.5); floor.receiveShadow = true; scene.add(floor);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(12.8, 4.6, 0.2), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }));
-  back.position.set(1.4, 2.3, -4.1); back.receiveShadow = true; scene.add(back);
-  const left = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.6, 11), new THREE.MeshStandardMaterial({ map: wallTex2, roughness: 0.9 }));
-  left.position.set(-5.1, 2.3, 1.5); left.receiveShadow = true; scene.add(left);
-  // 踢腳板、樑柱
-  box(12.8, 0.18, 0.06, "#8a5a38", 1.4, 0.09, -3.98, scene); box(0.06, 0.18, 11, "#8a5a38", -4.98, 0.09, 1.5, scene);
-  box(0.3, 4.6, 0.3, "#7a4a2a", -4.95, 2.3, -3.95, scene); box(12.8, 0.3, 0.3, "#7a4a2a", 1.4, 4.45, -3.95, scene); box(0.3, 0.3, 11, "#7a4a2a", -4.95, 4.45, 1.5, scene);
-  box(12.8, 0.25, 0.3, "#7a4a2a", 1.4, 3.3, -3.95, scene); box(0.3, 0.25, 11, "#7a4a2a", -4.95, 3.3, 1.5, scene);
-  skyCanvas = document.createElement("canvas"); skyCanvas.width = 256; skyCanvas.height = 192;
-  skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace;
-  skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.5), skyMat); sky.position.set(0.2, 1.95, -3.99); scene.add(sky);
-  const fm = "#8a5a38";
-  box(2.4, 0.12, 0.16, fm, 0.2, 2.75, -3.95, scene); box(2.5, 0.1, 0.35, fm, 0.2, 1.17, -3.86, scene);
-  box(0.12, 1.6, 0.16, fm, -0.95, 1.95, -3.95, scene); box(0.12, 1.6, 0.16, fm, 1.35, 1.95, -3.95, scene);
-  box(0.06, 1.5, 0.08, fm, 0.2, 1.95, -3.95, scene); box(2.2, 0.06, 0.08, fm, 0.2, 1.95, -3.95, scene);
-  // 窗台盆栽
-  cyl(0.09, 0.07, 0.14, "#c98f6a", -0.5, 1.29, -3.82, scene); const sp = sph(0.13, "#7b9c68", -0.5, 1.45, -3.82, scene); plants.push(sp);
-  cyl(0.07, 0.06, 0.12, "#f3efe6", 0.9, 1.28, -3.82, scene); const sp2 = sph(0.1, "#9cbf7a", 0.9, 1.42, -3.82, scene); plants.push(sp2);
-  [[-1.25, 1], [1.65, -1]].forEach(([x, s]) => {
-    const c = new THREE.Group(); c.position.set(x, 2.9, -3.86); scene.add(c);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.9, 0.05), mat("#c9746a")); m.position.y = -0.95; m.castShadow = true; c.add(m);
-    for (let i = 0; i < 3; i++) box(0.04, 1.9, 0.07, "#b5655c", -0.15 + i * 0.15, -0.95, 0.01, c);
-    c.userData.s = s; curtains.push(c);
-  });
-  box(3.4, 0.05, 0.05, "#5a3a22", 0.2, 2.92, -3.86, scene);
-  beam = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.6), new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  beam.position.set(0.5, 1.2, -2.6); beam.rotation.x = -0.95; scene.add(beam);
-
-  // 家具分組：主題房間可以把某一組藏起來或移位置
-  MODS = {}; let n0 = scene.children.length;
-  // 火爐（左牆）
-  const fp = new THREE.Group(); fp.position.set(-4.75, 0, -1.6); scene.add(fp);
-  const stone = mat("#b4a08c");
-  box(0.7, 1.5, 2.0, stone, 0.1, 0.75, 0, fp);
-  box(0.9, 0.12, 2.3, "#7a4a2a", 0.15, 1.56, 0, fp);
-  box(0.75, 0.08, 2.3, "#9c8b7a", 0.2, 0.04, 0, fp);
-  const hole = box(0.2, 0.75, 1.1, "#2a1c16", 0.38, 0.5, 0, fp); hole.castShadow = false;
-  for (let i = 0; i < 6; i++) box(0.04, 0.16, 0.3, "#a38f7b", 0.46, 0.25 + (i % 3) * 0.42, -0.75 + (i > 2 ? 1.5 : 0), fp);
-  [-0.18, 0.18].forEach((z) => { const l = cyl(0.06, 0.06, 0.6, "#6b4a32", 0.48, 0.18, z * 0.3, fp, 8); l.rotation.x = Math.PI / 2; l.rotation.z = z; });
-  const fireG = new THREE.Group(); fireG.position.set(0.5, 0.2, 0); fp.add(fireG);
-  [["#f08a3c", 0.18, 0.5, 0], ["#ffb347", 0.13, 0.38, 0.08], ["#ffe08a", 0.08, 0.26, -0.05], ["#f08a3c", 0.12, 0.36, -0.18], ["#ffb347", 0.1, 0.3, 0.2]].forEach(([c, r, h, z]) => {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.92 }));
-    f.position.set(0, h / 2, z); fireG.add(f); f.userData.base = h; fireMeshes.push(f);
-  });
-  fireLight = new THREE.PointLight(0xff9a4a, 3.2, 7, 1.6); fireLight.position.set(-4.0, 0.6, -1.6); scene.add(fireLight);
-  // 火爐上的東西
-  cyl(0.08, 0.07, 0.16, "#c98f6a", -4.6, 1.7, -2.4, scene); sph(0.13, "#7b9c68", -4.6, 1.88, -2.4, scene);
-  box(0.06, 0.28, 0.36, "#f8f4ec", -4.62, 1.76, -0.7, scene); box(0.065, 0.2, 0.28, "#e7a6a8", -4.6, 1.76, -0.7, scene);
-  const clk = new THREE.Group(); clk.position.set(-4.95, 2.45, -1.6); clk.rotation.y = Math.PI / 2; scene.add(clk);
-  cyl(0.3, 0.3, 0.06, "#8a5a38", 0, 0, 0, clk).rotation.x = Math.PI / 2;
-  const face = cyl(0.25, 0.25, 0.07, "#f8f4ec", 0, 0, 0.01, clk); face.rotation.x = Math.PI / 2;
-  box(0.02, 0.16, 0.02, "#2a2620", 0, 0.07, 0.05, clk); const hh = box(0.02, 0.11, 0.02, "#2a2620", 0.04, -0.02, 0.05, clk); hh.rotation.z = 1.9;
-  pendulum = new THREE.Group(); pendulum.position.set(0, -0.28, 0.02); clk.add(pendulum);
-  box(0.025, 0.4, 0.02, "#c99a3e", 0, -0.2, 0, pendulum); cyl(0.07, 0.07, 0.02, "#e8b93a", 0, -0.42, 0, pendulum).rotation.x = Math.PI / 2;
-
-  grab("fire", n0); n0 = scene.children.length;
-  // 書櫃（背牆左）
-  const bs = new THREE.Group(); bs.position.set(-2.95, 0, -3.78); scene.add(bs);
-  box(0.06, 2.4, 0.42, "#8a5a38", -0.67, 1.2, 0, bs); box(0.06, 2.4, 0.42, "#8a5a38", 0.67, 1.2, 0, bs); box(1.4, 2.4, 0.04, "#7a4a2a", 0, 1.2, -0.19, bs); box(1.28, 2.28, 0.02, "#e9d6b4", 0, 1.2, -0.165, bs);
-  const books = ["#c2453b", "#5d7fa8", "#e0b04f", "#8fae7a", "#e7a6a8", "#7a5c8a", "#d98c4a", "#3f6f6a"];
-  [0.12, 0.66, 1.2, 1.74].forEach((y, ri) => {
-    box(1.28, 0.05, 0.36, "#7a4a2a", 0, y, 0.02, bs);
-    let x = -0.6;
-    for (let k = 0; x < 0.55; k++) {
-      const w = 0.07 + ((k + ri) % 3) * 0.025, h = 0.3 + ((k * 3 + ri) % 5) * 0.035;
-      if (ri === 2 && k === 5) { sph(0.12, "#7b9c68", x + 0.1, y + 0.15, 0.02, bs); x += 0.24; continue; }
-      if (ri === 1 && k === 7) { const lb = box(0.08, h, 0.26, books[(k + ri) % 8], x + 0.06, y + h / 2 + 0.01, 0.02, bs); lb.rotation.z = 0.35; x += 0.16; continue; }
-      box(w, h, 0.26, books[(k * 2 + ri) % books.length], x + w / 2, y + 0.025 + h / 2, 0.02, bs);
-      x += w + 0.01;
-    }
-  });
-  box(1.28, 0.05, 0.36, "#7a4a2a", 0, 2.28, 0.02, bs);
-  sph(0.14, "#9cbf7a", -0.4, 2.55, 0, bs); cyl(0.1, 0.08, 0.16, "#f3efe6", -0.4, 2.4, 0, bs);
-
-  grab("books", n0); n0 = scene.children.length;
-  // 咖啡吧台
-  const ct = new THREE.Group(); ct.position.set(2.55, 0, -3.68); scene.add(ct);
-  box(1.7, 0.95, 0.62, "#a06a42", 0, 0.475, 0, ct); box(1.8, 0.07, 0.7, "#7a4a2a", 0, 0.98, 0, ct);
-  box(0.02, 0.7, 0.01, "#7a4a2a", 0, 0.45, 0.31, ct); sph(0.03, "#e8d3b0", -0.08, 0.5, 0.32, ct); sph(0.03, "#e8d3b0", 0.08, 0.5, 0.32, ct);
-  const cm = new THREE.Group(); cm.position.set(-0.35, 1.02, -0.05); ct.add(cm);
-  box(0.42, 0.55, 0.4, "#5a5f6b", 0, 0.275, 0, cm); box(0.3, 0.12, 0.02, "#2a2f38", 0, 0.42, 0.2, cm);
-  const led = sph(0.02, new THREE.MeshBasicMaterial({ color: 0x7cffb2 }), -0.1, 0.42, 0.215, cm, 8, 6); led.castShadow = false;
-  box(0.24, 0.05, 0.2, "#2a2f38", 0, 0.22, 0.12, cm); cyl(0.05, 0.045, 0.1, "#f3efe6", 0, 0.08, 0.14, cm);
-  cyl(0.07, 0.07, 0.22, "#f8f4ec", 0.25, 1.13, 0, ct); cyl(0.075, 0.075, 0.05, "#c98f6a", 0.25, 1.26, 0, ct);
-  [[0.45, "#e7a6a8"], [0.6, "#7fa6c9"]].forEach(([x, c]) => { cyl(0.06, 0.05, 0.12, c, x, 1.07, 0.1, ct); });
-
-  grab("bar", n0); n0 = scene.children.length;
-  // 零食櫃
-  const sn = new THREE.Group(); sn.position.set(4.3, 0, -3.72); scene.add(sn);
-  box(0.06, 2.0, 0.5, "#8a5a38", -0.57, 1.0, 0, sn); box(0.06, 2.0, 0.5, "#8a5a38", 0.57, 1.0, 0, sn); box(1.2, 0.06, 0.5, "#8a5a38", 0, 1.97, 0, sn); box(1.2, 2.0, 0.04, "#7a4a2a", 0, 1.0, -0.23, sn); box(1.08, 1.88, 0.02, "#f3e3c6", 0, 1.0, -0.2, sn);
-  [0.06, 0.62, 1.18, 1.74].forEach((y) => box(1.08, 0.05, 0.44, "#7a4a2a", 0, y, 0.02, sn));
-  [["#e7a6a8", -0.35], ["#e0b04f", -0.12], ["#7fa6c9", 0.12], ["#c2453b", 0.35]].forEach(([c, x], i) => box(0.18, 0.3 + (i % 2) * 0.08, 0.2, c, x, 1.18 + 0.17 + (i % 2) * 0.04, 0.05, sn));
-  [-0.3, 0, 0.3].forEach((x) => { const j = cyl(0.12, 0.12, 0.34, new THREE.MeshStandardMaterial({ color: 0xf8f4ec, transparent: true, opacity: 0.55, roughness: 0.2 }), x, 0.81, 0.05, sn); j.castShadow = false; sph(0.07, "#c98f52", x, 0.75, 0.05, sn); sph(0.06, "#c98f52", x + 0.04, 0.85, 0.05, sn); });
-  [-0.3, 0.05, 0.35].forEach((x, i) => { const b = box(0.24, 0.18, 0.24, ["#e0b04f", "#e7a6a8", "#8fae7a"][i], x, 0.18, 0.05, sn); b.rotation.y = i * 0.2; });
-  box(0.9, 0.25, 0.3, "#f8f4ec", 0, 1.88, 0.05, sn);
-
-  grab("snack", n0); n0 = scene.children.length;
-  // 電視櫃、小電視、音響（左牆）
-  const tvc = new THREE.Group(); tvc.position.set(-4.72, 0, 1.9); scene.add(tvc);
-  box(0.5, 0.5, 1.5, "#9a6640", 0, 0.25, 0, tvc); box(0.52, 0.04, 1.54, "#7a4a2a", 0, 0.51, 0, tvc);
-  [-0.38, 0.38].forEach((z) => { box(0.02, 0.34, 0.66, "#b07a4f", 0.26, 0.25, z, tvc); sph(0.025, "#e8d3b0", 0.28, 0.25, z * 0.2, tvc, 8, 6); });
-  const tv = new THREE.Group(); tv.position.set(0, 0.53, 0.15); tvc.add(tv);
-  box(0.36, 0.5, 0.66, "#d9c3a0", 0, 0.3, 0, tv);                     // 復古小電視
-  box(0.04, 0.05, 0.3, "#7a4a2a", 0, 0.03, 0, tv);
-  const tvCanvas = document.createElement("canvas"); tvCanvas.width = 128; tvCanvas.height = 96;
-  tvTex = new THREE.CanvasTexture(tvCanvas); tvTex.colorSpace = THREE.SRGBColorSpace; tvTex.userData = { c: tvCanvas };
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34), new THREE.MeshBasicMaterial({ map: tvTex })); scr.rotation.y = Math.PI / 2; scr.position.set(0.185, 0.32, -0.05); tv.add(scr);
-  [0.26, 0.18].forEach((y) => { const k = cyl(0.025, 0.025, 0.02, "#7a4a2a", 0.19, y + 0.12, 0.25, tv, 10); k.rotation.z = Math.PI / 2; });
-  [-0.1, 0.1].forEach((z) => { const an = cyl(0.006, 0.006, 0.3, "#5a3a22", 0, 0.68, z, tv, 4); an.rotation.x = z * 4; });
-  tvLight = new THREE.PointLight(0x9fd0ff, 0.6, 2.6, 2); tvLight.position.set(-4.2, 0.9, 1.85); scene.add(tvLight);
-  const rp = new THREE.Group(); rp.position.set(0, 0.53, -0.45); tvc.add(rp);
-  box(0.38, 0.08, 0.42, "#7a4a2a", 0, 0.04, 0, rp);
-  record = new THREE.Group(); record.position.set(0.02, 0.09, 0); rp.add(record);
-  cyl(0.16, 0.16, 0.012, "#2a2620", 0, 0, 0, record, 28);
-  cyl(0.05, 0.05, 0.014, "#c2453b", 0, 0.001, 0, record, 16);
-  box(0.03, 0.012, 0.012, "#e8d3b0", 0.11, 0.008, 0, record);
-  const arm = box(0.012, 0.012, 0.2, "#c9c3b8", 0.12, 0.11, 0.06, rp); arm.rotation.y = 0.4;
-  // 音響喇叭（兩邊）
-  [-0.95, 0.95].forEach((z) => {
-    const sp = new THREE.Group(); sp.position.set(-4.72, 0, 1.9 + z); scene.add(sp);
-    box(0.36, 0.95, 0.34, "#8a5a38", 0, 0.475, 0, sp);
-    [0.68, 0.32].forEach((y, i) => {
-      const cone = cyl(i ? 0.12 : 0.07, i ? 0.12 : 0.07, 0.03, "#3a2f28", 0.18, y, 0, sp, 18); cone.rotation.z = Math.PI / 2;
-      const dome = sph(i ? 0.05 : 0.03, "#5a4a3e", 0.19, y, 0, sp, 10, 8); speakers.push(dome);
-    });
-  });
-  const noteTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.font = "bold 48px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("♪", 32, 34); return new THREE.CanvasTexture(c); })();
-  for (let i = 0; i < 4; i++) {
-    const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color: [0xc2453b, 0x5d7fa8, 0xe0b04f, 0x7b9c68][i], transparent: true, depthWrite: false }));
-    n.scale.setScalar(0.22); n.userData = { ph: i / 4 }; scene.add(n); notes.push(n);
-  }
-  grab("tv", n0); n0 = scene.children.length;
-  const tb = new THREE.Group(); tb.position.set(-3.75, 0, 1.9); scene.add(tb);
-  cyl(0.38, 0.38, 0.05, "#b07a4f", 0, 0.36, 0, tb, 24).scale.set(0.8, 1, 1.25);
-  cyl(0.05, 0.08, 0.34, "#8a5a38", 0, 0.17, 0, tb, 10);
-  cyl(0.05, 0.04, 0.08, "#f8f4ec", 0.08, 0.42, -0.2, tb); box(0.2, 0.03, 0.25, "#e0b04f", -0.05, 0.4, 0.15, tb).rotation.y = 0.4;
-  // 沙發（面向電視）
-  const sf = new THREE.Group(); sf.position.set(-2.75, 0, 1.9); sf.rotation.y = Math.PI; scene.add(sf);
-  const sc = mat("#c26f5e");
-  box(0.95, 0.38, 2.1, sc, 0, 0.27, 0, sf); box(0.28, 0.85, 2.1, sc, -0.38, 0.5, 0, sf);
-  box(0.95, 0.55, 0.22, sc, 0, 0.36, -1.12, sf); box(0.95, 0.55, 0.22, sc, 0, 0.36, 1.12, sf);
-  [-0.5, 0.5].forEach((z) => box(0.7, 0.12, 0.95, "#d27d6b", 0.08, 0.5, z, sf));
-  box(0.16, 0.36, 0.36, "#f3e3c6", -0.2, 0.72, -0.6, sf).rotation.x = 0.2;
-  box(0.16, 0.32, 0.32, "#8fae7a", -0.2, 0.7, 0.75, sf).rotation.x = -0.2;
-  box(0.5, 0.03, 0.6, "#e0b04f", -0.38, 0.95, 0.1, sf).rotation.y = 0.2;   // 披在椅背的毯子
-  grab("sofa", n0); n0 = scene.children.length;
-  // 單人沙發（面向火爐）和前面的小雙人沙發
-  const arm1 = makeSofa(0.85, "#8fae7a", "#9cbf7a"); arm1.position.set(-3.0, 0, -0.85); arm1.rotation.y = -2.09; scene.add(arm1);
-  box(0.3, 0.03, 0.4, "#e7a6a8", 0.1, 0.62, -0.1, arm1).rotation.y = 0.3;
-  grab("arm", n0); n0 = scene.children.length;
-  const love = makeSofa(1.5, "#d9a77e", "#e8c9a0"); love.position.set(-2.85, 0, 3.8); love.rotation.y = Math.PI; scene.add(love);
-  box(0.32, 0.3, 0.14, "#c2453b", -0.5, 0.7, -0.2, love).rotation.x = -0.2;
-  grab("love", n0); n0 = scene.children.length;
-  // 落地燈（沙發旁）
-  const fl = new THREE.Group(); fl.position.set(-2.6, 0, 0.55); scene.add(fl);
-  cyl(0.16, 0.18, 0.04, "#5a3a22", 0, 0.02, 0, fl, 16); cyl(0.018, 0.018, 1.55, "#5a3a22", 0, 0.8, 0, fl, 6);
-  const fsh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 0.28, 20, 1, true), mat("#f3e3c6", { side: THREE.DoubleSide, emissive: 0xffc070, emissiveIntensity: 0.35 })); fsh.position.y = 1.62; fl.add(fsh);
-  floorLight = new THREE.PointLight(0xffc98a, 1.4, 4, 1.6); floorLight.position.set(-2.6, 1.5, 0.55); scene.add(floorLight);
-  grab("lamp", n0); n0 = scene.children.length;
-  // 貓窩和一隻睡覺的貓
-  const cb = new THREE.Group(); cb.position.set(-3.85, 0, -2.8); scene.add(cb);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.08, 10, 24), mat("#d9a77e")); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; cb.add(ring);
-  cyl(0.24, 0.24, 0.05, "#e8c9a0", 0, 0.03, 0, cb, 20);
-  houseCat = new THREE.Group(); houseCat.position.y = 0.06; cb.add(houseCat);
-  const cbody = sph(0.15, "#8a8580", 0, 0.09, 0, houseCat); cbody.scale.set(1.1, 0.65, 0.9);
-  sph(0.09, "#8a8580", 0.12, 0.1, 0.06, houseCat);
-  [0.07, 0.17].forEach((x) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 4), mat("#8a8580")); e.position.set(x, 0.18, 0.06); houseCat.add(e); });
-  const ctail = cap(0.022, 0.2, "#8a8580", houseCat); ctail.position.set(-0.08, 0.05, 0.13); ctail.rotation.set(Math.PI / 2, 0, 1.2);
-  grab("cat", n0); n0 = scene.children.length;
-  const bb = sph(0.42, "#e0b04f", 6.05, 0.22, 2.4, scene, 20, 14); bb.scale.set(1, 0.55, 1);
-  const bb2 = sph(0.3, "#e0b04f", 6.27, 0.42, 2.28, scene, 16, 12); bb2.scale.set(1, 0.9, 0.6); bb2.rotation.y = -1.0;
-  grab("bean", n0); n0 = scene.children.length;
-  [2.1, 3.0].forEach((x) => { cyl(0.17, 0.17, 0.06, "#c26f5e", x, 0.68, -3.1, scene, 16); cyl(0.03, 0.03, 0.66, "#5a3a22", x, 0.33, -3.1, scene, 6); cyl(0.15, 0.15, 0.02, "#5a3a22", x, 0.01, -3.1, scene, 12); });
-  // 飲料吧：冰箱門、茶壺、果汁桶、菜單板
-  box(0.5, 0.7, 0.02, new THREE.MeshStandardMaterial({ color: 0xdfeef0, transparent: true, opacity: 0.6, roughness: 0.15 }), 3.0, 0.45, -3.36, scene);
-  [["#e0b04f", 2.88], ["#e7a6a8", 3.0], ["#8fae7a", 3.12]].forEach(([c, x]) => cyl(0.035, 0.035, 0.18, c, x, 0.3, -3.5, scene, 8));
-  const jug = cyl(0.11, 0.11, 0.3, new THREE.MeshStandardMaterial({ color: 0xffd27a, transparent: true, opacity: 0.75, roughness: 0.15 }), 3.2, 1.17, -3.62, scene, 16); jug.castShadow = false;
-  cyl(0.04, 0.04, 0.06, "#c9c3b8", 3.2, 1.35, -3.62, scene, 10);
-  const kettle = sph(0.11, "#c2453b", 1.95, 1.11, -3.62, scene, 14, 10); kettle.scale.y = 0.85; cyl(0.015, 0.02, 0.12, "#c2453b", 2.05, 1.14, -3.62, scene, 6).rotation.z = -0.8;
-  box(0.9, 0.55, 0.04, "#3a3a34", 2.55, 1.85, -3.97, scene);
-  ["#f3efe6", "#e0b04f", "#f3efe6", "#e7a6a8"].forEach((c, i) => box(0.5 - (i % 2) * 0.15, 0.035, 0.01, c, 2.45 + (i % 2) * 0.07, 2.0 - i * 0.1, -3.945, scene));
-  // 咖啡廳角落：吧台上方的吊燈、甜點罩、杯架、門口黑板
-  [1.95, 2.55, 3.15].forEach((x, i) => {
-    box(0.01, 0.9, 0.01, "#2a2620", x, 2.95, -3.55, scene);
-    const sh = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.14, 16, 1, true), mat("#3a3a34", { side: THREE.DoubleSide })); sh.position.set(x, 2.45, -3.55); scene.add(sh);
-    const bulb = sph(0.05, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), x, 2.36, -3.55, scene, 10, 8); bulb.castShadow = false;
-    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc070, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.setScalar(0.5); gl.position.set(x, 2.34, -3.55); scene.add(gl);
-    bulbs.push({ sp: gl, phase: i * 1.7 });
-  });
-  barLight = new THREE.PointLight(0xffc98a, 1.2, 4, 1.6); barLight.position.set(2.55, 2.2, -3.2); scene.add(barLight);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.05 })); dome.position.set(2.85, 1.02, -3.5); scene.add(dome);
-  cyl(0.18, 0.18, 0.02, "#f3efe6", 2.85, 1.02, -3.5, scene, 18);
-  [[2.8, -3.47, "#e7a6a8"], [2.92, -3.53, "#c98f52"]].forEach(([x, z, c]) => cyl(0.045, 0.045, 0.05, c, x, 1.05, z, scene, 12));
-  for (let k = 0; k < 3; k++) for (let j = 0; j <= k; j++) cyl(0.035, 0.03, 0.06, "#f8f4ec", 2.2 + j * 0.08 - k * 0.04, 1.03 + (2 - k) * 0.06, -3.82, scene, 10);
-  grab("bar", n0); n0 = scene.children.length;
-  const bd = new THREE.Group(); bd.position.set(6.6, 0, -2.0); bd.rotation.y = -0.7; scene.add(bd);
-  [-1, 1].forEach((sd) => { const leg = box(0.04, 1.0, 0.04, "#7a4a2a", 0, 0.5, sd * 0.18, bd); leg.rotation.x = sd * 0.18; });
-  box(0.03, 0.6, 0.45, "#2f3a34", 0, 0.75, 0, bd); box(0.035, 0.64, 0.49, "#8a5a38", -0.003, 0.75, 0, bd);
-  const chalkC = document.createElement("canvas"); chalkC.width = 128; chalkC.height = 170; const cg = chalkC.getContext("2d");
-  cg.fillStyle = "#2f3a34"; cg.fillRect(0, 0, 128, 170); cg.fillStyle = "#f3efe6"; cg.textAlign = "center";
-  cg.font = "bold 22px sans-serif"; cg.fillText("CAFÉ", 64, 34); cg.font = "16px sans-serif"; cg.fillText("拿鐵 ☕", 64, 70); cg.fillText("可可 🍫", 64, 96); cg.fillText("鬆餅 🧇", 64, 122);
-  cg.strokeStyle = "#e7a6a8"; cg.beginPath(); cg.moveTo(24, 44); cg.lineTo(104, 44); cg.stroke(); cg.fillStyle = "#ffe08a"; cg.fillText("今天也加油", 64, 154);
-  const ctex = new THREE.CanvasTexture(chalkC); ctex.colorSpace = THREE.SRGBColorSpace;
-  const cface = new THREE.Mesh(new THREE.PlaneGeometry(0.43, 0.58), new THREE.MeshBasicMaterial({ map: ctex })); cface.rotation.y = Math.PI / 2; cface.position.set(0.018, 0.75, 0); bd.add(cface);
-  grab("board", n0); n0 = scene.children.length;
-  // 小圓咖啡桌與兩張椅子
-  const cafe = new THREE.Group(); cafe.position.set(5.6, 0, 3.6); scene.add(cafe);
-  cyl(0.36, 0.36, 0.04, "#b07a4f", 0, 0.72, 0, cafe, 24); cyl(0.03, 0.03, 0.7, "#2a2620", 0, 0.36, 0, cafe, 8); cyl(0.2, 0.22, 0.03, "#2a2620", 0, 0.015, 0, cafe, 16);
-  cyl(0.045, 0.04, 0.08, "#f8f4ec", 0.1, 0.78, 0.05, cafe, 12); cyl(0.06, 0.06, 0.006, "#f8f4ec", 0.1, 0.742, 0.05, cafe, 14);
-  sph(0.06, "#c98f52", -0.12, 0.76, -0.05, cafe, 10, 8).scale.y = 0.5;
-  [[-0.6, 0.4], [0.55, -0.45]].forEach(([x, z]) => { const st2 = new THREE.Group(); st2.position.set(x, 0, z); st2.rotation.y = Math.atan2(-x, -z); cafe.add(st2); cyl(0.2, 0.2, 0.04, "#c26f5e", 0, 0.45, 0, st2, 16); box(0.36, 0.34, 0.03, "#2a2620", 0, 0.66, -0.18, st2); [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].forEach(([a, b]) => cyl(0.015, 0.015, 0.45, "#2a2620", a, 0.225, b, st2, 6)); });
-  grab("cafeT", n0);
-
-  [[1.62, -3.72, 2.35], [-4.72, -3.0, 2.4], [3.9, -3.72, 2.55]].forEach(([x, z, y]) => {
-    const hp = new THREE.Group(); hp.position.set(x, 3.15, z); scene.add(hp);
-    box(0.008, 3.15 - y, 0.008, "#5a3a22", 0, -(3.15 - y) / 2, 0, hp);
-    cyl(0.12, 0.09, 0.14, "#f3efe6", 0, -(3.15 - y) - 0.07, 0, hp);
-    for (let i = 0; i < 5; i++) { const v = cap(0.035, 0.25 + (i % 3) * 0.12, i % 2 ? "#7b9c68" : "#8fae7a", hp); v.position.set(Math.cos(i * 1.3) * 0.1, -(3.15 - y) - 0.2 - (i % 3) * 0.05, Math.sin(i * 1.3) * 0.1); }
-    plants.push(hp);
-  });
-
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ map: rugTexture(TH.rug), roughness: 1 }));
-  rug.visible = TH.rug !== null;
-  rug.rotation.x = -Math.PI / 2; rug.position.set(0.3, 0.005, 1.1); rug.scale.set(1.35, 0.8, 1); rug.receiveShadow = true; scene.add(rug);
-  const rug2 = new THREE.Mesh(new THREE.CircleGeometry(0.9, 32), mat("#d9a77e")); rug2.rotation.x = -Math.PI / 2; rug2.position.set(-3.6, 0.006, -1.6); rug2.scale.set(0.8, 1.2, 1); rug2.receiveShadow = true; scene.add(rug2);
-  const LY = CLASSIC ? {} : LAYOUTS[THEME] || {}, LH = LY.hide || [];
-  Object.keys(MODS).forEach((k) => { MODS[k].visible = LH.indexOf(k) < 0; const d = (LY.move || {})[k]; if (d) MODS[k].position.set(d[0], 0, d[1]); });
-  rug2.visible = LH.indexOf("fire") < 0;
-
-  [[7.05, 5.8, 1.0], [-4.65, -3.65, 0.8], [-4.55, 3.75, 1.15], [4.6, -2.4, 0.6], [7.0, -3.5, 1.1], [2.2, 5.9, 0.7]].forEach(([x, z, s]) => {
-    const p = new THREE.Group(); p.position.set(x, 0, z); p.scale.setScalar(s); scene.add(p);
-    cyl(0.22, 0.17, 0.4, "#c98f6a", 0, 0.2, 0, p);
-    for (let i = 0; i < 6; i++) { const lf = sph(0.18, i % 2 ? "#7b9c68" : "#8fae7a", Math.cos(i) * 0.15, 0.6 + (i % 3) * 0.17, Math.sin(i) * 0.15, p); lf.scale.set(0.8, 1.4, 0.8); }
-    plants.push(p);
-  });
-
-  // 吊燈與串燈
-  const lamp = new THREE.Group(); lamp.position.set(0.3, 3.35, 1.1); scene.add(lamp);
-  lampLight = new THREE.PointLight(0xffd9a0, 2.2, 9, 1.4); lampLight.position.set(0.3, 2.6, 1.1); scene.add(lampLight);
-  const glow = glowTexture();
-  for (let i = 0; i < 16; i++) {
-    const t = i / 15, x = -4.7 + t * 12, y = 3.05 - Math.sin(t * Math.PI * 3) * 0.18 - 0.05;
-    const col = [0xffd27a, 0xffb8a0, 0xc9e6a8][i % 3];
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: col }));
-    b.position.set(x, y, -3.92); scene.add(b);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: col, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
-    sp.scale.setScalar(0.32); sp.position.copy(b.position); scene.add(sp);
-    bulbs.push({ sp, phase: i * 0.7 });
-  }
-  const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => { const t = i / 15; return new THREE.Vector3(-4.7 + t * 12, 3.05 - Math.sin(t * Math.PI * 3) * 0.18, -3.93); })), 64, 0.008, 4), mat("#5a3a22"));
-  scene.add(wire);
-  // 牆上的畫（主題房間換成自己的裝飾）
-  if (!TH.decor) {
-  box(0.7, 0.5, 0.04, "#8a5a38", -1.6, 2.2, -3.98, scene);
-  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshBasicMaterial({ map: skyTexture("day") })); pic.position.set(-1.6, 2.2, -3.955); scene.add(pic);
-  box(0.6, 0.45, 0.04, "#8a5a38", 2.5, 2.25, -3.98, scene);
-  const pic2 = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.35), mat("#e7a6a8")); pic2.position.set(2.5, 2.25, -3.955); scene.add(pic2);
-  sph(0.09, "#c2453b", 2.5, 2.25, -3.94, scene);
-  }
-
-  // 書桌與椅子
-  SEATS.forEach((st, i) => {
-    const d = new THREE.Group(); d.position.set(st.dx, 0, st.dz); d.rotation.y = st.ry; scene.add(d);
-    box(1.1, 0.06, 0.62, "#b07a4f", 0, 0.63, 0, d);
-    box(1.0, 0.16, 0.04, "#9a6640", 0, 0.52, 0.28, d);
-    [[-0.5, -0.26], [0.5, -0.26], [-0.5, 0.26], [0.5, 0.26]].forEach(([lx, lz]) => box(0.06, 0.6, 0.06, "#8a5a38", lx, 0.3, lz, d));
-    // 每張桌子一盞小檯燈或小盆栽，讓每個角落都不一樣
-    if (i % 2 === 0) {
-      cyl(0.07, 0.08, 0.02, "#5a3a22", -0.42, 0.67, 0.12, d, 10); cyl(0.01, 0.01, 0.3, "#5a3a22", -0.42, 0.82, 0.12, d, 4);
-      const sh = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.1, 14, 1, true), mat("#e0b04f", { side: THREE.DoubleSide, emissive: 0xffc070, emissiveIntensity: 0.5 })); sh.position.set(-0.42, 0.98, 0.12); d.add(sh);
-    } else { cyl(0.05, 0.04, 0.08, "#c98f6a", -0.42, 0.7, 0.14, d); sph(0.07, "#8fae7a", -0.42, 0.79, 0.14, d); }
-    const booth = TH.allBooth ? "board" : st.booth;
-    if (booth === "plants") {
-      // 長條花槽擋在書桌前面，像咖啡廳的座位
-      box(1.3, 0.42, 0.26, "#8a5a38", 0, 0.21, 0.55, d); box(1.24, 0.04, 0.2, "#5a3a22", 0, 0.42, 0.55, d);
-      for (let k = 0; k < 6; k++) { const lf = sph(0.17, k % 2 ? "#7b9c68" : "#8fae7a", -0.52 + k * 0.21, 0.6 + (k % 3) * 0.1, 0.55 + (k % 2 ? 0.04 : -0.04), d, 12, 10); lf.scale.set(0.9, 1.5, 0.8); }
-      [-1, 1].forEach((sd) => { const tall = cap(0.03, 0.5, "#6f9a62", d); tall.position.set(sd * 0.58, 0.85, 0.55); const top2 = sph(0.15, "#7b9c68", sd * 0.58, 1.15, 0.55, d, 10, 8); top2.scale.y = 1.4; });
-      plants.push(d);
-    } else if (booth) {
-      // 自習室隔板：前面和兩側，矮一點才看得到人
-      const pc = ["#e8d3b0", "#c9d8c0", "#d9c3d9"][i % 3];
-      box(1.24, 0.42, 0.04, pc, 0, 0.88, 0.33, d); box(1.28, 0.03, 0.06, "#8a5a38", 0, 1.1, 0.33, d);
-      [-1, 1].forEach((sd) => { box(0.04, 0.42, 0.66, pc, sd * 0.6, 0.88, 0.0, d); box(0.06, 0.03, 0.68, "#8a5a38", sd * 0.6, 1.1, 0.0, d); });
-      box(0.16, 0.12, 0.004, ["#ffe08a", "#e7a6a8", "#9cd0e8"][i % 3], 0.3, 0.9, 0.307, d).rotation.z = 0.08;  // 便利貼
-      box(0.12, 0.1, 0.004, "#fff8dc", -0.25, 0.95, 0.307, d).rotation.z = -0.1;
-      const shelf = box(0.5, 0.02, 0.12, "#a06a42", -0.3, 1.0, 0.25, d);
-      [["#c2453b", 0], ["#5d7fa8", 0.05], ["#e0b04f", 0.1]].forEach(([c, x]) => box(0.04, 0.14, 0.1, c, -0.48 + x, 1.08, 0.25, d));
-    }
-    const ch = new THREE.Group(); ch.position.set(st.x, 0, st.z); ch.rotation.y = st.ry; scene.add(ch);
-    box(0.46, 0.05, 0.44, "#a06a42", 0, 0.36, 0, ch); box(0.46, 0.5, 0.05, "#a06a42", 0, 0.62, -0.21, ch);
-    box(0.36, 0.06, 0.38, ["#e8c9a0", "#d27d6b", "#9cbf7a"][i % 3], 0, 0.4, 0.02, ch);
-    [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]].forEach(([lx, lz]) => box(0.04, 0.36, 0.04, "#7a4a2a", lx, 0.18, lz, ch));
-    const prop = makeProp(""); d.add(prop);
-    d.userData.seat = i; ch.userData.seat = i;
-    seatProps[i] = { group: d, chair: ch, prop, act: "" };
-  });
-
-  // 粒子：火星、灰塵、蒸氣
-  embers = makeParticles(40, 0xffa040, 0.06, () => new THREE.Vector3(-4.25 + Math.random() * 0.15, 0.3 + Math.random() * 0.6, -1.6 + (Math.random() - 0.5) * 0.6));
-  dust = makeParticles(70, 0xfff1d0, 0.035, () => new THREE.Vector3(-0.8 + Math.random() * 2.4, 0.2 + Math.random() * 2.4, -3.6 + Math.random() * 2.6));
-  steam = makeParticles(14, 0xffffff, 0.1, () => new THREE.Vector3(2.2 + (Math.random() - 0.5) * 0.06, 1.62, -3.6));
-  embers.pts.visible = LH.indexOf("fire") < 0; steam.pts.visible = LH.indexOf("bar") < 0;
-  if (TH.fire) { fireMeshes.forEach((f, i) => f.material.color.setHex(TH.fire[i % 3])); fireLight.color.setHex(TH.fire[0]); embers.pts.material.color.setHex(TH.fire[1]); }
-  if (TH.decor) TH.decor();
-  REMAP = null;
-  if (LY.build) LY.build();
-  if (!CLASSIC && RICH[THEME]) RICH[THEME].build();
-  snowPts = null; seaMesh = null; buildOutside();
+  [embers, dust, steam].forEach((p) => { p.pts.raycast = () => {}; }); embers.pts.visible = has3("fire");
 }
 function makeParticles(n, color, size, spawn) {
   const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), life = [];
@@ -2577,19 +1199,7 @@ function makeParticles(n, color, size, spawn) {
   return { pts, pos, life, spawn, n };
 }
 
-function lighting() {
-  if (V7.on) { V7.lighting(scene, renderer); scene.background = V7.background(); scene.fog = null; applyEnv(env); return; }
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; scene.environment = null; renderer.shadowMap.autoUpdate = true;
-  hemi = new THREE.HemisphereLight(0xfff1dc, 0x8a5a38, 1); scene.add(hemi);
-  sunLight = new THREE.DirectionalLight(0xfff2d8, 1.8);
-  sunLight.position.set(1.5, 6, -9); sunLight.target.position.set(0.5, 0, 0.5);
-  sunLight.castShadow = true; sunLight.shadow.mapSize.set(1024, 1024);
-  const sc = sunLight.shadow.camera; sc.left = -7; sc.right = 7; sc.top = 7; sc.bottom = -7; sc.near = 1; sc.far = 25; sunLight.shadow.bias = -0.0015;
-  scene.add(sunLight); scene.add(sunLight.target);
-  fillLight = new THREE.DirectionalLight(0xffe8cc, 0.6); fillLight.position.set(6, 8, 8); scene.add(fillLight);
-  scene.background = new THREE.Color();
-  applyEnv(env);
-}
+function lighting() { V7.lighting(scene, renderer); scene.background = V7.background(); scene.fog = null; applyEnv(env); }
 
 /* ===== 角色狀態 ===== */
 function seatPos(i) { const s = SEATS[i]; return { x: s.x, z: s.z }; }
@@ -2627,7 +1237,7 @@ function addChar(m, seat) {
   const st = { m, seat, c, tag, bub, lookKey: JSON.stringify(m.look || {}), mode: "sit", path: [], spot: -1, waitUntil: 0, pos: new THREE.Vector3(), ry: 0, t: Math.random() * 10 };
   if (m.up) { const si = pickSpot(m.id), s = SPOTS[si]; st.spot = si; st.pos.set(s.x, 0, s.z); st.ry = s.ry; st.mode = "idle"; st.waitUntil = performance.now() + 4000 + Math.random() * 6000; }
   else { const p = seatPos(seat); st.pos.set(p.x, 0, p.z); st.ry = SEATS[seat].ry; st.mode = "sit"; }
-  chars[m.id] = st;
+  chars[m.id] = st; placeOn(st);
   return st;
 }
 function removeChar(id) {
@@ -2650,27 +1260,33 @@ function nearSpot(tp, from) {
   }
   return { x: tp.x, z: tp.z };
 }
-// 椅子後面一個走得到的點：要坐下時先走到這裡，再往前坐進椅子，不會穿過桌子
-function behindSeat(s) {
-  for (const r of [0.6, 0.75, 0.9]) for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
-    const x = s.x - Math.sin(s.ry + da) * r, z = s.z - Math.cos(s.ry + da) * r;
-    if (free(...cellOf(x, z))) return { x, z };
-  }
+// 坐下和起身：先走到椅子旁邊（沙發走到前面），轉身背對椅子，坐上去，需要的話再轉正；起身倒過來做
+const SIT_SET = { sofa: 1, sitmug: 1, sitbook: 1, lounge: 1, tea: 1, zen: 1 };
+function seatRec(o, chair) {
+  const p = o.pose, soft = !chair && (p === "sofa" || o.m === "arm" || o.m === "love" || o.m === "sofa" || o.m === "bean"), low = p === "tea" || p === "zen";
+  const y = chair ? 0.44 : low ? 0.17 : p === "lounge" ? 0.34 : o.seat || 0.45, F = [0, 0.35, -0.35, 0.7, -0.7], D = [Math.PI / 2, -Math.PI / 2, 1.1, -1.1, 2.1, -2.1], B = [Math.PI, 2.6, -2.6];
+  for (const [set, ds] of soft || p === "zen" ? [[F, [0.55, 0.65, 0.78]], [D, [0.6, 0.75]]] : low ? [[B, [0.5, 0.6]], [D, [0.5, 0.65]]] : [[D, [0.46, 0.56, 0.68]], [F, [0.6, 0.8]]])
+    for (const d of ds) for (const a of set) { const x = o.x + Math.sin(o.ry + a) * d, z = o.z + Math.cos(o.ry + a) * d; if (free(...cellOf(x, z))) return { S: { x: o.x, z: o.z }, A: { x, z }, fa: low ? o.ry : o.ry + a, ry: o.ry, y, turn: low ? 0 : Math.abs(a) }; }
   return null;
 }
+const angTo = (from, to) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 // 有人坐著的位子；站起來走動的人（休息中）位子先空著，可以點
 function seatTaken(i) { return Object.values(chars).some((st) => st.seat === i && !st.m.up); }
 function walkTo(st, to, then) {
   st.treat = Math.random() < 0.6 ? "drink" : "eat";
-  const s = then === "sit" ? SEATS[st.seat] : null, ap = s && behindSeat(s);
-  if (ap) { st.path = findPath({ x: st.pos.x, z: st.pos.z }, ap); st.path.push({ x: s.x, z: s.z }); }
-  else st.path = findPath({ x: st.pos.x, z: st.pos.z }, to);
+  const sp = SPOTS[st.spot], next = then === "sit" ? seatRec(SEATS[st.seat], true) : then === "idle" && sp && SIT_SET[sp.pose] ? seatRec(sp) : null;
+  const on = st.tr || st.on, from = on ? on.A : { x: st.pos.x, z: st.pos.z };
+  st.path = findPath(from, next ? next.A : to); st.next = next;
+  if (on) { st.tr = on; if (st.on) on.k = 1; on.dir = -1; st.on = null; }
   st.mode = "walk"; st.after = then;
 }
+// 直接擺在座位上（剛進房間、換衣服時）
+function placeOn(st) { const sp = SPOTS[st.spot]; st.tr = st.next = null; st.on = st.mode === "sit" ? seatRec(SEATS[st.seat], true) : st.mode === "idle" && sp && SIT_SET[sp.pose] ? seatRec(sp) : null; }
 
 function update(members) {
   lastList = members;
-  if (!mounted) return;
+  if (!mounted || !built) return;
   const list = members.slice(0, 6), ids = {};
   // 座位隨機：用「id + 進房時間」算出想坐的位子，被坐走就往下一個空位；每次進房都不同，但每台手機看到的一樣
   const used = {}, seatOf = {};
@@ -2688,7 +1304,7 @@ function update(members) {
     ids[m.id] = 1;
     let st = chars[m.id];
     const lk = JSON.stringify(m.look || {});
-    if (st && st.lookKey !== lk) { const keep = { pos: st.pos.clone(), ry: st.ry, mode: st.mode, spot: st.spot }; removeChar(m.id); st = addChar(m, i); if (keep.mode !== "sit" || m.up) { st.pos.copy(keep.pos); st.ry = keep.ry; st.mode = keep.mode === "walk" ? "idle" : keep.mode; st.spot = keep.spot; if (keep.spot >= 0) reserved[keep.spot] = m.id; } }
+    if (st && st.lookKey !== lk) { const keep = { pos: st.pos.clone(), ry: st.ry, mode: st.mode, spot: st.spot }; removeChar(m.id); st = addChar(m, i); if (keep.mode !== "sit" || m.up) { st.pos.copy(keep.pos); st.ry = keep.ry; st.mode = keep.mode === "walk" ? "idle" : keep.mode; st.spot = keep.spot; if (keep.spot >= 0) reserved[keep.spot] = m.id; } placeOn(st); }
     if (!st) st = addChar(m, i);
     const wasUp = st.m.up;
     st.m = m; st.tag.nm.textContent = tagText(m); if (st.tag.dnd.hidden === !!m.dnd) st.tag.dnd.hidden = !m.dnd;
@@ -2747,6 +1363,33 @@ function update(members) {
 }
 
 /* ===== 每格動畫 ===== */
+// 手：對準身體座標裡的一個點，手臂可以稍微伸長；f 是要套用幾成
+const ARM_L = 0.29, DOWN = new THREE.Vector3(0, -1, 0), vA = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler();
+function aim(c, i, x, y, z, f) {
+  const a = c.arms[i]; vA.set(x - (i ? 0.2 : -0.2), y - 0.36, z); const d = Math.max(0.05, vA.length()), k = Math.max(0.75, Math.min(1.75, d / ARM_L)); qA.setFromUnitVectors(DOWN, vA.divideScalar(d));
+  if (f == null || f >= 1) { a.quaternion.copy(qA); a.len = k; } else { a.quaternion.slerp(qA, f); a.len += (k - a.len) * f; }
+}
+// 端著杯子（或點心），up 是送到嘴邊的程度
+function sip(c, up) { aim(c, 1, 0.16 - up * 0.10, 0.39 + up * 0.18, 0.37 + up * 0.06); c.cup.tilt = c.cookie.tilt = -up * 0.95; c.head.rotation.x = -up * 0.18; }
+// 每個姿勢擺好之後：動作之間平順接起來、手不伸進頭裡、手上的杯子保持直立
+function finishPose(st, c, key, now) {
+  const B = [c.legs[0], c.legs[1], c.torso, c.head, c.arms[0], c.arms[1]];
+  if (!st.snap) st.snap = { q: B.map((o) => o.quaternion.clone()), l: [1, 1], y: c.hips.position.y, z: c.hips.position.z, bk: c.book.position.clone(), now: B.map((o) => o.quaternion.clone()), key, t0: -1e9, cur: [1, 1] };
+  const P = st.snap; if (P.key !== key) { P.key = key; P.t0 = now; B.forEach((o, i) => P.q[i].copy(P.now[i])); P.l = P.cur.slice(); P.y = P.cy; P.z = P.cz; }
+  const k = smooth((now - P.t0) / 280);
+  if (k < 1) { B.forEach((o, i) => { qB.copy(P.q[i]).slerp(o.quaternion, k); o.quaternion.copy(qB); }); c.arms.forEach((a, i) => { a.len = P.l[i] + (a.len - P.l[i]) * k; }); if (!st.tr && st.mode !== "walk") { c.hips.position.y = P.y + (c.hips.position.y - P.y) * k; c.hips.position.z = P.z + (c.hips.position.z - P.z) * k; } }
+  c.arms.forEach((a, i) => {
+    const sx = i ? 0.2 : -0.2; vA.copy(DOWN).multiplyScalar(ARM_L * a.len).applyQuaternion(a.quaternion); let x = vA.x + sx, y = vA.y + 0.36, z = vA.z;
+    const W = c.wide, dx = x / W, dy = (y - 0.72) / 0.40, dz = z / 0.41; let hit = false;
+    if (dx * dx + dy * dy + dz * dz < 1) { hit = true; if (Math.abs(x) < 0.18 && z > 0.05) z = 0.41 * Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy)); else x = (i ? 1 : -1) * W * Math.sqrt(Math.max(0.2, 1 - dy * dy - dz * dz)); }
+    if (c.brim && y > 0.70 && Math.hypot(x, z) < W + 0.05) { hit = true; y = 0.70; }
+    if (hit) aim(c, i, x, y, z);
+    if (a.children[0]) a.children[0].scale.y = a.len;
+  });
+  const h = c.arms[1]; qA.copy(h.quaternion).invert();
+  [c.cup, c.cookie].forEach((g) => { if (!g.visible) return; g.quaternion.copy(qA).multiply(qB.setFromEuler(eA.set(g.tilt || 0, 0, 0))); g.position.set(0.01, 0.05, 0.05).applyQuaternion(qA); g.position.y -= ARM_L * h.len; });
+  B.forEach((o, i) => P.now[i].copy(o.quaternion)); P.cur[0] = c.arms[0].len; P.cur[1] = c.arms[1].len; P.cy = c.hips.position.y; P.cz = c.hips.position.z;
+}
 const tmpV = new THREE.Vector3();
 let walkAll = false;
 function farSpot(st) { for (let k = 0; k < 60; k++) { const c = Math.floor(Math.random() * GRID.cols), r = Math.floor(Math.random() * GRID.rows); if (!free(c, r)) continue; const p = centerOf(c, r); if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > 3) return p; } return SPOTS[0]; }
@@ -2754,17 +1397,24 @@ function setWalkAll(on) {
   if (!!on === walkAll) return; walkAll = !!on;
   if (!walkAll) Object.values(chars).forEach((st) => { if (st.visTo) return; if (st.m.up) { const si = pickSpot(st.m.id); st.spot = si; walkTo(st, SPOTS[si], "idle"); } else walkTo(st, seatPos(st.seat), "sit"); });
 }
+const VIEW_YAW = 0.64;
 function animChar(st, dt, now) {
-  if (walkAll && !st.visTo && (st.mode !== "walk" || !st.path.length || st.after === "sit")) { releaseSpot(st.m.id); st.spot = -1; st.emo = null; st.carry = st.sip = false; st.resumeAt = 0; walkTo(st, farSpot(st), "idle"); }
+  if (walkAll && !st.visTo && (st.mode !== "walk" || (!st.path.length && !st.tr) || st.after === "sit")) { releaseSpot(st.m.id); st.spot = -1; st.emo = null; st.carry = st.sip = false; st.resumeAt = 0; walkTo(st, farSpot(st), "idle"); }
   const c = st.c; st.t += dt;
   const s = st.t;
   if (st.mode === "walk") {
     const nxt = st.path[0];
-    if (!nxt) {
+    if (st.tr) {
+      const o = st.tr; o.k = Math.max(0, Math.min(1, (o.k || 0) + o.dir * dt / (0.75 + (o.turn ? 0.35 : 0)))); const cut = o.turn ? 0.68 : 1, e = smooth(o.k / cut), w = smooth((o.k - cut) / (1 - cut + 1e-6));
+      st.pos.x = o.A.x + (o.S.x - o.A.x) * e; st.pos.z = o.A.z + (o.S.z - o.A.z) * e; st.ry = o.fa + angTo(o.fa, o.ry) * (o.turn ? w : 0);
+      if (o.dir < 0 && o.k <= 0) { st.tr = null; st.ry = o.fa; } else if (o.dir > 0 && o.k >= 1) { st.tr = null; st.on = o; st.next = null; st.ry = o.ry; }
+    } else if (!nxt && st.next && !st.on) {
+      const df = angTo(st.ry, st.next.fa); if (Math.abs(df) > 0.08) st.ry += Math.sign(df) * Math.min(Math.abs(df), dt * 7); else { st.ry = st.next.fa; st.tr = st.next; st.tr.k = 0; st.tr.dir = 1; }
+    } else if (!nxt) {
       if (st.after === "sit") { const p = seatPos(st.seat); st.pos.set(p.x, 0, p.z); st.ry = SEATS[st.seat].ry; st.mode = "sit"; if (st.carry || st.sip) { st.carry = st.sip = false; st.emo = "drink"; st.emoT0 = now; if (st.m.up) st.resumeAt = now + 4000; } }
       else if (st.after === "chat") { st.mode = "chat"; if (st.m.me) window.dispatchEvent(new CustomEvent("kaida3d-arrive", { detail: { to: st.visTo } })); }
       else if (st.after === "coffee") { st.mode = "coffee"; st.ry = Math.PI; st.brewT0 = now; }
-      else { const sp = SPOTS[st.spot] || { ry: st.ry }; st.mode = "idle"; st.ry = sp.ry; st.waitUntil = now + (st.userGo ? 1e9 : 6000 + Math.random() * 8000); }
+      else { const sp = SPOTS[st.spot] || { ry: st.ry }; st.mode = "idle"; st.arr = now; st.waitUntil = now + (st.userGo ? 1e9 : 6000 + Math.random() * 8000); }
     } else {
       const dx = nxt.x - st.pos.x, dz = nxt.z - st.pos.z, d = Math.hypot(dx, dz), sp = 1.15 * dt;
       if (d <= sp) { st.pos.x = nxt.x; st.pos.z = nxt.z; st.path.shift(); }
@@ -2788,8 +1438,11 @@ function animChar(st, dt, now) {
     while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
     st.ry += diff * Math.min(1, dt * 6);
   }
+  if (st.mode === "idle") { // 到了之後慢慢轉到該面對的方向；拿好東西就轉過來面對房間，手上的東西才不會被頭擋住
+    const sp = SPOTS[st.spot]; if (sp) { let w = sp.ry; if ((sp.pose === "mug" || sp.pose === "snack" || sp.pose === "book") && now - (st.arr || -1e5) > 1700 && Math.cos(sp.ry - VIEW_YAW) < 0.35) w = VIEW_YAW + Math.max(-0.75, Math.min(0.75, angTo(VIEW_YAW, sp.ry) * 0.3)); const df = angTo(st.ry, w); st.ry += df * Math.min(1, dt * 7); }
+  }
   c.root.position.copy(st.pos); c.root.rotation.y = st.ry;
-  const pose0 = st.mode === "walk" ? "walk" : st.mode === "sit" ? "sit" : st.mode === "coffee" ? "brew" : (SPOTS[st.spot] ? SPOTS[st.spot].pose : "stand");
+  const pose0 = st.mode === "walk" && st.tr ? "trans" : st.mode === "walk" && !st.path.length ? "stand" : st.mode === "walk" ? "walk" : st.mode === "sit" ? "sit" : st.mode === "coffee" ? "brew" : (SPOTS[st.spot] ? SPOTS[st.spot].pose : "stand");
   const brewK = st.mode === "coffee" ? (now - st.brewT0) / BREW_MS : 0;
   if (st.carry && st.mode === "idle") st.carry = false;
   c.book.visible = pose0 === "book" || pose0 === "sitbook";
@@ -2799,20 +1452,26 @@ function animChar(st, dt, now) {
   let shut = false;
   c.hips.position.y = 0.36; c.hips.position.z = 0; c.torso.rotation.set(0, 0, 0); c.head.rotation.set(0, 0, 0);  // 每一幀都從站直開始，做完動作才不會歪
   c.legs.forEach((l) => l.rotation.set(0, 0, 0));
-  c.arms.forEach((a, i) => a.rotation.set(0, 0, (i ? 1 : -1) * 0.12));
+  c.arms.forEach((a, i) => { a.rotation.set(0, 0, (i ? 1 : -1) * 0.12); a.len = 1; a.far = null; });
+  c.cup.tilt = c.cookie.tilt = 0; c.book.position.set(0, 0.35, 0.40);
   const breathe = Math.sin(s * 2) * 0.01;
   c.torso.position.y = breathe;
-  if (pose === "walk") {
+  if (pose === "trans") { // 坐上去：身體先抬過椅墊的邊，再往後坐好，腳跟著抬起來
+    const o = st.tr, e = smooth(o.k / (o.turn ? 0.68 : 1)), top = Math.max(0.36, o.y) + (o.y > 0.3 ? 0.07 : 0), mid = Math.sin(e * Math.PI);
+    c.hips.position.y = e < 0.45 ? 0.36 + (top - 0.36) * smooth(e / 0.45) : top + (o.y - top) * smooth((e - 0.45) / 0.55);
+    c.legs.forEach((l, i) => { l.rotation.x = -1.45 * smooth((e - 0.12) / 0.7) + mid * (i ? 0.12 : -0.12); });
+    c.torso.rotation.x = mid * 0.3; c.head.rotation.x = -mid * 0.12; c.arms.forEach((a, i) => { a.rotation.x = mid * 0.55 - e * 0.45; a.rotation.z = (i ? 1 : -1) * (0.12 + mid * 0.45); });
+  } else if (pose === "walk") {
     const w = Math.sin(s * 9) * 0.6;
     c.legs[0].rotation.x = w; c.legs[1].rotation.x = -w;
     c.arms[0].rotation.x = -w * 0.7; c.arms[1].rotation.x = w * 0.7;
     c.hips.position.y = 0.36 + Math.abs(Math.cos(s * 9)) * 0.04;
-    if (st.carry) { c.arms[1].rotation.x = -1.2; c.arms[1].rotation.z = -0.2; }
+    if (st.carry) aim(c, 1, 0.17, 0.36, 0.36);
   } else if (pose === "brew") {
     // 先按咖啡機、等一下，再把杯子拿起來
     if (brewK < 0.25) { c.arms[1].rotation.x = -1.6 + Math.sin(s * 10) * 0.12; c.arms[1].rotation.z = -0.1; }
     else if (brewK < 0.55) { c.head.rotation.y = Math.sin(s * 1.5) * 0.15; c.head.rotation.x = 0.12; c.arms[1].rotation.z = -0.25; }
-    else { const up = Math.max(0, Math.sin((brewK - 0.55) * 9)); c.arms[1].rotation.x = -0.9 - up * 1.3; c.arms[1].rotation.z = -0.15 - up * 0.4; c.head.rotation.x = -up * 0.2; }
+    else sip(c, Math.max(0, Math.sin((brewK - 0.55) * 9)));
   } else if (pose === "sit" || pose === "sofa") {
     c.hips.position.y = pose === "sofa" ? ((SPOTS[st.spot] && SPOTS[st.spot].seat) || 0.5) : 0.44;
     c.legs.forEach((l) => { l.rotation.x = -1.45; });
@@ -2837,18 +1496,17 @@ function animChar(st, dt, now) {
     }
   } else if (pose === "book") {
     // 捧著書，每隔幾秒翻一頁
-    c.arms.forEach((a, i) => { a.rotation.x = -1.25; a.rotation.z = (i ? -1 : 1) * 0.55; });
-    c.head.rotation.x = 0.38 + Math.sin(s * 0.6) * 0.04; c.head.rotation.y = Math.sin(s * 0.3) * 0.08;
+    aim(c, 0, -0.19, 0.31, 0.38); aim(c, 1, 0.19, 0.31, 0.38);
+    c.head.rotation.x = 0.16 + Math.sin(s * 0.6) * 0.04; c.head.rotation.y = Math.sin(s * 0.3) * 0.08;
     const ph = (s % 3.2) / 0.7;
     c.book.userData.page.rotation.z = ph < 1 ? Math.PI * (1 - Math.cos(ph * Math.PI)) / 2 : 0;
-    if (ph < 1) c.arms[1].rotation.x = -1.35 - Math.sin(ph * Math.PI) * 0.15;
+    if (ph < 1) aim(c, 1, 0.19 - 0.3 * smooth(ph), 0.31 + Math.sin(ph * Math.PI) * 0.12, 0.38);
   } else if (pose === "mug" || pose === "snack") {
     // 喝飲料或吃點心：手拿著，時不時送到嘴邊
     const cyc = s % 4, up = cyc < 1.2 ? Math.sin(cyc / 1.2 * Math.PI) : 0;
-    c.arms[1].rotation.x = -0.75 - up * 1.55; c.arms[1].rotation.z = -0.15 - up * 0.45;
-    c.arms[0].rotation.x = -0.2;
+    sip(c, up); c.arms[0].rotation.x = -0.2;
     const eating = st.treat === "eat" || pose === "snack";
-    c.head.rotation.x = eating ? 0.05 + (up > 0.5 ? Math.sin(s * 14) * 0.05 : 0) : -up * 0.25;
+    if (eating) c.head.rotation.x = 0.05 + (up > 0.5 ? Math.sin(s * 14) * 0.05 : 0);
   } else if (pose === "pet") {
     c.hips.position.y = 0.26; c.torso.rotation.x = 0.5; c.head.rotation.x = 0.2;
     c.legs.forEach((l) => { l.rotation.x = -0.9; });
@@ -2858,26 +1516,25 @@ function animChar(st, dt, now) {
     c.arms[1].rotation.x = -1.1; c.arms[1].rotation.z = -0.3;
   } else if (pose === "stretch") {
     const k = (Math.sin(s * 0.8) + 1) / 2;
-    c.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (0.12 + k * 2.6); });
+    [0, 1].forEach((i) => aim(c, i, (i ? 1 : -1) * (0.27 + Math.sin(k * Math.PI) * 0.24 + k * 0.27), 0.10 + k * 0.66, 0.02));
     c.torso.rotation.z = Math.sin(s * 0.4) * 0.12 * k;
   } else if (pose === "warm") {
-    c.arms.forEach((a, i) => { a.rotation.x = -1.4; a.rotation.z = (i ? -1 : 1) * 0.35 + Math.sin(s * 3 + i) * 0.06; });
+    [0, 1].forEach((i) => aim(c, i, (i ? 1 : -1) * (0.36 + Math.sin(s * 3 + i) * 0.015), 0.40 + Math.sin(s * 3 + i) * 0.02, 0.30));
   } else if (pose === "sitmug" || pose === "sitbook") {
     // 坐著喝熱飲或看書
     c.hips.position.y = (sp && sp.seat) || 0.45; c.legs.forEach((l) => { l.rotation.x = -1.45; });
     if (pose === "sitmug") {
       const cyc = s % 4.5, up = cyc < 1.3 ? Math.sin(cyc / 1.3 * Math.PI) : 0;
-      c.arms[1].rotation.x = -0.9 - up * 1.4; c.arms[1].rotation.z = -0.15 - up * 0.45; c.arms[0].rotation.x = -0.5;
-      c.head.rotation.x = -up * 0.25; c.head.rotation.y = up ? 0 : Math.sin(s * 0.4) * 0.3;
+      sip(c, up); c.arms[0].rotation.x = -0.5; c.head.rotation.y = up ? 0 : Math.sin(s * 0.4) * 0.3;
     } else {
-      c.arms.forEach((a, i) => { a.rotation.x = -1.2; a.rotation.z = (i ? -1 : 1) * 0.55; });
-      c.head.rotation.x = 0.38; const ph = (s % 3.6) / 0.7;
+      aim(c, 0, -0.19, 0.31, 0.38); aim(c, 1, 0.19, 0.31, 0.38);
+      c.head.rotation.x = 0.16; const ph = (s % 3.6) / 0.7;
       c.book.userData.page.rotation.z = ph < 1 ? Math.PI * (1 - Math.cos(ph * Math.PI)) / 2 : 0;
     }
   } else if (pose === "exercise") {
     // 開合跳
     const k = Math.abs(Math.sin(s * 4.5));
-    c.arms[0].rotation.z = -(0.15 + k * 2.1); c.arms[1].rotation.z = 0.15 + k * 2.1; c.arms.forEach((a) => { a.rotation.x = -0.3 * k; });
+    [0, 1].forEach((i) => aim(c, i, (i ? 1 : -1) * (0.27 + Math.sin(k * Math.PI) * 0.24 + k * 0.27), 0.10 + k * 0.62, 0.04));
     c.legs[0].rotation.z = -k * 0.3; c.legs[1].rotation.z = k * 0.3;
     c.hips.position.y = 0.36 + Math.abs(Math.cos(s * 4.5)) * 0.07;
   } else if (pose === "squat") {
@@ -2890,7 +1547,7 @@ function animChar(st, dt, now) {
     // 樹式：單腳站、雙手舉高，眼睛閉著
     const sw = Math.sin(s * 0.9) * 0.04;
     c.legs[1].rotation.z = 0.9; c.legs[1].rotation.x = -0.45;
-    c.arms.forEach((a, i) => { a.rotation.x = -1.35; a.rotation.z = (i ? -1 : 1) * 0.55; }); c.torso.rotation.z = sw; shut = true; // 雙手合十
+    [0, 1].forEach((i) => aim(c, i, i ? 0.03 : -0.03, 0.34, 0.33)); c.torso.rotation.z = sw; shut = true; // 雙手合十
   } else if (pose === "run") {
     // 跑步機
     const w = Math.sin(s * 12) * 0.75;
@@ -2907,7 +1564,7 @@ function animChar(st, dt, now) {
     // 躺椅：往後躺，雙手枕在頭後面
     c.hips.position.y = 0.34; c.hips.position.z = -0.15; c.torso.rotation.x = -0.75; c.head.rotation.x = 0.35;
     c.legs.forEach((l) => { l.rotation.x = -1.35; });
-    c.arms.forEach((a, i) => { a.rotation.x = -2.7; a.rotation.z = (i ? -1 : 1) * 0.8; });
+    [0, 1].forEach((i) => aim(c, i, (i ? 1 : -1) * 0.47, 0.70, -0.12));
     shut = Math.sin(s * 0.3) > 0.2;
   } else if (pose === "tea" || pose === "zen") {
     // 坐在坐墊上：泡茶或打坐
@@ -2917,11 +1574,11 @@ function animChar(st, dt, now) {
   } else if (pose === "gaze") {
     // 湊近望遠鏡（或窗）看外面
     c.torso.rotation.x = 0.25; c.head.rotation.x = 0.05;
-    c.arms.forEach((a, i) => { a.rotation.x = -1.7; a.rotation.z = (i ? -1 : 1) * 0.35; });
+    [0, 1].forEach((i) => aim(c, i, (i ? 1 : -1) * 0.13, 0.56, 0.44));
     c.head.rotation.y = Math.sin(s * 0.3) * 0.1;
   } else if (pose === "chalk") {
     // 在黑板上寫字
-    c.arms[1].rotation.x = -2.3 + Math.sin(s * 6) * 0.1; c.arms[1].rotation.z = -0.1 + Math.sin(s * 2.5) * 0.3;
+    aim(c, 1, 0.42 + Math.sin(s * 2.5) * 0.08, 0.62 + Math.sin(s * 6) * 0.05, 0.34);
     c.arms[0].rotation.x = -0.9; c.head.rotation.x = -0.1; c.head.rotation.y = Math.sin(s * 2.5) * 0.12;
   } else if (pose === "dance") {
     const w = Math.sin(s * 5);
@@ -2937,24 +1594,25 @@ function animChar(st, dt, now) {
   const emoK = st.emo ? (now - st.emoT0) / 3000 : 2;
   if (emoK < 1) {
     const e = st.emo, f = Math.sin(Math.min(1, emoK * 6) * Math.PI / 2) * Math.min(1, (1 - emoK) * 6); // 淡入淡出
-    const L = c.arms[0], R = c.arms[1], mix = (o, k, v) => { o[k] = o[k] + (v - o[k]) * f; };
-    if (e === "cheer") { mix(L.rotation, "z", -2.6 - Math.sin(s * 9) * 0.15); mix(R.rotation, "z", 2.6 + Math.sin(s * 9) * 0.15); mix(L.rotation, "x", 0); mix(R.rotation, "x", 0); if (pose !== "sit") c.hips.position.y += Math.abs(Math.sin(s * 9)) * 0.06 * f; }
-    else if (e === "fist") { mix(R.rotation, "x", 0); mix(R.rotation, "z", 2.3 + Math.sin(s * 10) * 0.35); c.head.rotation.x -= 0.1 * f; }
-    else if (e === "wave") { mix(R.rotation, "x", 0); mix(R.rotation, "z", 2.4 + Math.sin(s * 12) * 0.4); c.head.rotation.z = Math.sin(s * 3) * 0.08 * f; }
-    else if (e === "yawn") { mix(R.rotation, "x", -2.5); mix(R.rotation, "z", -0.5); c.head.rotation.x -= 0.3 * f; c.torso.rotation.z = Math.sin(s * 2) * 0.05 * f; c.eyes.forEach((ey) => { ey.scale.y = 1.25 * (1 - 0.85 * f); }); }
+    const L = c.arms[0], R = c.arms[1], mix = (o, k, v) => { o[k] = o[k] + (v - o[k]) * f; }, to = (i, x, y, z) => aim(c, i, x, y, z, f), wing = (k) => [0, 1].forEach((i) => to(i, (i ? 1 : -1) * (0.27 + Math.sin(k * Math.PI) * 0.24 + k * 0.27), 0.10 + k * 0.62, 0.02));
+    if (e === "cheer") { to(0, -0.54, 0.68 + Math.sin(s * 9) * 0.05, 0.04); to(1, 0.54, 0.68 + Math.sin(s * 9) * 0.05, 0.04); if (pose !== "sit") c.hips.position.y += Math.abs(Math.sin(s * 9)) * 0.06 * f; }
+    else if (e === "fist") { to(1, 0.52, 0.60 + Math.sin(s * 10) * 0.10, 0.08); c.head.rotation.x -= 0.1 * f; }
+    else if (e === "wave") { to(1, 0.57 + Math.sin(s * 12) * 0.08, 0.62 - Math.abs(Math.sin(s * 12)) * 0.03, 0.08); c.head.rotation.z = Math.sin(s * 3) * 0.08 * f; }
+    else if (e === "yawn") { to(1, 0.04, 0.60, 0.42); c.head.rotation.x -= 0.18 * f; c.torso.rotation.z = Math.sin(s * 2) * 0.05 * f; c.eyes.forEach((ey) => { ey.scale.y = 1.25 * (1 - 0.85 * f); }); }
     else if (e === "nod") { c.head.rotation.x += Math.sin(s * 8) * 0.25 * f; }
-    else if (e === "drink" || e === "coffee") { const up = e === "drink" ? Math.max(0, Math.sin(s * 2.4)) : 0; mix(R.rotation, "x", e === "drink" ? -0.8 - up * 1.5 : -1.45); mix(R.rotation, "z", -0.15 - up * 0.45); c.cup.visible = c.cup.visible || f > 0.2; c.head.rotation.x -= up * 0.25 * f; }
-    else if (e === "book") { mix(L.rotation, "x", -1.9); mix(R.rotation, "x", -1.9); mix(L.rotation, "z", 0.5); mix(R.rotation, "z", -0.5); c.book.visible = c.book.visible || f > 0.2; c.head.rotation.x -= 0.15 * f; }
-    else if (e === "think") { mix(L.rotation, "x", -2.7); mix(R.rotation, "x", -2.7); mix(L.rotation, "z", 0.75); mix(R.rotation, "z", -0.75); c.head.rotation.y = Math.sin(s * 9) * 0.25 * f; }
-    else if (e === "thumb") { mix(R.rotation, "x", -1.5); mix(R.rotation, "z", -0.1); c.head.rotation.z = 0.12 * f; }
+    else if (e === "drink" || e === "coffee") { const up = e === "drink" ? Math.max(0, Math.sin(s * 2.4)) : 0; if (e === "drink") { to(1, 0.16 - up * 0.10, 0.39 + up * 0.18, 0.37 + up * 0.06); c.cup.tilt = -up * 0.95 * f; } else to(1, 0.24, 0.48, 0.42); c.cup.visible = c.cup.visible || f > 0.2; c.head.rotation.x -= up * 0.18 * f; }
+    else if (e === "book") { c.book.position.set(0, 0.35 + 0.10 * f, 0.40 + 0.04 * f); to(0, -0.19, 0.42, 0.42); to(1, 0.19, 0.42, 0.42); c.book.visible = c.book.visible || f > 0.2; c.head.rotation.x -= 0.10 * f; }
+    else if (e === "think") { to(0, -0.46, 0.72, 0.14); to(1, 0.46, 0.72, 0.14); c.head.rotation.y = Math.sin(s * 9) * 0.25 * f; }
+    else if (e === "thumb") { to(1, 0.24, 0.44, 0.43); c.head.rotation.z = 0.12 * f; }
     else if (e === "bow") { c.torso.rotation.x += 0.55 * f * Math.max(0, Math.sin(emoK * Math.PI * 2)); mix(L.rotation, "z", -0.05); mix(R.rotation, "z", 0.05); }
-    else if (e === "exercise") { const k = Math.abs(Math.sin(s * 5)); mix(L.rotation, "x", 0); mix(R.rotation, "x", 0); mix(L.rotation, "z", -(0.2 + k * 2.0)); mix(R.rotation, "z", 0.2 + k * 2.0); if (pose !== "sit") c.hips.position.y += Math.abs(Math.cos(s * 5)) * 0.06 * f; }
-    else if (e === "stretch") { mix(L.rotation, "x", -0.35); mix(R.rotation, "x", -0.35); mix(L.rotation, "z", -2.3); mix(R.rotation, "z", 2.3); c.torso.rotation.z += Math.sin(s * 1.6) * 0.12 * f; c.head.rotation.x -= 0.15 * f; shut = shut || f > 0.5; }
-    else if (e === "clap") { const k = (Math.sin(s * 14) + 1) / 2; mix(L.rotation, "x", -1.35); mix(R.rotation, "x", -1.35); mix(L.rotation, "z", 0.05 + k * 0.45); mix(R.rotation, "z", -0.05 - k * 0.45); }
+    else if (e === "exercise") { const k = Math.abs(Math.sin(s * 5)); wing(k); if (pose !== "sit") c.hips.position.y += Math.abs(Math.cos(s * 5)) * 0.06 * f; }
+    else if (e === "stretch") { to(0, -0.55, 0.68, 0.06); to(1, 0.55, 0.68, 0.06); c.torso.rotation.z += Math.sin(s * 1.6) * 0.12 * f; c.head.rotation.x -= 0.15 * f; shut = shut || f > 0.5; }
+    else if (e === "clap") { const k = (Math.sin(s * 14) + 1) / 2; to(0, -0.15 + k * 0.12, 0.42, 0.41); to(1, 0.15 - k * 0.12, 0.42, 0.41); }
     else if (e === "dance") { const w = Math.sin(s * 5); mix(L.rotation, "x", 0); mix(R.rotation, "x", 0); mix(L.rotation, "z", -(1.3 + w * 0.8)); mix(R.rotation, "z", 1.3 - w * 0.8); c.torso.rotation.z += w * 0.15 * f; c.head.rotation.z = -w * 0.1 * f; }
     else if (e === "hungry") { mix(R.rotation, "x", -0.55); mix(R.rotation, "z", 0.55); mix(L.rotation, "x", -0.45); mix(L.rotation, "z", -0.45); c.head.rotation.z = 0.2 * f; c.head.rotation.x += 0.15 * f; c.torso.rotation.x += 0.12 * f; }
-    else if (e === "breathe") { const k = (1 - Math.cos(emoK * Math.PI * 2)) / 2; mix(L.rotation, "x", 0); mix(R.rotation, "x", 0); mix(L.rotation, "z", -(0.2 + k * 2.0)); mix(R.rotation, "z", 0.2 + k * 2.0); c.head.rotation.x -= 0.15 * k * f; shut = shut || f > 0.5; }
+    else if (e === "breathe") { const k = (1 - Math.cos(emoK * Math.PI * 2)) / 2; wing(k); c.head.rotation.x -= 0.10 * k * f; shut = shut || f > 0.5; }
   }
+  finishPose(st, c, pose0 + (emoK < 1 ? st.emo : ""), now);
   const blink = (s % 4.3) < 0.12 ? 0.15 : 1;
   if (!(emoK < 1 && st.emo === "yawn")) c.eyes.forEach((e) => { e.scale.y = shut ? 0.15 : 1.25 * blink; });
   // 小貓跟著
@@ -3059,35 +1717,23 @@ function tickRipples(dt) {
 }
 function frame() {
   raf = requestAnimationFrame(frame);
-  if (document.hidden) return;
+  step();
+}
+function step() {
+  if (document.hidden || !built) return;
   // 房間畫面沒顯示時（例如暫離）不畫圖，但人物照樣走動，回來時才看得到他慢慢走回座位
   if (!container.offsetParent) { const d0 = Math.min(0.05, clock.getDelta()), n0 = performance.now(); Object.values(chars).forEach((st) => animChar(st, d0, n0)); return; }
   const dt = Math.min(0.05, clock.getDelta()), now = performance.now(), t = now / 1000;
-  tickRipples(dt); V7.sit(chars); if (V7.on) V7.tick(t, camera, chars);
-  fireMeshes.forEach((f, i) => { const k = 1 + Math.sin(t * (7 + i) + i) * 0.18 + Math.sin(t * 13 + i * 2) * 0.08; f.scale.set(1 - (k - 1) * 0.5, k, 1 - (k - 1) * 0.5); });
-  fireLight.intensity = env.fire * (0.85 + Math.sin(t * 9) * 0.08 + Math.sin(t * 23) * 0.05 + Math.random() * 0.05);
+  tickRipples(dt); V7.sit(chars); V7.tick(t, camera, chars);
   tickParticles(embers, dt, { rate: 0.6, move: (a, i, d) => { a[i + 1] += d * 0.9; a[i] += d * 0.15; a[i + 2] += Math.sin(t * 3 + i) * d * 0.2; } });
   tickParticles(dust, dt, { rate: 0.05, move: (a, i, d) => { a[i] += Math.sin(t * 0.3 + i) * d * 0.05; a[i + 1] += Math.cos(t * 0.2 + i) * d * 0.04; } });
   tickParticles(steam, dt, { rate: 0.5, move: (a, i, d, l) => { a[i + 1] += d * 0.35; a[i] += Math.sin(t * 2 + i) * d * 0.05; } });
   steam.pts.material.opacity = 0.45;
-  bulbs.forEach((b) => { b.sp.material.opacity = 0.45 + Math.sin(t * 1.5 + b.phase) * 0.25; });
-  spaceBlinks.forEach((b) => { b.visible = Math.sin(t * 2.2 + b.userData.ph) > -0.4; });
-  pendulum.rotation.z = Math.sin(t * 2.2) * 0.22;
   if (now > tvNext) { drawTV(t); tvNext = now + 120; }
-  tvLight.intensity = 0.5 + Math.sin(t * 5) * 0.08 + (Math.floor(t / 12) % 3 === 1 ? 0.15 : 0);
   record.rotation.y -= dt * 3.5;
-  const beat = Math.max(0, Math.sin(t * 7.5)) ** 4;
-  speakers.forEach((d) => d.scale.setScalar(1 + beat * 0.25));
   notes.forEach((n) => { const l = (t * 0.25 + n.userData.ph) % 1; n.position.set(-4.5 + l * 0.5 + Math.sin(l * 9 + n.userData.ph * 6) * 0.12, 1.15 + l * 1.3, 1.45 - n.userData.ph * 0.3); n.material.opacity = Math.sin(l * Math.PI) * 0.9; });
-  houseCat.scale.y = 1 + Math.sin(t * 1.6) * 0.04;
-  floorLight.intensity = env.floor + Math.sin(t * 0.7) * 0.05;
-  lampLight.intensity = env.lamp;
   if (now > envNext) { env = envAt(hourNow()); applyEnv(env); envNext = now + 20000; }
   else if (T().skyAnim && now > skyNext) { drawSky(env); skyNext = now + 80; }
-  if (snowPts) { const a = snowPts.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (0.6 + (i % 7) * 0.08); a[i] += Math.sin(t + i) * dt * 0.1; if (a[i + 1] < -0.2) a[i + 1] = 14; } snowPts.geometry.attributes.position.needsUpdate = true; }
-  if (seaMesh) seaMesh.position.y = -0.24 + Math.sin(t * 0.8) * 0.02;
-  curtains.forEach((c) => { c.rotation.x = Math.sin(t * 0.8 + c.userData.s) * 0.03; c.rotation.z = Math.sin(t * 0.6) * 0.015 * c.userData.s; });
-  plants.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.7 + i) * 0.02; });
   Object.values(chars).forEach((st) => animChar(st, dt, now));
   // 鏡頭：慢慢晃動
   zoom += (zoomT - zoom) * Math.min(1, dt * 10); panOff.lerp(panT, Math.min(1, dt * 10));
@@ -3117,7 +1763,7 @@ function panBy(px, py) {
 function setZoom(z) { zoomT = Math.max(0.4, Math.min(1.45, z)); if (zoomT >= 0.95) panT.multiplyScalar(0); clampPan(); }
 function clampPan() { const k = Math.max(0, 1 - zoomT) * 9; panT.x = Math.max(-k, Math.min(k, panT.x)); panT.z = Math.max(-k, Math.min(k, panT.z)); panT.y = 0; }
 let rsW = 0, rsH = 0;
-function resize() {
+function resize(e, later) {
   const w = container.clientWidth, h = container.clientHeight;
   if (!w || !h || (w === rsW && h === rsH)) return;
   rsW = w; rsH = h; renderer.setSize(w, h, false);
@@ -3126,7 +1772,7 @@ function resize() {
   const a = w / h;
   camera.fov = a < 1.2 ? 2 * Math.atan(Math.tan(19 * Math.PI / 180) * Math.min(1, 0.92 / a)) * 180 / Math.PI : 32;
   camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
+  if (built && !later) renderer.render(scene, camera);
 }
 
 let resizeObs = null; // 換容器（登入畫面 ↔ 房間）時要改看新容器的大小，不然畫面會被拉扁
@@ -3139,15 +1785,13 @@ function mount(el) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.domElement.className = "k3-canvas"; V7.guard(renderer);
   el.appendChild(renderer.domElement);
   overlay = document.createElement("div"); overlay.className = "k3-overlay"; el.appendChild(overlay);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-  applyLayout(); buildRoom(); lighting();
   clock = new THREE.Clock();
-  if (window.ResizeObserver) { resizeObs = new ResizeObserver(resize); resizeObs.observe(el); } else window.addEventListener("resize", resize);
+  if (window.ResizeObserver) { resizeObs = new ResizeObserver(() => resize()); resizeObs.observe(el); } else window.addEventListener("resize", resize);
   resize();
   // 拖曳轉視角
   let drag = null;
@@ -3223,27 +1867,38 @@ function mount(el) {
   el.addEventListener("dblclick", () => { setZoom(ZOOM0); panT.set(0, 0, 0); });
   window.addEventListener("pointerup", () => { drag = null; });
   mounted = true;
-  frame();
+  frame(); enterRoom();
   return true;
 }
 
-// 換主題：清掉整個房間重蓋，角色在下一次 update 時重新放回去
-let lastList = null;
-function setTheme(name) {
-  if (!THEMES[name]) name = "home";
-  if (name === THEME) return;
-  THEME = name;
-  rebuild();
+// 換主題：先把新房間下載好、解開，再清掉舊的重蓋；角色在 update 時重新放回去。
+// want 是要去的房間，THEME 是現在蓋好的房間。外面用 kaida3d-room 事件（load、ready、fail）知道進度
+let lastList = null, built = false, busyKey = "", tries = 0, retryT = 0;
+const want = { theme: "home", classic: false }, keyOf = (w) => w.theme + (w.classic ? "+" : "");
+const isReady = () => built && keyOf(want) === THEME + (CLASSIC ? "+" : "");
+const tell = (state, k) => window.dispatchEvent(new CustomEvent("kaida3d-room", { detail: { state, k: k || 0, theme: want.theme } }));
+function setTheme(name) { want.theme = THEMES[name] ? name : "home"; enterRoom(); }
+function setClassic(on) { want.classic = !!on; enterRoom(); }
+async function enterRoom() {
+  const key = keyOf(want); if (!mounted || busyKey === key) return;
+  clearTimeout(retryT);
+  if (isReady()) { busyKey = ""; return; }
+  busyKey = key; tell("load");
+  try {
+    const ok = await V7.enter(want.theme, want.classic, (k) => { if (busyKey === key) tell("load", k); });
+    if (!ok || busyKey !== key) return;
+    THEME = want.theme; CLASSIC = want.classic; built = true; rebuild(); rsW = 0; resize(null, true); step(); tries = 0; busyKey = ""; tell("ready");   // 先把每個人擺到位子上再畫第一格
+  } catch (e) {
+    if (busyKey !== key) return;
+    console.warn(e); busyKey = "";
+    if (++tries < 4) retryT = setTimeout(enterRoom, tries * 1500); else { tries = 0; retryT = setTimeout(enterRoom, 20000); tell("fail"); }
+  }
 }
-function setClassic(on) {
-  if (!!on === CLASSIC) return;
-  CLASSIC = !!on; rebuild();
-}
+window.addEventListener("online", () => { if (!isReady()) enterRoom(); });
 function rebuild() {
-  if (!mounted) return;
   Object.keys(chars).forEach((id) => removeChar(id)); chars = {}; reserved = {};
   while (scene.children.length) scene.remove(scene.children[0]);
-  fireMeshes = []; bulbs = []; curtains = []; plants = []; speakers = []; notes = []; seatProps = []; spaceBlinks = [];
+  notes = []; seatProps = [];
   applyLayout(); buildRoom(); lighting(); envNext = 0; focusMe = true;
   if (lastList) update(lastList);
 }
@@ -3254,6 +1909,6 @@ function proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r
 // 自己的角色正在走動、離開座位或做動作（對話、喝咖啡…）：座位專注時間先暫停
 function meBusy() { const st = Object.values(chars).find((c) => c.m.me); if (!st) return false; return st.mode !== "sit" || !!(st.emo && performance.now() - st.emoT0 < 3000); }
 function meState() { const st = Object.values(chars).find((c) => c.m.me); return st ? { mode: st.mode, spot: st.spot, pose: SPOTS[st.spot] ? SPOTS[st.spot].pose : "", x: +st.pos.x.toFixed(2), z: +st.pos.z.toFixed(2) } : null; }
-window.KaidaScene3D = { walkAll: setWalkAll, viewNow: () => focusZoom, pace: V7.PC, seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
+window.KaidaScene3D = { walkAll: setWalkAll, viewNow: () => focusZoom, pace: V7.PC, seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), ready: isReady, shown: () => built, setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
 window.dispatchEvent(new Event("kaida3d-ready"));
-export { makeChar, makePet, mat, box, cyl, sph, cap, outline, envAt, petCelebrate, celebK, petYay, petJoy, petSad, PET_LOOK };
+export { makeChar, makePet, mat, box, cyl, sph, cap, envAt, petCelebrate, celebK, petYay, petJoy, petSad, PET_LOOK };
