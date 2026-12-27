@@ -2,9 +2,9 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228b";
-import { SIGNS } from "./signs.js?v=20261228b";
-import OUTSIDE from "./outside.js?v=20261228b";
+import V7 from "./vinyl.js?v=20261228c";
+import { SIGNS } from "./signs.js?v=20261228c";
+import OUTSIDE from "./outside.js?v=20261228c";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -946,7 +946,7 @@ const LAND = {
     g.globalAlpha = 1;
   }
 };
-function applyEnv(e) { V7.applyEnv(e, renderer); OUTSIDE.light(e, scene); drawSky(e); }
+function applyEnv(e) { V7.applyEnv(e, renderer); OUTSIDE.light(e, scene, V7.dimNow()); drawSky(e); }
 
 /* ===== 房間主題 =====
    房間本身（牆、地板、家具、擺設）在 vinyl/<主題>.bin，這裡只有座位、走道和窗外 */
