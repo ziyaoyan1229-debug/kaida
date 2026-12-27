@@ -5,15 +5,17 @@ import * as THREE from "./vendor/three.module.min.js";
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
 /* J：現在這間房間的目錄，R：它的檔案內容；JC、RC：公仔零件 */
-let J = null, R = null, JC = null, RC = null, room = "", ver = "";
+let J = null, R = null, JC = null, RC = null, room = "";
 const tex = {};
 let geos = {};
 
 /* ---------- 載入 ---------- */
 let blobs = {};
 /* 檔案格式：目錄長度（4 位元組）、目錄（JSON）、後面是網格和貼圖 */
+/* 房間檔自己的版本：重新打包 vinyl/ 裡的檔案才改。只改程式時不用動，使用者就不必重新下載每間房間 */
+const PACKS = "20261227a";
 async function grab(name, progress) {
-  const r = await fetch("vinyl/" + name + ".bin?v=" + ver); if (!r.ok && r.status) throw new Error(name + " " + r.status);
+  const r = await fetch("vinyl/" + name + ".bin?v=" + PACKS); if (!r.ok && r.status) throw new Error(name + " " + r.status);
   const total = +r.headers.get("content-length") || SIZE[name] || 8e6; let buf;
   if (r.body && r.body.getReader && progress) {
     const rd = r.body.getReader(), parts = []; let got = 0;
@@ -23,7 +25,7 @@ async function grab(name, progress) {
   const n = new DataView(buf).getUint32(0, true); return { J: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), R: { buf, o: 4 + n } };
 }
 const SIZE = { chars: 1.6e6 };
-async function load(v, progress) { ver = v; const f = await grab("chars", progress); JC = f.J; RC = f.R; }
+async function load(progress) { const f = await grab("chars", progress); JC = f.J; RC = f.R; }
 /* 換房間：先把新的整間下載、解開，準備好才丟掉舊的，畫面不會空白。同時要了兩間時只留最後一間 */
 let want = "";
 async function enter(theme, classic, progress) {
@@ -48,12 +50,14 @@ const atlas = () => ATLAS.filter((a) => J.img[a]);
 /* ---------- 解開網格 ---------- */
 const view = (T, a, f) => { const r = f || R; return new T(r.buf, r.o + a[0], a[1]); };
 function positions(m, f) { const q = view(Uint16Array, m.p, f), p = new Float32Array(q.length); for (let i = 0; i < q.length; i++) p[i] = m.lo[i % 3] + q[i] / 65535 * m.sz[i % 3]; return p; }
+/* 每個頂點補滿 4 個位元組：蘋果的顯示卡（Metal）只收對齊的資料，沒對齊要另外轉換 */
+function pad4(a, k) { const n = a.length / k, o = new a.constructor(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) o[i * 4 + j] = a[i * k + j]; return o; }
 function roomGeo(name) {
   if (geos[name]) return geos[name];
   const m = J.m[name], g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position"));
-  A("position", positions(m), 3); A("normal", view(Int8Array, m.n), 3);
+  A("position", positions(m), 3); A("normal", pad4(view(Int8Array, m.n), 3), 4);
   if (m.u) A("uv", view(Uint16Array, m.u), 2);
-  if (m.L) A("bakeL", view(Uint8Array, m.L), 4); if (m.C) A("bakeC", view(Uint8Array, m.C), 4); if (m.h) A("hh", view(Uint8Array, m.h), 1);
+  if (m.L) A("bakeL", view(Uint8Array, m.L), 4); if (m.C) A("bakeC", view(Uint8Array, m.C), 4); if (m.h) A("hh", pad4(view(Uint8Array, m.h), 1), 4);
   g.setIndex(new THREE.BufferAttribute(view(m.nv > 65535 ? Uint32Array : Uint16Array, m.i), 1));
   return (geos[name] = g);
 }
@@ -157,7 +161,7 @@ const LOOK = {
   space: { bg: ["#22315f", "#070b1a"], back: "#141c36", key: "#eef0ff", tint: [1, 1, 1.02], tf: [0.22, 0.75, 1], glow: "#4ad8ff", bulbs: ["#bfefff", "#8fe0ff", "#d6e4ff", "#a8d8ff"], bulbGlow: "#5ac8ff" },
   school: { bg: ["#b7c98c", "#7f9a62"], back: "#8a6238", key: "#fff0da" },
   konbini: { bg: ["#44536a", "#1c2433"], back: "#4a5666", key: "#fff6ec", tint: [1.03, 1.03, 1.02] },
-  washitsu: { bg: ["#6a6a44", "#25261a"], back: "#3a281c", key: "#ffeed6" },
+  washitsu: { bg: ["#6a6a44", "#25261a"], back: "#3a281c", key: "#ffeed6", tint: [0.95, 0.92, 0.96] },
   cabin: { bg: ["#4c5a30", "#171d0e"], back: "#3a2212", key: "#ffe9d2" },
   beach: { bg: ["#8fd0dc", "#4a9db4"], back: "#6fa4b0", key: "#fff6e6", tint: [1.03, 1.03, 1.02] },
   rooftop: { bg: ["#46425e", "#15141f"], back: "#23242f", key: "#ffeadb", tint: [1.04, 1.02, 1.04] },
@@ -365,12 +369,13 @@ function merge(list) {
     }
     for (let i = 0; i < ix.length; i++) I[q + i] = ix[i] + v; v += m.nv; q += ix.length;
   });
-  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position")); A("position", P, 3); A("normal", N, 3); A("cc", K, 4); A("mm", M, 4); A("ao", O, 1); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); merged.set(key, g); return g;
+  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position")); A("position", P, 3); A("normal", pad4(N, 3), 4); A("cc", K, 4); A("mm", M, 4); A("ao", pad4(O, 1), 4); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); merged.set(key, g); if (merged.size > 320) merged.delete(merged.keys().next().value); return g;   // 只留最近的打扮；不能 dispose，可能還有人穿著
 }
+const NOFIRE = { value: new THREE.Vector3(0, -50, 0) };   // 我的家和頭像沒有讀書房的壁爐
 function charMat(u, E) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.5 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u, { fireP: U.fireP, flick: U.flick, tf: U.tf }, E || ENV);
+    Object.assign(s.uniforms, u, { fireP: E ? NOFIRE : U.fireP, flick: U.flick, tf: U.tf }, E || ENV);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float sit; attribute vec4 cc; attribute vec4 mm; attribute float ao; varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvC = cc.rgb * cc.rgb; vPt = cc.a * 12.75; if (vPt > 6.25) { vPt -= 6.5; float q = max(0., .035 - position.y); transformed.y += q * .86 * sit; transformed.x *= 1. + .5 * q * sit; transformed.z += (transformed.z > 0. ? .55 : -.05) * q * sit; } vM = mm; vAO = ao; vP = position; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vNW = normalize(mat3(modelMatrix) * normal);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>

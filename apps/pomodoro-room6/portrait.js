@@ -1,9 +1,9 @@
 /* 角色和寵物的大頭照：用同一套 3D 公仔拍成圖片，給商店、個人卡、好友頭像、首頁的小讀者用。
    scene.js 的 KaidaScene.shots 記下畫面上需要哪些照片，這裡一張一張拍好再貼回去；一陣子沒人用就把 3D 畫布收掉省記憶體 */
 import * as THREE from "./vendor/three.module.min.js";
-import V7 from "./vinyl.js?v=20261227r9";
-import { makeChar, makePet } from "./scene3d.js?v=20261227r9";
-import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261227r9";
+import V7 from "./vinyl.js?v=20261228r10";
+import { makeChar, makePet } from "./scene3d.js?v=20261228r10";
+import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r10";
 
 const SHOTS = window.KaidaScene.shots, KEEP = 220, IDLE = 25000;
 let R = null, scene, cam, light, stage, prev = null, busy = false, idleT = 0;
@@ -20,12 +20,17 @@ function close() {
   drop(prev); prev = null; R.dispose(); R.forceContextLoss(); R = scene = null;
 }
 function drop(g) { if (!g) return; scene.remove(g); g.traverse((o) => { if (o.isMesh && o.userData.own) o.geometry.dispose(); }); }
+/* 公仔的網格跟讀書房裡的人共用，這裡只借頂點資料、外殼用自己的。直接清掉共用的網格，讀書房裡同樣打扮的人會只剩眼睛 */
+function borrow(o) {
+  const g = o.geometry, n = new THREE.BufferGeometry(); Object.keys(g.attributes).forEach((k) => n.setAttribute(k, g.attributes[k]));
+  n.setIndex(g.index); n.boundingSphere = g.boundingSphere; o.geometry = n; o.userData.own = 1;
+}
 /* 鏡頭：對準高度 y，畫面高度剛好 h 公尺 */
 function aim(y, h, pitch, w2h) {
   const d = h / 2 / Math.tan(cam.fov * Math.PI / 360); cam.aspect = w2h || 1; cam.position.set(0, y + Math.sin(pitch) * d, Math.cos(pitch) * d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
 }
 function person(look, yaw, noShadow) {
-  const c = makeChar(Object.assign({}, look, { pet: "" }), light); c.root.rotation.y = yaw; c.root.traverse((o) => { if (o.isMesh) o.userData.own = 1; });
+  const c = makeChar(Object.assign({}, look, { pet: "" }), light); c.root.rotation.y = yaw; c.root.traverse((o) => { if (o.isMesh) borrow(o); });
   c.arms[0].rotation.z = -0.2; c.arms[1].rotation.z = 0.2; if (!noShadow) c.root.add(blob(0.36, 0.3)); return c;
 }
 const POSE = {
