@@ -516,6 +516,24 @@
       selectStall: function (id) {
         stallMarkers.forEach(function (s) { s.el.classList.toggle("sel", s.id === id); s.marker.setZ(s.id === id ? 900 : 500); });
       },
+      // 精選店家對到 Google 地點：只查代號和店名（便宜），店名對得上才算；代號可以永久保存
+      matchPick: function (m, zh) {
+        var c = { lat: m.lat, lng: m.lng };
+        return search(zh + " " + m.zh.replace(/（.*）/, ""), ["id", "displayName"], { locationRestriction: box(c, 900), maxResultCount: 3 }).then(function (ps) {
+          var key = zh.replace(/\s|[（(].*$/g, "");
+          var hit = ps.filter(function (p) { var n = (p.displayName || "").replace(/\s/g, ""); return n && (n.indexOf(key.slice(0, 3)) >= 0 || key.indexOf(n.slice(0, 3)) >= 0); })[0];
+          return hit ? hit.id : "";
+        });
+      },
+      // 照片、星等：打開時才向 Google 載入，不存檔
+      pickPlace: function (id) {
+        var p = new Place({ id: id, requestedLanguage: opts.lang() === "en" ? "en" : "zh-TW" });
+        return p.fetchFields({ fields: ["rating", "userRatingCount", "photos", "googleMapsURI"] }).then(function () {
+          var ph = (p.photos || [])[0], a = ph && (ph.authorAttributions || [])[0] || {};
+          return { place: p, rating: p.rating || null, count: p.userRatingCount || 0, url: p.googleMapsURI || "",
+            photo: ph ? photoUrl(ph, 480) : "", author: a.displayName || "", authorUrl: a.uri || "" };
+        });
+      },
       // 評論：Google 每家店最多提供 5 則
       fetchReviews: function (stall) {
         return stall.place.fetchFields({ fields: ["reviews"] }).then(function () {

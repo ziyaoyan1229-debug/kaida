@@ -512,3 +512,9 @@ button.dev-score { border: 0; cursor: pointer; }
   .brand .mark { width: 32px; height: 32px; }
   .brand-text strong { font-size: 15px; }
 }
+.gp:empty { height: 0; }
+.gp-rate { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: var(--sunk); color: inherit; font: inherit; font-weight: 600; padding: 8px 12px; cursor: pointer; }
+.gp-rate small { font-weight: 400; opacity: .75; }
+.gp-revs { list-style: none; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.gp-revs .review { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.gp-revs .review p { margin: 4px 0 0; }
