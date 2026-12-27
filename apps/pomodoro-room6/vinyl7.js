@@ -1,0 +1,312 @@
+/* 軟膠玩具風：把烘好光的房間和公仔零件接到正式版的 3D 讀書房上（只給模擬頁用）
+   房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
+import * as THREE from "./three.module.min.js";
+
+const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
+const ATLAS = ["floor", "walls", "props", "furn", "soft"];
+let J = null, BIN = null;
+const tex = {}, geos = {};
+
+/* ---------- 載入 ---------- */
+async function load(ver, total, progress) {
+  let got = 0;
+  const grab = async (u, type) => {
+    const r = await fetch(u + "?v=" + ver); if (!r.ok) throw new Error(u + " " + r.status);
+    const rd = r.body.getReader(), parts = [];
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; progress(Math.min(1, got / total)); }
+    return new Blob(parts, { type });
+  };
+  const img = (blob) => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(blob); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = () => no(new Error("圖片讀不出來")); i.src = u; });
+  await Promise.all([
+    grab("r7.json", "application/json").then((b) => b.text()).then((t) => { J = JSON.parse(t); }),
+    grab("r7.bin", "application/octet-stream").then((b) => b.arrayBuffer()).then((b) => { BIN = b; }),
+    ...ATLAS.flatMap((a) => ["c", "s", "l"].map(async (k) => {
+      const t = new THREE.Texture(await img(await grab("r7-" + a + "-" + k + ".jpg", "image/jpeg")));
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = k === "c" ? 4 : 1; t.needsUpdate = true; tex[a + k] = t;
+    }))
+  ]);
+}
+
+/* ---------- 解開網格 ---------- */
+const view = (T, a) => new T(BIN, a[0], a[1]);
+function positions(m) { const q = view(Uint16Array, m.p), p = new Float32Array(q.length); for (let i = 0; i < q.length; i++) p[i] = m.lo[i % 3] + q[i] / 65535 * m.sz[i % 3]; return p; }
+function roomGeo(name) {
+  if (geos[name]) return geos[name];
+  const m = J.m[name], g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position"));
+  A("position", positions(m), 3); A("normal", view(Int8Array, m.n), 3);
+  if (m.u) A("uv", view(Uint16Array, m.u), 2);
+  if (m.L) A("bakeL", view(Uint8Array, m.L), 4); if (m.C) A("bakeC", view(Uint8Array, m.C), 4); if (m.h) A("hh", view(Uint8Array, m.h), 1);
+  g.setIndex(new THREE.BufferAttribute(view(m.nv > 65535 ? Uint32Array : Uint16Array, m.i), 1));
+  return (geos[name] = g);
+}
+
+/* ---------- 光：三份光的強弱 ---------- */
+const U = { kS: { value: 1 }, flick: { value: 1 }, kD: { value: new THREE.Color(0, 0, 0) }, fireP: { value: new THREE.Vector3(0, -50, 0) } };
+const MIXL = "vec3 soft(vec3 x){ return mix(x, .80 + .20 * (1. - exp(-(x - .80) / .20)), step(.80, x)); }";
+const TF = "vec3(1.0, .50, .20)", KF = 1.9;   // 爐火的顏色
+const matCache = {};
+function roomMat(a) {
+  if (matCache[a]) return matCache[a];
+  const m = new THREE.MeshBasicMaterial({ map: tex[a + "c"] });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { mapS: { value: tex[a + "s"] }, mapL: { value: tex[a + "l"] }, kS: U.kS, flick: U.flick, kD: U.kD });
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D mapS; uniform sampler2D mapL; uniform float kS; uniform float flick; uniform vec3 kD;\n" + MIXL)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+{ vec3 a = texture2D(mapS, vMapUv).rgb * ${J.LS.toFixed(1)}; vec2 b = texture2D(mapL, vMapUv).rg * vec2(${J.LF.toFixed(1)}, ${J.LD.toFixed(1)});
+  vec3 c = diffuseColor.rgb * (a * kS * vec3(1.07, 1.06, 1.) + flick * ${KF.toFixed(2)} * b.x * ${TF} + kD * b.y); float l = dot(c, vec3(.3, .59, .11)); diffuseColor.rgb = soft(max(vec3(0.), mix(vec3(l), c, .96))); }`);
+  };
+  return (matCache[a] = m);
+}
+function litSmall(o) {   // 小擺飾：光存在頂點，亮面反射是即時的
+  const m = new THREE.MeshPhysicalMaterial(o);
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { kS: U.kS, flick: U.flick, kD: U.kD });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 bakeL; attribute vec4 bakeC; uniform float kS; uniform float flick; uniform vec3 kD; varying vec3 vL; varying vec3 vCol;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvCol = bakeC.rgb * bakeC.rgb; vL = bakeL.rgb * bakeL.rgb * 4. * kS + flick * ${KF.toFixed(2)} * bakeL.a * bakeL.a * 2. * ${TF} + kD * bakeC.a * bakeC.a * 4.;`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vL; varying vec3 vCol;").replace("#include <color_fragment>", "diffuseColor.rgb = vCol;")
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\niblIrradiance = vL * PI;").replace("#include <aomap_fragment>", "reflectedLight.directDiffuse *= 0.0;");
+  };
+  return m;
+}
+
+/* ---------- 房間 ---------- */
+let flameU = null, flame = null, fireGlow = null, bulbsI = null, hands = [], wallHands = [], pend = null, scene = null, bulbCol = [], envTex = null, envKey = "", keyLight = null, dirs = [], shadeU = null, lampSpr = [];
+const cv = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+let glowT = null;
+const spr = (color, s, p, o) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(s); m.position.copy(p); m.raycast = () => {}; scene.add(m); return m; };
+const shadowM = new THREE.ShadowMaterial({ color: "#1a0a04", opacity: 0.42, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+
+function flameTexture() {
+  return cv(480, 540, (g) => {
+    g.scale(2, 2); g.translate(-225, -170);
+    const path = (p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 6) g.bezierCurveTo(...p.slice(i, i + 6)); g.closePath(); };
+    const layer = (p, top, bot, y0, y1, glow, blur) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, top); f.addColorStop(1, bot); g.fillStyle = f; g.shadowColor = glow; g.shadowBlur = blur; path(p); g.fill(); };
+    layer([345, 428, 298, 428, 262, 400, 266, 356, 268, 330, 291, 318, 287, 286, 304, 298, 308, 312, 311, 330, 332, 304, 316, 266, 348, 226, 350, 264, 386, 284, 383, 324, 393, 314, 399, 302, 399, 282, 414, 308, 429, 328, 426, 362, 424, 402, 392, 428, 345, 428], "#ee7c26", "#ff9a30", 226, 428, "rgba(255,120,30,.9)", 26);
+    layer([345, 427, 310, 427, 288, 404, 293, 374, 296, 354, 312, 350, 310, 326, 324, 338, 324, 346, 327, 354, 338, 336, 332, 306, 349, 280, 351, 308, 371, 322, 368, 352, 376, 344, 379, 336, 379, 324, 390, 344, 402, 356, 399, 378, 396, 404, 380, 427, 345, 427], "#ffab37", "#ffc44c", 280, 427, "rgba(255,180,60,.9)", 14);
+    layer([346, 426, 318, 426, 303, 406, 308, 386, 311, 374, 322, 370, 321, 354, 331, 362, 332, 368, 334, 374, 342, 360, 338, 340, 348, 320, 350, 340, 364, 352, 361, 374, 367, 368, 369, 362, 369, 354, 378, 368, 387, 376, 384, 392, 381, 410, 370, 426, 346, 426], "#ffdf6e", "#fff3b4", 320, 420, "rgba(255,240,160,1)", 16);
+  });
+}
+const basis = (m, s) => { const x = V(m[0]).normalize(), y = V(m[1]).normalize(), z = V(m[2]).normalize(); return new THREE.Matrix4().makeBasis(x, y, z).scale(new THREE.Vector3(s, s, s)).setPosition(V(m[3])); };
+const handGeo = (l, w) => { const g = new THREE.CapsuleGeometry(w, l, 3, 8); g.translate(0, l / 2, 0); g.scale(1, 1, 0.5); return g; };
+
+function buildRoom(sc, skyTex, tvTex) {
+  scene = sc; glowT = glowT || cv(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, 1], [0.2, 0.55], [0.5, 0.16], [1, 0]].forEach(([o, a]) => r.addColorStop(o, `rgba(255,255,255,${a})`)); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  ATLAS.forEach((a) => {
+    const g = roomGeo(a); scene.add(new THREE.Mesh(g, roomMat(a)));
+    if (a !== "walls" && a !== "props") { const o = new THREE.Mesh(g, shadowM); o.receiveShadow = true; o.renderOrder = 1; o.raycast = () => {}; scene.add(o); }   // 會動的人和東西，影子即時疊在烘好的房間上
+  });
+  scene.add(new THREE.Mesh(roomGeo("back"), new THREE.MeshBasicMaterial({ color: "#2a140b" })));
+  scene.add(new THREE.Mesh(roomGeo("matte"), litSmall({ side: THREE.DoubleSide, roughness: 0.65, envMapIntensity: 0.6 })));
+  scene.add(new THREE.Mesh(roomGeo("gloss"), litSmall({ roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3, envMapIntensity: 0.9 })));
+  shadeU = { k: { value: 1 } };
+  scene.add(new THREE.Mesh(roomGeo("shade"), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: shadeU,
+    vertexShader: "attribute float hh; varying float h; varying vec3 n; varying vec3 w; void main(){ h=hh; n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); w=normalize(-p.xyz); gl_Position=projectionMatrix*p; }",
+    fragmentShader: "varying float h; varying vec3 n; varying vec3 w; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(w))); float c=exp(-pow((h-.42)/.42,2.)); vec3 a=mix(vec3(.93,.66,.36),vec3(1.,.93,.74),smoothstep(.0,.85,f*.75+c*.35)); if(!gl_FrontFacing) a=mix(a,vec3(1.,.9,.66),.6); gl_FragColor=vec4(pow(a,vec3(2.2))*k,1.);\n#include <colorspace_fragment>\n}" })));
+  // 窗外的天空和電視畫面沿用正式版畫的內容
+  { const [x, y, w, h] = J.win, o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: skyTex })); o.position.set(x, y, -3.972); scene.add(o); }
+  { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.455, 0.335), new THREE.MeshBasicMaterial({ map: tvTex })); o.rotation.y = Math.PI / 2; o.position.copy(V(J.tv)); scene.add(o); }
+  { const g = J.brd, t = cv(384, 490, (c) => { c.textAlign = "center"; c.fillStyle = "#fff6e6"; c.font = "bold 62px sans-serif"; c.fillText("CAFÉ", 192, 92); c.strokeStyle = "#f3a9ac"; c.lineWidth = 5; c.beginPath(); c.moveTo(70, 122); c.lineTo(314, 122); c.stroke(); c.font = "44px sans-serif"; ["拿鐵", "可可", "鬆餅"].forEach((s, i) => c.fillText(s, 192, 196 + i * 70)); c.fillStyle = "#ffe08a"; c.font = "bold 42px sans-serif"; c.fillText("今天也加油", 192, 440); });
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.57), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 })); o.applyMatrix4(basis(g, 1)); scene.add(o); }
+  // 爐火
+  const fp = V(J.fire); U.fireP.value.copy(fp).add(new THREE.Vector3(0.15, 0.35, 0));
+  flameU = { t: { value: 0 }, m: { value: flameU ? flameU.m.value : flameTexture() } };
+  flame = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.81), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: flameU,
+    vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader: `varying vec2 u; uniform float t; uniform sampler2D m;
+    void main(){ float y=max(0.,u.y-.06), k=y*y; vec2 q=u;
+      q.x+=k*(.075*sin(t*3.0-u.y*6.)+.035*sin(t*6.1-u.y*11.+u.x*5.)); q.y=.045+(u.y-.045)*(1.+.055*sin(t*4.3+u.x*7.)+.03*sin(t*8.3+u.x*13.));
+      vec4 c=texture2D(m,clamp(q,0.,1.)); c.a*=smoothstep(0.,.04,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));
+      for(int i=0;i<4;i++){ float f=float(i), z=fract(t*(.2+.05*f)+f*.27+.45); vec2 e=vec2(.22+.17*f+.03*sin(t*2.+f*2.),.52+.44*z)-u; float a=smoothstep(.022,.010,abs(e.x)*1.7+abs(e.y)*.85)*sin(z*3.1416); c=mix(c,vec4(1.,.36,.06,1.),a); }
+      gl_FragColor=c;\n#include <colorspace_fragment>\n}` }));
+  flame.position.copy(fp).add(new THREE.Vector3(0.22, 0.40, 0)); flame.rotation.order = "YXZ"; flame.raycast = () => {}; scene.add(flame);
+  fireGlow = spr("#ff8a35", 2.4, fp.clone().add(new THREE.Vector3(0.25, 0.35, 0)), 0.3);
+  lampSpr = J.lamps.map((p) => spr("#ffcf87", 0.95, V(p).add(new THREE.Vector3(0.1, 0, 0.16)), 0.26));
+  // 牆上的燈串
+  { const P = [], line = [], run = (ax, az, bx, bz, n) => { for (let k = 0; k < n; k++) for (let j = 0; j <= 8; j++) { const t = (k + j / 8) / n, u = j / 8, p = new THREE.Vector3(ax + (bx - ax) * t, 3.10 - 0.24 * 4 * u * (1 - u), az + (bz - az) * t); line.push(p); if (j % 2 === 1) P.push(p.clone().add(new THREE.Vector3(0, -0.035, 0))); } };
+    run(7.7, -3.84, -4.72, -3.84, 6); run(-4.84, -3.72, -4.84, 6.9, 5);
+    const L = new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({ color: "#3a2012" })); L.raycast = () => {}; scene.add(L);
+    bulbsI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.036, 10, 8), new THREE.MeshBasicMaterial(), P.length); const m4 = new THREE.Matrix4(), col = ["#ffe3a0", "#ffd07a", "#ffb7a0", "#ffe9c0"];
+    P.forEach((p, i) => { bulbsI.setMatrixAt(i, m4.makeTranslation(p.x, p.y, p.z)); bulbsI.setColorAt(i, C(col[i % 4])); }); bulbsI.raycast = () => {}; scene.add(bulbsI);
+    const pt = new THREE.Points(new THREE.BufferGeometry().setFromPoints(P), new THREE.PointsMaterial({ map: glowT, color: "#ffb85e", size: 0.42, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })); pt.raycast = () => {}; scene.add(pt); }
+  // 六個番茄鐘和牆上的大鐘：指針走真的時間
+  const hm = new THREE.MeshBasicMaterial({ color: "#2a1f1a" });
+  hands = [handGeo(0.056, 0.0088), handGeo(0.09, 0.0068)].map((g) => { const o = new THREE.InstancedMesh(g, hm, 6); o.frustumCulled = false; o.raycast = () => {}; scene.add(o); return o; });
+  wallHands = [handGeo(0.13, 0.012), handGeo(0.19, 0.009)].map((g) => { const o = new THREE.Mesh(g, hm); o.matrixAutoUpdate = false; scene.add(o); return o; });
+  { const o = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), hm); o.applyMatrix4(basis(J.wclk, 1)); scene.add(o); }
+  setClock();
+}
+/* 轉盤上的唱片：在正式版的每格更新裡轉 */
+function recordMesh() { const g = new THREE.Group(); g.position.copy(V(J.rec)).add(new THREE.Vector3(0, 0.008, 0)); [[0.155, 0.012, "#26211e"], [0.052, 0.015, "#d9402f"]].forEach(([r, h, c]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 36), new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 })); g.add(m); }); const n = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.013, 0.012), new THREE.MeshStandardMaterial({ color: "#f4e2c4" })); n.position.set(0.1, 0.002, 0); g.add(n); return g; }
+let clockAt = 0;
+function setClock() {
+  const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60, a = [h * Math.PI / 6, m * Math.PI / 30], T = new THREE.Matrix4(), R = new THREE.Matrix4();
+  J.clk.forEach((c, i) => { const B = basis(c, Math.hypot(...c[0])); hands.forEach((o, k) => o.setMatrixAt(i, T.copy(B).multiply(R.makeRotationZ(-a[k])))); });
+  hands.forEach((o) => { o.instanceMatrix.needsUpdate = true; }); wallHands.forEach((o, k) => o.matrix.copy(basis(J.wclk, 1)).multiply(R.makeRotationZ(-a[k])));
+}
+
+/* ---------- 即時的燈：只照會動的人和東西 ---------- */
+function lighting(sc, renderer) {
+  renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = 1; envKey = "";
+  const mid = new THREE.Vector3(1.4, 0.6, 1.5), Y = 0.64, P = 0.72, fw = new THREE.Vector3(-S(Y) * Math.cos(P), -S(P), -Math.cos(Y) * Math.cos(P)), rt = new THREE.Vector3(Math.cos(Y), 0, -S(Y)), up = new THREE.Vector3().crossVectors(rt, fw);
+  const dir = (c, i, u, r, f, k) => { const l = new THREE.DirectionalLight(c, i); l.position.copy(mid).addScaledVector(up, u * k).addScaledVector(rt, r * k).addScaledVector(fw, f * k); l.target.position.copy(mid); sc.add(l, l.target); return l; };
+  keyLight = dir("#ffe9d2", 3.1, 2.6, -1.6, -3.0, 3); keyLight.castShadow = true; keyLight.shadow.mapSize.set(2048, 2048); keyLight.shadow.bias = -0.0008; keyLight.shadow.normalBias = 0.025; keyLight.shadow.radius = 4; keyLight.shadow.intensity = 0.6;
+  Object.assign(keyLight.shadow.camera, { left: -7.6, right: 7.6, top: 6.4, bottom: -6.4, near: 2, far: 24 });
+  dirs = [dir("#ffe6d6", 0.35, 0.8, 2.5, -3.5, 3), dir("#a9a4ff", 0.5, 1.6, 2.2, 1.0, 3)];
+  sc.environmentIntensity = 2.1;
+}
+/* 時間變了：調整三份光的比例，環境光跟著換 */
+let last = null;
+function applyEnv(e, renderer) {
+  const day = Math.max(0, Math.min(1, (e.sun - 0.2) / 1.6)), sun = C(e.sunC).lerp(C("#ffffff"), 0.35); last = e;
+  U.kS.value = 1.1 + 0.05 * day; U.kD.value.copy(sun).multiplyScalar(1.05 * day).add(C("#5a78c8").multiplyScalar(0.05 * (1 - day)));
+  shadeU.k.value = 1; lampSpr.forEach((s) => { s.material.opacity = 0.26 - 0.10 * day; });
+  if (keyLight) { keyLight.intensity = 3.1 + 0.25 * day; keyLight.color.set("#ffe9d2").lerp(C("#fff6ea"), day * 0.7); }
+  const k = day.toFixed(1) + e.sunC; if (!renderer || (envKey && envKey.split("#")[0] === day.toFixed(1))) return; envKey = k;
+  const s = view(Uint16Array, J.env.s), d = view(Uint16Array, J.env.d), o = new Uint16Array(s.length), F = THREE.DataUtils, c = U.kD.value;
+  for (let i = 0; i < s.length; i++) o[i] = i % 4 === 3 ? s[i] : F.toHalfFloat(F.fromHalfFloat(s[i]) * U.kS.value + F.fromHalfFloat(d[i]) * [c.r, c.g, c.b][i % 4]);
+  const t = new THREE.DataTexture(o, J.env.w, J.env.h, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
+  const pm = new THREE.PMREMGenerator(renderer), rtx = pm.fromEquirectangular(t); pm.dispose(); t.dispose(); if (envTex) envTex.dispose(); envTex = rtx; scene.environment = rtx.texture;
+}
+let BG = null;
+function background() { return BG || (BG = cv(256, 256, (g) => { const r = g.createRadialGradient(128, 120, 10, 128, 128, 180); r.addColorStop(0, "#5a2f1c"); r.addColorStop(1, "#1d0d07"); g.fillStyle = r; g.fillRect(0, 0, 256, 256); })); }
+
+/* 每一格：火光、燈串、時鐘，還有每個人站的地方有多亮 */
+let PR = null;
+/* 坐下時裙襬攤平在椅面上，不會穿過椅墊 */
+function sit(chars) { Object.values(chars).forEach((st) => { const u = st.c.u; if (u) u.sit.value += ((st.c.legs[0].rotation.x < -0.8 ? 1 : 0) - u.sit.value) * 0.35; }); }
+const lit = new THREE.Vector3(), probe = (k, c, x, z) => { const p = J.probe; PR = PR || view(Float32Array, p.v); const fx = Math.max(0, Math.min(p.nx - 1.001, (x - p.x0) / p.d)), fz = Math.max(0, Math.min(p.nz - 1.001, (z - p.z0) / p.d)), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, q = (u, v) => PR[((k * p.nx + u) * p.nz + v) * 3 + c]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
+function tick(t, camera, chars) {
+  const fl = 1 + S(t * 9) * 0.07 + S(t * 23.1) * 0.05 + S(t * 4.3) * 0.05; U.flick.value = fl; fireGlow.material.opacity = 0.3 * fl; flameU.t.value = t;
+  flame.rotation.y = Math.atan2(camera.position.x - flame.position.x, camera.position.z - flame.position.z); flame.rotation.x = -0.25;
+  if (t - clockAt > 1) { clockAt = t; setClock(); }
+  const D = U.kD.value, day = [D.r, D.g, D.b], tf = [1, 0.5, 0.2];
+  Object.values(chars).forEach((st) => {
+    const u = st.c.u; if (!u) return; const x = st.pos.x, z = st.pos.z;
+    const L = [0, 1, 2].map((c) => probe(0, c, x, z) * U.kS.value + (probe(1, 1, x, z) * tf[c]) * KF * fl * 0.6 + probe(2, 1, x, z) * day[c]);
+    const l = L[0] * 0.35 + L[1] * 0.5 + L[2] * 0.15, g = Math.pow(Math.max(0.05, l) / 0.85, 0.55); lit.set(...L.map((v) => Math.min(1.35, Math.max(0.5, g)) * (0.72 + 0.28 * v / Math.max(0.05, l)))); u.lit.value.lerp(lit, st.litOK ? 0.12 : 1); st.litOK = 1;
+    if (st.mode === "sit" && st.seat % 2 === 0) u.lampP.value.copy(V(J.lamps[4 + st.seat / 2])); else u.lampP.value.set(0, -50, 0);
+  });
+}
+
+/* ================= 公仔 ================= */
+// 材質：粗糙度、亮膜、透光感、絨毛感。0膚 1髮 2上衣 3領子 4眼 5嘴 6腮紅 7金 8寶石 9鞋 10褲 11配件 12帽子 13配件二
+const PM = [[0.55, 0, 1, 0], [0.46, 0.12, 0, 0], [0.74, 0, 0, 0], [0.9, 0, 0, 1], [0.22, 0.6, 0, 0], [0.45, 0, 0, 0], [0.7, 0, 0.5, 0], [0.45, 0.25, 0.6, 0], [0.25, 0.8, 0, 0], [0.4, 0.3, 0, 0], [0.8, 0, 0, 0], [0.55, 0.2, 0, 0], [0.5, 0.25, 0, 0], [0.5, 0.1, 0, 0]];
+const KNIT = [0.95, 0, 0, 1], CLOTH = [0.8, 0, 0, 0];
+const SKIN = ["#ffd8c0", "#f3c49c", "#d29a6c", "#ffe8da", "#e2ab84", "#a86a45", "#8a5532", "#653f28"];
+const HAIR = ["#3b2620", "#7a4526", "#cb8c48", "#2a2a36", "#1c1716", "#ecc97f", "#b8372a", "#a6a6ae", "#f4f0e8", "#e58aa6", "#5a7ad0", "#8465cf", "#4a8f6c"];
+const HAIRID = ["#3b2a20", "#7a4a2a", "#c58b4c", "#2c2c34", "#151515", "#e6c27a", "#b0302a", "#9a9aa0", "#f2efe8", "#e88aa8", "#5a7ad0", "#7a5ad0", "#4a8a6a"];
+// 上衣：底色、領子（種類、顏色）、花樣（1橫條 2格子 3開襟 4吊帶褲 5拉鍊 6西裝）、花樣的兩個顏色
+const TOP = {
+  "tee-blue": ["#66a2e2", "ring", "#8ebcf6"], "tee-pink": ["#ea8a94", "ring", "#fbd3d2"], stripe: ["#f6efe2", "ring", "#f6efe2", 1, "#5b86bd"], hoodie: ["#6fae6c", "hood", "#5b9a5c"],
+  sweater: ["#f0b83e", "roll", "#e0a22c"], cardigan: ["#e6cfa8", "ring", "#f8f2e6", 3, "#f8f2e6", "#b08a5a"], plaid: ["#d8574a", "doll2", "#c44a3e", 2, "#8f2f28", "#f0c9a8"], sport: ["#3f8079", "ring", "#f3efe6", 5, "#f3efe6"],
+  overalls: ["#f6efe2", "ring", "#f6efe2", 4, "#5d86bd", "#f0b83e"], denim: ["#5d84b4", "doll2", "#4d739f", 5, "#ecd9ab"], turtle: ["#45405a", "roll", "#3a364c"], suit: ["#34405e", "doll2", "#2b3550", 6, "#f8f4ec", "#c9382c"], pjtop: ["#b9cbea", "doll2", "#f4f6fb", 1, "#a3b9e2"]
+};
+const LEG = { jeans: "#4f74a8", khaki: "#cdb488", blackp: "#35333c", shorts: "#ead6b2", skirt: "#d8574a", suitp: "#34405e", trackp: "#3f8079", pjp: "#b9cbea" };
+const HATS = { crown: {}, beanie: { 12: "#d8453a", 11: "#fff3e0" }, straw: { 12: "#efca82", 13: "#cf3a2e" }, beret: { 12: "#4f4a6c" }, flower: { 12: "#f08ea2" }, cap: { 12: "#5b90d6", 13: "#3f6fb4" }, bunnyband: { 12: "#fff8f0", 11: "#f3a7b4" }, catband: { 12: "#4a4560" }, bucket: { 12: "#d8c18f", 13: "#a88d5c" } };
+const has = (v, id) => (" " + (v || "") + " ").includes(" " + id + " ");
+const lin = (h) => { const c = C(h); return [Math.sqrt(c.r) * 255, Math.sqrt(c.g) * 255, Math.sqrt(c.b) * 255]; };
+const partP = {}, merged = new Map();
+/* 把同一塊會一起動的零件併成一個網格；同樣的打扮重複用 */
+function merge(list) {
+  const key = JSON.stringify(list); if (merged.has(key)) return merged.get(key);
+  let nv = 0, ni = 0; list.forEach((l) => { const m = J.parts[l.k]; nv += m.nv; ni += m.i[1]; });
+  const P = new Float32Array(nv * 3), N = new Int8Array(nv * 3), K = new Uint8Array(nv * 4), M = new Uint8Array(nv * 4), O = new Uint8Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
+  list.forEach((l) => {
+    const m = J.parts[l.k], p = partP[l.k] || (partP[l.k] = positions(m)), n = view(Int8Array, m.n), id = view(Uint8Array, m.id), ix = view(Uint16Array, m.i), ao = l.ao && J.ao[l.ao] ? view(Uint8Array, J.ao[l.ao]) : J.ao[l.k] ? view(Uint8Array, J.ao[l.k]) : null, o = l.at || [0, 0, 0], sc = l.s || 1, col = {}, pm = {}, cr = Math.cos(l.rx || 0), sr = Math.sin(l.rx || 0);
+    for (let i = 0; i < m.nv; i++) {
+      const k = id[i], c = col[k] || (col[k] = lin(l.c[k] || "#ffffff")), r = pm[k] || (pm[k] = ((l.pm && l.pm[k]) || PM[k]).map((x) => x * 255));
+      for (let j = 0; j < 3; j++) { const y = p[i * 3 + 1], z = p[i * 3 + 2], ny = n[i * 3 + 1], nz = n[i * 3 + 2]; P[(v + i) * 3 + j] = (j === 0 ? p[i * 3] : j === 1 ? y * cr - z * sr : y * sr + z * cr) * sc + o[j]; N[(v + i) * 3 + j] = j === 0 ? n[i * 3] : j === 1 ? ny * cr - nz * sr : ny * sr + nz * cr; K[(v + i) * 4 + j] = c[j]; }
+      K[(v + i) * 4 + 3] = (l.pat && k === 2 ? l.pat : 0) * 20 + (l.cloth ? 130 : 0); for (let j = 0; j < 4; j++) M[(v + i) * 4 + j] = r[j]; O[v + i] = ao ? ao[i] : 255;
+    }
+    for (let i = 0; i < ix.length; i++) I[q + i] = ix[i] + v; v += m.nv; q += ix.length;
+  });
+  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position")); A("position", P, 3); A("normal", N, 3); A("cc", K, 4); A("mm", M, 4); A("ao", O, 1); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); merged.set(key, g); return g;
+}
+function charMat(u) {
+  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.01, clearcoatRoughness: 0.3, sheen: 0.3, sheenRoughness: 0.5, sheenColor: C("#ffd9c0") });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u, { fireP: U.fireP, flick: U.flick });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float sit; attribute vec4 cc; attribute vec4 mm; attribute float ao; varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvC = cc.rgb * cc.rgb; vPt = cc.a * 12.75; if (vPt > 6.25) { vPt -= 6.5; float q = max(0., .035 - position.y); transformed.y += q * .86 * sit; transformed.x *= 1. + .5 * q * sit; transformed.z += (transformed.z > 0. ? .55 : -.05) * q * sit; } vM = mm; vAO = ao; vP = position; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vNW = normalize(mat3(modelMatrix) * normal);");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW; uniform vec3 lampP; uniform vec3 fireP; uniform float flick; uniform vec3 lit; uniform vec3 pa; uniform vec3 pb;
+float h1(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z)-.5; }
+vec3 glow(vec3 L, vec3 c){ vec3 d=L-vW; float r=dot(d,d); return c*max(0.,(dot(normalize(vNW),d/sqrt(r))+.25)/1.25)/(r+.05); }
+float bd(float x, float w){ float f=fwidth(x)*.75+1e-5; return smoothstep(w+f,w-f,abs(x)); }
+float bdp(float x, float per, float w){ return bd(mod(x+per*.5,per)-per*.5,w); }`)
+      .replace("#include <color_fragment>", `vec3 k3 = vC;
+if (vPt > .5) { float f = step(0., vP.z), x = vP.x, y = vP.y;
+  if (vPt < 1.5) k3 = mix(k3, pa, bdp(y, .085, .017));
+  else if (vPt < 2.5) { k3 = mix(k3, pa, .75 * bdp(y, .11, .020)); k3 = mix(k3, pa, .75 * bdp(atan(x, vP.z) * .17, .11, .018)); k3 = mix(k3, pb, .8 * bdp(y + .04, .11, .004)); }
+  else if (vPt < 3.5) k3 = mix(k3, pa, f * bd(x, .032 + .10 * max(0., y - .26)));
+  else if (vPt < 4.5) { float b = max(smoothstep(.075, .068, y), f * bd(x, .098) * smoothstep(.245, .238, y)); b = max(b, bd(abs(x) - .078, .018) * step(.1, y)); k3 = mix(k3, pa, b); k3 = mix(k3, pb, f * smoothstep(.017, .013, length(vec2(abs(x) - .078, y - .222)))); }
+  else if (vPt < 5.5) k3 = mix(k3, pa, f * bd(x, .007));
+  else { float w = .10 * smoothstep(.10, .40, y); k3 = mix(k3, pa, f * bd(x, w)); k3 = mix(k3, pb, f * bd(x, .017 + .010 * smoothstep(.36, .20, y)) * step(.15, y)); } }
+diffuseColor.rgb = k3;`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vM.x;")
+      .replace("#include <normal_fragment_maps>", "if (vM.w > .5) { vec3 q = floor(vP * 420.); normal = normalize(normal + .32 * vec3(h1(q), h1(q + 17.), h1(q + 31.))); }")
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat = vM.y; material.sheenColor *= smoothstep(.02, .16, dot(vC, vec3(.3, .6, .1)));")
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * mix(.45, 1., vAO) * (glow(lampP, vec3(1., .66, .36) * .07) + glow(fireP, vec3(1., .42, .13) * .36 * flick)) + vM.z * vec3(.05, .011, .003) * lit;")
+      .replace("#include <aomap_fragment>", `float aoK = mix(0.35, 1.0, vAO); vec3 aoC = mix(vec3(aoK), pow(vec3(aoK), vec3(0.55, 0.95, 1.15)), vM.z);
+        reflectedLight.indirectDiffuse *= aoC * lit; reflectedLight.indirectSpecular *= .55 * aoK * lit; reflectedLight.directDiffuse *= mix(vec3(1.0), aoC, 0.55) * lit; reflectedLight.directSpecular *= lit;`);
+  };
+  return m;
+}
+/* 依照造型資料挑零件。回傳的骨架跟正式版一樣，所以走路、坐下、動作都沿用 */
+function makeChar(look) {
+  look = look || {}; const girl = look.g === "girl", skin = SKIN[look.skin] || SKIN[0], hc = HAIR[look.hair] || HAIR[0], base = { 0: skin, 1: hc, 4: "#1a1412", 5: "#4e2417", 6: girl ? "#f7a497" : "#f3b39c", 7: "#f7cd48", 8: "#cf2a22", 11: "#fff3e0" };
+  if ((look.skin || 0) === 5 || look.skin > 5) base[6] = "#c9674a"; if (hc === "#f4f0e8") base[1] = hc;
+  const c = (o) => Object.assign({}, base, o), T = TOP[look.top] || TOP["tee-blue"], dress = girl && !LEG[look.legs], g = girl ? "g" : "b", hat = HATS[look.hat] ? look.hat : "", covers = ["cap", "beanie", "straw", "beret", "bucket"].includes(hat);
+  let st = look.style || ""; const alias = st || (girl ? "girl" : "boy"); let hs = alias; if (covers && ["curly", "spiky", "buns", "boy"].includes(hs)) hs = girl ? "bob" : "short";
+  if (!J.parts["hair_" + hs]) hs = girl ? "girl" : "boy";
+  const u = { sit: { value: 0 }, lit: { value: new THREE.Vector3(1, 1, 1) }, lampP: { value: new THREE.Vector3(0, -50, 0) }, pa: { value: C(T[4] || "#fff") }, pb: { value: C(T[5] || "#fff") } }, M = charMat(u);
+  const mesh = (list, parent) => { const o = new THREE.Mesh(merge(list), M); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
+  const root = new THREE.Group(), hips = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group(); hips.position.y = 0.36; root.add(hips); hips.add(torso); head.position.y = 0.72; torso.add(head);
+  // 腿、裙子
+  const lc = LEG[look.legs] || "#566a92", shoe = girl ? "#d2453a" : { jeans: "#f3ead8", suitp: "#3a2a24", blackp: "#f3ead8" }[look.legs] || "#8a5636", kind = dress || look.legs === "skirt" ? "leg_bare" : look.legs === "shorts" ? "leg_short" : "leg_long", lcol = c({ 9: shoe, 10: lc });
+  const legs = [-0.085, 0.085].map((x) => { const p = new THREE.Group(); p.position.set(x, 0, 0); hips.add(p); mesh([{ k: kind, c: lcol }], p); return p; });
+  if (look.legs === "skirt") mesh([{ k: "skirt", c: lcol, cloth: 1 }], hips); else if (!dress) mesh([{ k: "hip", c: lcol }], hips);
+  // 身體、領子、脖子和背上的配件
+  const pat = T[3] || 0, tl = [{ cloth: dress ? 1 : 0, k: dress ? "torso_dress" : "torso_shirt", c: c({ 2: T[0] }), pat, pm: look.top === "sweater" || look.top === "cardigan" ? { 2: KNIT } : undefined }];
+  const coll = dress && ["tee-blue", "tee-pink", undefined].includes(look.top) ? "doll" : T[1]; tl.push({ k: "collar_" + (dress && coll === "doll2" ? "doll" : coll), c: c({ 3: T[2], 11: "#fff3e0" }), pm: { 3: coll === "doll" || coll === "roll" ? KNIT : CLOTH } });
+  if (has(look.neck, "scarf")) tl.push({ k: "neck_scarf", c: c({ 12: "#d8453a" }), pm: { 12: KNIT } }); if (has(look.neck, "bowtie")) tl.push({ k: "neck_bowtie", c: c({ 12: "#c9382c" }) }); if (has(look.neck, "pearls")) tl.push({ k: "neck_pearls", c: c({ 11: "#fffaf2" }), pm: { 11: [0.2, 0.7, 0, 0] } }); if (has(look.neck, "tie")) tl.push({ k: "neck_tie", c: c({ 12: "#3f66a6" }) });
+  if (has(look.back, "backpack")) tl.push({ k: "back_backpack", c: c({ 12: "#ecae3e", 13: "#b98228" }) }); if (has(look.back, "wings")) tl.push({ k: "back_wings", c: c({ 11: "#fffaf4" }), pm: { 11: [0.7, 0, 0, 0] } }); if (has(look.back, "cape")) tl.push({ k: "back_cape", c: c({ 12: "#c2352c" }), pm: { 12: CLOTH } });
+  mesh(tl, torso);
+  const arms = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(0.2 * s, 0.36, 0); p.rotation.z = 0.12 * s; torso.add(p); mesh([{ k: "arm", c: c({ 2: T[0] }), pat: pat === 1 || pat === 2 ? pat : 0, pm: tl[0].pm }], p); return p; });
+  // 頭、髮型、帽子、臉和耳朵的配件
+  const hl = [{ k: "head_" + g, c: c({}), ao: "head_" + g + ">hair_" + hs }, { k: "hair_" + hs, c: c({}), ao: "hair_" + hs + ">hair_" + hs }];
+  if (alias === "girl" && !hat) hl.push({ k: "x_pin", c: c({ 12: "#f08ea2" }) }); if (alias === "pony") hl.push({ k: "x_tie1", c: c({ 12: "#f08ea2" }) }); if (alias === "twins") hl.push({ k: "x_ties", c: c({ 12: "#e0483c" }) }); if (alias === "buns" && !covers) hl.push({ k: "x_ribbons", c: c({ 12: "#e0483c" }) });
+  if (hat) hl.push({ k: "hat_" + hat, c: c(HATS[hat]), rx: { cap: -0.24, straw: -0.2, bucket: -0.17, beanie: -0.08 }[hat] || 0, at: { cap: [0, 0.012, -0.02], straw: [0, 0.01, -0.03], bucket: [0, 0.01, -0.03] }[hat], pm: { beanie: { 12: KNIT, 11: KNIT }, beret: { 12: CLOTH }, straw: { 12: CLOTH }, bucket: { 12: CLOTH, 13: CLOTH } }[hat] });
+  if (has(look.face, "glasses")) hl.push({ k: "face_glasses", c: c({ 12: "#4a3024" }) }); if (has(look.face, "shades")) hl.push({ k: "face_shades", c: c({}) }); if (has(look.face, "star")) hl.push({ k: "face_star", c: c({}) });
+  if (has(look.ears, "phones")) hl.push({ k: "ears_phones", c: c({ 12: "#5a7690" }) }); if (has(look.ears, "muffs")) hl.push({ k: "ears_muffs", c: c({ 12: "#f4b8c2" }), pm: { 12: KNIT } });
+  mesh(hl, head);
+  const HS = 0.305, ec = J.eye[g + "R"], eyes = [new THREE.Group()]; eyes[0].position.set(0, ec[1] * HS, 0); head.add(eyes[0]);
+  const em = mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [J.eye[g + s][0] * HS, 0, J.eye[g + s][2] * HS] })).concat(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: { 4: "#ffffff" }, pm: { 4: [0.4, 0, 0, 0] }, s: 0.27, at: [J.eye[g + s][0] * HS - (girl ? 0.013 : 0.010), girl ? 0.019 : 0.015, J.eye[g + s][2] * HS + (girl ? 0.0165 : 0.0135)] }))), eyes[0]); em.scale.y = 0.8; em.castShadow = false;
+  return { root, hips, torso, head, legs, arms, eyes, u };
+}
+
+/* 量每秒幾格；手機太吃力時自動降一點解析度，保持順暢 */
+const HQ = /[?&]hq/.test(location.search), PC = { n: 0, t: 0, slow: 0, pr: 0 };
+function pace(renderer, now, resize) {
+  if (!PC.t || now - PC.last > 500) { PC.t = now; PC.n = 0; } PC.last = now; PC.n++;
+  if (now - PC.t < 1500) return; const fps = PC.n * 1000 / (now - PC.t); PC.t = now; PC.n = 0;
+  const el = document.getElementById("k7-fps"); if (el) el.textContent = Math.round(fps) + " FPS";
+  PC.pr = PC.pr || renderer.getPixelRatio(); PC.slow = fps < 34 ? PC.slow + 1 : 0;
+  if (!HQ && PC.slow >= 3 && PC.pr > 1.05) { PC.slow = 0; PC.pr = Math.max(1, PC.pr - 0.35); renderer.setPixelRatio(PC.pr); resize(); if (keyLight && keyLight.shadow.mapSize.x > 1024) { keyLight.shadow.mapSize.set(1024, 1024); if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; } } }
+}
+
+/* 圓角的盒子：桌上的書、筆電這些即時的小東西用 */
+const boxes = {};
+function softBox(w, h, d) {
+  const key = [w, h, d].map((x) => x.toFixed(4)).join(); if (boxes[key]) return boxes[key];
+  const m = Math.min(w, h, d), r = Math.min(m * 0.32, 0.03); if (m < 0.004) return (boxes[key] = new THREE.BoxGeometry(w, h, d));
+  const n = m > 0.03 ? 2 : 1, g = new THREE.BoxGeometry(1, 1, 1, 2 * n + 1, 2 * n + 1, 2 * n + 1), p = g.attributes.position, no = g.attributes.normal, H = [w / 2, h / 2, d / 2], v = new THREE.Vector3(), q = new THREE.Vector3();
+  const f = (t, a) => { const k = Math.round((t + 0.5) * (2 * n + 1)); return k <= n ? [-(a - r), -(n - k) / n] : [a - r, (k - n - 1) / n]; };
+  for (let i = 0; i < p.count; i++) {
+    const a = [p.getX(i), p.getY(i), p.getZ(i)], e = a.map((t, k) => f(t, H[k])); const nx = [no.getX(i), no.getY(i), no.getZ(i)];
+    q.set(...e.map((s, k) => (Math.abs(nx[k]) > 0.5 ? nx[k] : Math.tan(s[1] * Math.PI / 4)))); q.normalize(); v.set(e[0][0], e[1][0], e[2][0]).addScaledVector(q, r); p.setXYZ(i, v.x, v.y, v.z); no.setXYZ(i, q.x, q.y, q.z);
+  }
+  return (boxes[key] = g);
+}
+const V7 = { sit, pace, load, buildRoom, recordMesh, lighting, applyEnv, background, tick, makeChar, softBox, on: false, seatProxy: () => new THREE.MeshBasicMaterial({ visible: false }) };
+export default V7;
