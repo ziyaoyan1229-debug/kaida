@@ -670,16 +670,49 @@
       '<g class="ex ex2">' + arc(-5.5) + dot(5.5) + '<path d="M-2.5 ' + (hy + 6) + ' q2.5 2 5 -.6" fill="none" stroke="' + lip + '" stroke-width="1.1" stroke-linecap="round"/></g>' +
       '<g class="ex ex3"><circle cx="-5.5" cy="' + y + '" r="2.2" fill="' + ink + '"/><circle cx="5.5" cy="' + y + '" r="2.2" fill="' + ink + '"/><ellipse cx="0" cy="' + (hy + 7) + '" rx="1.6" ry="2" fill="' + lip + '"/></g>';
   }
+  /* ===== 3D 拍的照片 =====
+     能用 3D 的裝置，角色和寵物都用 portrait.js 拍的照片；還沒拍好先空著，拍好自動補上。不支援 3D 才用上面的平面畫 */
+  var gl3 = null;
+  function has3d() {
+    if (gl3 === null) { gl3 = false; try { var c = document.createElement("canvas"); gl3 = !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) {} }
+    return gl3;
+  }
+  var shots = {
+    want: {}, url: {}, queue: [], order: [], flat: {}, kick: null,
+    start: function (run) { this.kick = run; run(); },
+    next: function () { return this.queue.shift(); },
+    done: function (k, u) { delete this.want[k]; if (!u) return; this.url[k] = u; this.order.push(k); each(k, function (g) { var i = g.firstChild; i.setAttribute("href", u); g.classList.add("ok"); }); },
+    // 太多就丟掉最舊的；還在畫面上的留著
+    trim: function (n) { var o = this.order, left = []; while (o.length > n) { var k = o.shift(), used = false; each(k, function () { used = true; }); if (used) left.push(k); else { URL.revokeObjectURL(this.url[k]); delete this.url[k]; delete this.flat[k]; } } this.order = left.concat(o); },
+    // 3D 載不下來：改用平面畫
+    fail: function () { gl3 = false; var f = this.flat; document.querySelectorAll("g.pt").forEach(function (g) { var k = g.getAttribute("data-pt"); if (f[k]) g.outerHTML = f[k](); }); }
+  };
+  function each(k, fn) { document.querySelectorAll("g.pt").forEach(function (g) { if (g.getAttribute("data-pt") === k) fn(g); }); }
+  function shot(spec, x, y, w, h, flat) {
+    if (!has3d()) return flat();
+    var k = JSON.stringify(spec), u = shots.url[k]; shots.flat[k] = flat;
+    if (!u && !shots.want[k]) { shots.want[k] = spec; shots.queue.push(k); if (shots.kick) setTimeout(shots.kick, 0); }
+    return '<g class="pt' + (u ? " ok" : "") + '" data-pt="' + esc(k) + '"><image' + (u ? ' href="' + u + '"' : "") + ' x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/></g>';
+  }
+  window.addEventListener("kaida3d-fail", function () { shots.fail(); });
+  // 只留會影響外觀的欄位，同樣打扮的照片可以共用
+  function pure(look, pet) { var o = {}; ["g", "skin", "hair", "style", "top", "legs", "hat", "face", "neck", "ears", "back"].concat(pet ? ["pet", "ps", "pm"] : []).forEach(function (k) { if (look && look[k] != null && look[k] !== "") o[k] = look[k]; }); return o; }
+  function charShot(look, pet, flat, yaw) { return shot(Object.assign({ t: "char", look: pure(look || defaultLook(), pet) }, yaw ? { yaw: yaw } : {}), -43, -79.1, 86, 86, flat); }
+
   function bust(look, still, headPet) {
-    return '<g class="bust">' + character(look, "stand", still ? { smile: true, noPet: true, headPet: headPet } : { expr: true, noPet: true, headPet: headPet }) + '</g>';
+    return charShot(look, false, function () { return '<g class="bust">' + character(look, "stand", still ? { smile: true, noPet: true, headPet: headPet } : { expr: true, noPet: true, headPet: headPet }) + '</g>'; });
   }
-
-  /* 角色預覽（角色頁與選單用） */
-  function preview(look, opt) {
-    opt = opt || {};
-    return '<rect x="-60" y="-100" width="120" height="116" rx="10" fill="#efe0c6"/><rect x="-60" y="-4" width="120" height="20" fill="#c8976a"/>' +
-      '<g transform="scale(1.35)">' + character(look, "stand", { smile: true, petX: 24 }) + '</g>';
+  function petArt(kind, x, y, ps, pm) {
+    var s = { t: "pet", kind: kind, ps: ps != null ? Math.min(2, ps) : 2 }; if (pm) s.pm = pm;
+    return shot(s, x - 21.6, y - 38.9, 43.2, 43.2, function () { return pet(kind, x, y, ps, pm); });
   }
+  /* 角色預覽（角色頁與選單用）；bare：不要背景；yaw：轉幾度（弧度），看背後的配件用 */
+  function preview(look, bare, yaw) {
+    return (bare ? "" : '<rect x="-60" y="-100" width="120" height="116" rx="10" fill="#efe0c6"/><path d="M-60 -6 H60 V6 a10 10 0 0 1 -10 10 H-50 a10 10 0 0 1 -10 -10 Z" fill="#b98050"/><rect x="-60" y="-6" width="120" height="1.6" fill="#d9a673"/>') +
+      '<g transform="scale(1.35)">' + charShot(look, true, function () { return character(look, "stand", { smile: true, petX: 24 }); }, yaw) + '</g>';
+  }
+  /* 首頁的小讀者 */
+  function reader(spec, flat) { return shot(Object.assign({ t: "desk" }, spec, { look: pure(spec.look) }), -56, -76, 112, 82, flat); }
 
-  window.KaidaScene = { flag: flag, pet: pet, render: render, move: move, preview: preview, bust: bust, ITEMS: ITEMS, CATS: CATS, item: item, growth: growth, has: has, toggle: toggle, STACK: STACK, SKINS: SKINS, HAIRS: HAIRS, ACTS: ACTS, defaultLook: defaultLook, W: W, H: H };
+  window.KaidaScene = { flag: flag, has3d: has3d, shots: shots, reader: reader, pet: petArt, render: render, move: move, preview: preview, bust: bust, ITEMS: ITEMS, CATS: CATS, item: item, growth: growth, has: has, toggle: toggle, STACK: STACK, SKINS: SKINS, HAIRS: HAIRS, ACTS: ACTS, defaultLook: defaultLook, W: W, H: H };
 })();
