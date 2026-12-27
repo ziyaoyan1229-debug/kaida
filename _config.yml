@@ -1,0 +1,5 @@
+# 原生 iOS 專案（含 Xcode 的符號連結）不是網頁，排除後 GitHub Pages 才建置得起來
+exclude:
+  - apps/pomodoro-ios/ios
+  - apps/pomodoro-ios/node_modules
+  - render.yaml
