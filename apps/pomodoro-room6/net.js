@@ -1,0 +1,336 @@
+/* 番茄讀書會：四碼房號的即時房間（透過公開 MQTT 伺服器，只傳暱稱、角色和狀態） */
+(function () {
+  var BROKER = "wss://broker.hivemq.com:8884/mqtt";
+  try {
+    var q = new URLSearchParams(location.search).get("broker");
+    if (q && /^wss?:\/\//.test(q)) BROKER = q; // 測試用
+  } catch (e) {}
+  var PREFIX = "kaida-pomo/v1/";
+  var MAX = 6;
+  var STALE = 100 * 1000;   // 超過 100 秒沒心跳視為離開
+  var EXPIRE = 24 * 3600 * 1000; // 房間 24 小時沒人就過期
+
+  function Room() {
+    this.client = null; this.code = null; this.meId = null; this.meta = null;
+    this.members = {}; this.onChange = function () {}; this.onStatus = function () {}; this.hb = null; this.me = null;
+  }
+
+  function parse(buf) {
+    try { var s = typeof buf === "string" ? buf : new TextDecoder().decode(buf); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  }
+  // 角色外觀：只留認得的欄位、限制長度
+  function cleanLook(look) {
+    look = look && typeof look === "object" ? look : {};
+    var L = {};
+    ["g", "top", "legs", "style", "hat", "face", "neck", "ears", "back", "pet"].forEach(function (k) { if (typeof look[k] === "string") L[k] = look[k].slice(0, 40); });
+    L.skin = Math.max(0, Math.min(7, +look.skin || 0)); L.hair = Math.max(0, Math.min(12, +look.hair || 0));
+    return L;
+  }
+  function cleanMember(id, m) {
+    if (!m || typeof m !== "object") return null;
+    var L = cleanLook(m.look);
+    return {
+      id: id, name: String(m.name || "?").slice(0, 16), look: L, act: String(m.act || "read").slice(0, 16),
+      joined: +m.joined || 0, ts: +m.ts || 0, up: !!m.up, away: !!m.away, fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", av: typeof m.av === "string" ? m.av.slice(0, 4) : "", say: typeof m.say === "string" ? m.say.slice(0, 20) : "", emo: /^[a-z]{2,8}$/.test(m.emo || "") ? m.emo : "", sayAt: +m.sayAt || 0, dk: m.dk == null ? null : Math.max(0, Math.min(864e5, +m.dk || 0)), dkAt: +m.dkAt || 0, seat: m.seat >= 0 && m.seat < 12 ? Math.floor(m.seat) : -1,
+      ct: typeof m.ct === "string" ? m.ct.slice(0, 80) : "", ctAt: +m.ctAt || 0, ctTo: /^[a-z0-9]{4,16}$/i.test(m.ctTo || "") ? m.ctTo : "", wh: !!m.wh, dnd: !!m.dnd, vis: /^[a-z0-9]{2,16}$/i.test(m.vis || "") ? m.vis : "", visAt: +m.visAt || 0, hr: Math.max(0, Math.min(1e7, Math.floor(+m.hr || 0))), pz: !!m.pz, pm: m.pm === "sad" || m.pm === "happy" ? m.pm : ""
+    };
+  }
+
+  Room.prototype.fresh = function () {
+    var now = Date.now(), out = [], self = this;
+    Object.keys(this.members).forEach(function (id) {
+      var m = self.members[id];
+      if (id === self.meId || now - m.ts < STALE) out.push(m);
+    });
+    out.sort(function (a, b) { return a.joined - b.joined || (a.id < b.id ? -1 : 1); });
+    return out;
+  };
+
+  /* opts: { code, create, me:{id,name,look,act}, cfg:{focus,brk} } → Promise<{ok, reason, meta}> */
+  Room.prototype.join = function (opts) {
+    var self = this;
+    if (!window.mqtt) return Promise.resolve({ ok: false, reason: "offline" });
+    this.code = opts.code; this.meId = opts.me.id; this.members = {}; this.meta = null;
+    var base = PREFIX + opts.code;
+    var mine = base + "/m/" + opts.me.id;
+    this.me = { name: opts.me.name, look: opts.me.look, act: opts.me.act, av: opts.me.av, fl: opts.me.fl, hr: opts.me.hr, up: opts.me.up, joined: Date.now(), ts: Date.now() };
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(r) { if (!done) { done = true; resolve(r); } }
+      var c;
+      try {
+        c = window.mqtt.connect(BROKER, {
+          clientId: "kp_" + opts.me.id + "_" + Math.random().toString(36).slice(2, 7),
+          clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 9000,
+          will: { topic: mine, payload: "", retain: true, qos: 1 }
+        });
+      } catch (e) { finish({ ok: false, reason: "offline" }); return; }
+      self.client = c;
+      var timer = setTimeout(function () { if (!done) { self.leave(); finish({ ok: false, reason: "offline" }); } }, 12000);
+      c.on("message", function (topic, payload) {
+        if (topic === base + "/meta") { self.meta = parse(payload); }
+        else if (topic.indexOf(base + "/m/") === 0) {
+          var id = topic.slice((base + "/m/").length);
+          var m = parse(payload);
+          if (!m) delete self.members[id];
+          else { var cm = cleanMember(id, m); if (cm) self.members[id] = cm; }
+        }
+        if (done) self.onChange();
+      });
+      c.on("connect", function () {
+        self.onStatus("online");
+        if (done) { self.publishMe(); return; } // 重新連線
+        c.subscribe(base + "/#", { qos: 1 }, function (err) {
+          if (err) { clearTimeout(timer); self.leave(); finish({ ok: false, reason: "offline" }); return; }
+          // 等保留訊息進來
+          setTimeout(function () {
+            clearTimeout(timer);
+            var now = Date.now();
+            var others = self.fresh().filter(function (m) { return m.id !== self.meId; });
+            var meta = self.meta;
+            var alive = meta && (others.length || now - (meta.created || 0) < EXPIRE);
+            if (opts.create) {
+              if (alive) { self.leave(); finish({ ok: false, reason: "taken" }); return; }
+              meta = { focus: opts.cfg.focus, brk: opts.cfg.brk, origin: now, created: now, test: !!opts.cfg.test, theme: String(opts.cfg.theme || "home").slice(0, 12), host: String(opts.cfg.host || "").slice(0, 16) };
+              if (opts.cfg.pub) { meta.pub = 1; meta.mode = String(opts.cfg.pub).slice(0, 8); }
+              c.publish(base + "/meta", JSON.stringify(meta), { retain: true, qos: 1 });
+              self.meta = meta;
+            } else {
+              if (!alive || !meta || !meta.focus) { self.leave(); finish({ ok: false, reason: "notfound" }); return; }
+              if (others.length >= MAX) { self.leave(); finish({ ok: false, reason: "full" }); return; }
+              // 有人在就延長房間壽命
+              meta.created = now;
+              c.publish(base + "/meta", JSON.stringify(meta), { retain: true, qos: 1 });
+            }
+            self.meta = meta;
+            self.lobby = meta.pub && meta.mode ? PREFIX + "lobby/" + meta.mode + "/" + opts.code : null;
+            self.publishMe();
+            self.hb = setInterval(function () { self.publishMe(); }, 30000);
+            finish({ ok: true, meta: meta });
+            self.onChange();
+          }, 1600);
+        });
+      });
+      c.on("offline", function () { self.onStatus("offline"); });
+      c.on("reconnect", function () { self.onStatus("connecting"); });
+      c.on("error", function () { if (!done) { clearTimeout(timer); self.leave(); finish({ ok: false, reason: "offline" }); } });
+    });
+  };
+
+  Room.prototype.publishMe = function (patch) {
+    if (!this.client || !this.me) return;
+    if (patch) Object.keys(patch).forEach(function (k) { this.me[k] = patch[k]; }, this);
+    this.me.ts = Date.now();
+    var mine = PREFIX + this.code + "/m/" + this.meId;
+    this.members[this.meId] = cleanMember(this.meId, this.me);
+    this.client.publish(mine, JSON.stringify(this.me), { retain: true, qos: 1 });
+    // 公開房間：順便更新大廳裡的人數，讓「直接開始」的人配得到
+    if (this.lobby) this.client.publish(this.lobby, JSON.stringify(this.lobbyMsg()), { retain: true, qos: 1 });
+  };
+
+  // 大廳資訊：人數、主題、房裡的人（讓「直接開始」先配到有好友的房間）
+  Room.prototype.lobbyMsg = function (without) {
+    var ids = this.fresh().map(function (m) { return m.id; }).filter(function (id) { return id !== without; });
+    return { n: ids.length, ts: Date.now(), th: this.meta && this.meta.theme, ids: ids.slice(0, MAX) };
+  };
+
+  Room.prototype.leave = function () {
+    if (this.hb) { clearInterval(this.hb); this.hb = null; }
+    var c = this.client; this.client = null;
+    if (c) {
+      try {
+        var self = this, alone = !this.fresh().some(function (m) { return m.id !== self.meId; });
+        if (c.connected && this.lobby) c.publish(this.lobby, alone ? "" : JSON.stringify(this.lobbyMsg(this.meId)), { retain: true, qos: 1 });
+        if (c.connected && this.code && this.meId) c.publish(PREFIX + this.code + "/m/" + this.meId, "", { retain: true, qos: 1 }, function () { c.end(true); });
+        else c.end(true);
+      } catch (e) {}
+    }
+    this.me = null; this.lobby = null;
+  };
+
+  /* 直接開始：看大廳裡同一種時間、還有空位的公開房間，人多的排前面 → Promise<[code]> */
+  function findPublic(mode) {
+    if (!window.mqtt) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var found = {}, themes = {}, ids = {}, c, done = false;
+      function finish(r) { if (done) return; done = true; try { c && c.end(true); } catch (e) {} resolve(r); }
+      try { c = window.mqtt.connect(BROKER, { clientId: "kl_" + Math.random().toString(36).slice(2, 10), clean: true, connectTimeout: 9000, reconnectPeriod: 0 }); }
+      catch (e) { finish(null); return; }
+      var timer = setTimeout(function () { finish(null); }, 12000);
+      var base = PREFIX + "lobby/" + mode + "/";
+      c.on("message", function (topic, payload) {
+        var m = parse(payload), code = topic.slice(base.length);
+        if (/^\d{4}$/.test(code) && m && m.n > 0 && m.n < MAX && Date.now() - (+m.ts || 0) < 90 * 1000) { found[code] = m.n; themes[code] = m.th || ""; ids[code] = Array.isArray(m.ids) ? m.ids.map(String) : []; } else delete found[code];
+      });
+      c.on("connect", function () {
+        c.subscribe(base + "+", { qos: 1 }, function (err) {
+          if (err) { clearTimeout(timer); finish(null); return; }
+          setTimeout(function () {
+            clearTimeout(timer);
+            var list = Object.keys(found).sort(function (a, b) { return found[b] - found[a] || Math.random() - 0.5; });
+            list.counts = found; list.themes = themes; list.ids = ids;
+            finish(list);
+          }, 1500);
+        });
+      });
+      c.on("error", function () { clearTimeout(timer); finish(null); });
+    });
+  }
+
+  /* 好友上線狀態與聊天：每個人有自己的狀態頻道和收件匣
+     u/<id>/st  保留訊息 {focus, ts}；斷線時伺服器自動改成 {off:1}
+     u/<id>/in  收件匣：{type:"chat"|"friend", from, n, av, text, t} */
+  function Social() {
+    this.client = null; this.meId = null; this.status = {}; this.friends = [];
+    this.onMessage = function () {}; this.onStatus = function () {}; this.onRequest = function () {}; this.state = { focus: false };
+  }
+  Social.prototype.start = function (meId, friendIds) {
+    if (!window.mqtt || this.client) { if (this.client) this.setFriends(friendIds); return; }
+    var self = this; this.meId = meId; this.friends = [];
+    var st = PREFIX + "u/" + meId + "/st";
+    try {
+      this.client = window.mqtt.connect(BROKER, {
+        clientId: "ks_" + meId + "_" + Math.random().toString(36).slice(2, 7),
+        clean: true, keepalive: 30, reconnectPeriod: 5000, connectTimeout: 9000,
+        will: { topic: st, payload: JSON.stringify({ off: 1 }), retain: true, qos: 1 }
+      });
+    } catch (e) { this.client = null; return; }
+    this.client.on("connect", function () {
+      self.client.subscribe(PREFIX + "u/" + meId + "/in", { qos: 1 });
+      self.client.subscribe(PREFIX + "u/" + meId + "/rq/+", { qos: 1 });
+      var ids = self.friends; self.friends = []; self.setFriends(ids.length ? ids : friendIds);
+      self.publishState();
+    });
+    this.client.on("message", function (topic, payload) {
+      var m = parse(payload);
+      var parts = topic.slice(PREFIX.length).split("/"); // u, id, kind
+      if (parts[2] === "st") {
+        var id = parts[1];
+        self.status[id] = m && !m.off && Date.now() - (+m.ts || 0) < 15 * 60 * 1000 ? { online: true, focus: !!m.focus, ts: +m.ts || 0 } : { online: false };
+        self.onStatus(id, m && typeof m.k === "string" ? { k: m.k.slice(0, 12), m: Math.max(0, Math.min(10080, +m.m || 0)), p: Math.max(0, +m.p || 0), s: Math.max(0, +m.s || 0), ts: +m.ts || 0 } : null);
+      } else if (parts[2] === "rq" && m && /^[a-z0-9]{4,16}$/i.test(parts[3] || "") && parts[3] !== meId && (m.k === "req" || m.k === "acc" || m.k === "no")) {
+        // 好友邀請／同意／回絕：保留訊息放在 u/<收件人>/rq/<寄件人>，對方不在線上也收得到
+        self.onRequest({ from: parts[3], k: m.k, n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null, t: +m.t || Date.now() });
+      } else if (parts[2] === "in" && m && typeof m.from === "string" && m.from !== meId) {
+        var o = { type: m.type === "friend" || m.type === "cheer" || m.type === "invite" ? m.type : "chat", from: m.from.slice(0, 16), n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), text: String(m.text || "").slice(0, 200), t: +m.t || Date.now() };
+        if (m.lk && typeof m.lk === "object") o.lk = cleanLook(m.lk);
+        // 房間邀請：只帶房號和房間主題
+        if (o.type === "invite") { o.code = /^(\d{4}|\d{6})$/.test(m.code || "") ? m.code : ""; o.th = /^[a-z]{2,16}$/.test(m.th || "") ? m.th : ""; if (!o.code) return; }
+        self.onMessage(o);
+      }
+    });
+    this.hb = setInterval(function () { self.publishState(); }, 60000);
+  };
+  Social.prototype.setFriends = function (ids) {
+    ids = (ids || []).filter(function (x) { return /^[a-z0-9]{4,16}$/i.test(x); });
+    if (!this.client || !this.client.connected) { this.friends = ids; return; }
+    var self = this;
+    ids.forEach(function (id) { if (self.friends.indexOf(id) < 0) self.client.subscribe(PREFIX + "u/" + id + "/st", { qos: 1 }); });
+    this.friends.forEach(function (id) { if (ids.indexOf(id) < 0) { self.client.unsubscribe(PREFIX + "u/" + id + "/st"); delete self.status[id]; } });
+    this.friends = ids.slice();
+  };
+  Social.prototype.setState = function (patch) {
+    var changed = false;
+    Object.keys(patch).forEach(function (k) { if (this.state[k] !== patch[k]) { this.state[k] = patch[k]; changed = true; } }, this);
+    if (changed) this.publishState();
+  };
+  Social.prototype.publishState = function () {
+    if (!this.client || !this.client.connected) return;
+    var st = this.state;
+    this.client.publish(PREFIX + "u/" + this.meId + "/st", JSON.stringify({ focus: !!st.focus, k: st.k, m: st.m, p: st.p, s: st.s, ts: Date.now() }), { retain: true, qos: 1 });
+  };
+  Social.prototype.send = function (to, msg) {
+    if (!this.client || !this.client.connected) return false;
+    this.client.publish(PREFIX + "u/" + to + "/in", JSON.stringify(msg), { qos: 1 });
+    return true;
+  };
+  Social.prototype.request = function (to, msg) {
+    if (!this.client || !this.client.connected) return false;
+    this.client.publish(PREFIX + "u/" + to + "/rq/" + this.meId, msg == null ? "" : JSON.stringify(msg), { retain: true, qos: 1 });
+    return true;
+  };
+  // 處理完就把那則保留訊息清掉
+  Social.prototype.clearRequest = function (from) {
+    if (this.client && this.client.connected) this.client.publish(PREFIX + "u/" + this.meId + "/rq/" + from, "", { retain: true, qos: 1 });
+  };
+  Social.prototype.online = function () { return !!(this.client && this.client.connected); };
+
+  /* 團隊排行：每個人把自己這週的讀書分鐘放在 lb/<團隊>/<自己>（保留訊息），
+     團隊名稱放在team/<團隊>/info。看排行的人訂閱全部，自己算分數。
+     需要審核的團隊：申請放在 team/<團隊>/req/<自己>，隊長的回覆放在 team/<團隊>/ok/<申請人>。 */
+  function Teams() { this.client = null; this.teams = {}; this.onUpdate = function () {}; this.onReply = function () {}; this.pending = []; }
+  Teams.prototype.start = function () {
+    if (!window.mqtt || this.client) return;
+    var self = this;
+    try {
+      this.client = window.mqtt.connect(BROKER, { clientId: "kt_" + Math.random().toString(36).slice(2, 10), clean: true, keepalive: 30, reconnectPeriod: 6000, connectTimeout: 9000 });
+    } catch (e) { this.client = null; return; }
+    this.client.on("connect", function () {
+      self.client.subscribe([PREFIX + "lb/+/+", PREFIX + "team/+/info", PREFIX + "team/+/req/+", PREFIX + "team/+/ok/+"], { qos: 1 });
+      var q = self.pending; self.pending = []; q.forEach(function (f) { f(); });
+    });
+    this.client.on("message", function (topic, payload) {
+      var parts = topic.slice(PREFIX.length).split("/"), m = parse(payload);
+      var tid = parts[1]; if (!/^[a-z0-9]{5}$/.test(tid || "")) return;
+      var tm = self.teams[tid] || (self.teams[tid] = { id: tid, name: "", members: {}, reqs: {} });
+      if (parts[0] === "team" && parts[2] === "info") { if (m && typeof m.name === "string") { tm.name = m.name.slice(0, 20); tm.mode = m.mode === "review" ? "review" : "open"; tm.owner = String(m.owner || "").slice(0, 40); } }
+      else if (parts[0] === "team" && parts[2] === "req" && parts[3]) { if (!m) delete tm.reqs[parts[3]]; else tm.reqs[parts[3]] = { n: String(m.n || "?").slice(0, 16), fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", ts: +m.ts || 0 }; }
+      else if (parts[0] === "team" && parts[2] === "ok" && parts[3]) { if (m) self.onReply(tid, parts[3], !!m.yes); }
+      else if (parts[0] === "lb" && parts[2]) {
+        if (!m) delete tm.members[parts[2]];
+        else tm.members[parts[2]] = { n: String(m.n || "?").slice(0, 16), fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", w: String(m.w || "").slice(0, 10), m: Math.max(0, Math.min(7 * 24 * 60, +m.m || 0)), tot: Math.max(0, Math.min(5e6, +m.tot || 0)), f: !!m.f, ts: +m.ts || 0 };
+      }
+      self.onUpdate();
+    });
+  };
+  Teams.prototype.run = function (f) { if (this.client && this.client.connected) f(); else { this.pending.push(f); this.start(); } };
+  Teams.prototype.create = function (tid, name, mode, owner) {
+    var c = this; this.run(function () { c.client.publish(PREFIX + "team/" + tid + "/info", JSON.stringify({ name: name, mode: mode === "review" ? "review" : "open", owner: owner || "", ts: Date.now() }), { retain: true, qos: 1 }); });
+  };
+  // 申請加入（entry 為空就是取消申請）
+  Teams.prototype.request = function (tid, uid, entry) {
+    var c = this; this.run(function () { c.client.publish(PREFIX + "team/" + tid + "/req/" + uid, entry ? JSON.stringify(Object.assign({ ts: Date.now() }, entry)) : "", { retain: true, qos: 1 }); });
+  };
+  // 隊長回覆：同意或拒絕，同時清掉申請；reply 為 null 就是清掉回覆
+  Teams.prototype.reply = function (tid, uid, yes) {
+    var c = this; if (this.teams[tid] && yes != null) delete this.teams[tid].reqs[uid];
+    this.run(function () {
+      c.client.publish(PREFIX + "team/" + tid + "/ok/" + uid, yes == null ? "" : JSON.stringify({ yes: !!yes, ts: Date.now() }), { retain: true, qos: 1 });
+      if (yes != null) c.client.publish(PREFIX + "team/" + tid + "/req/" + uid, "", { retain: true, qos: 1 });
+    });
+  };
+  Teams.prototype.publish = function (tid, uid, entry) {
+    var c = this; entry.ts = Date.now();
+    this.run(function () { c.client.publish(PREFIX + "lb/" + tid + "/" + uid, JSON.stringify(entry), { retain: true, qos: 1 }); });
+  };
+  Teams.prototype.quit = function (tid, uid) {
+    var c = this; if (this.teams[tid]) delete this.teams[tid].members[uid];
+    this.run(function () { c.client.publish(PREFIX + "lb/" + tid + "/" + uid, "", { retain: true, qos: 1 }); });
+  };
+
+  /* 我的家：家具擺設放在 home/<自己>（保留訊息），朋友打開連結就讀得到 */
+  function oneShot(f, ms) {
+    if (!window.mqtt) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var c, done = false;
+      function finish(r) { if (done) return; done = true; clearTimeout(timer); setTimeout(function () { try { c && c.end(true); } catch (e) {} }, 300); resolve(r); }
+      var timer = setTimeout(function () { finish(null); }, ms || 9000);
+      try { c = window.mqtt.connect(BROKER, { clientId: "kh_" + Math.random().toString(36).slice(2, 10), clean: true, connectTimeout: 8000, reconnectPeriod: 0 }); }
+      catch (e) { finish(null); return; }
+      c.on("connect", function () { f(c, finish); });
+      c.on("error", function () { finish(null); });
+    });
+  }
+  function homePut(uid, obj) {
+    return oneShot(function (c, finish) { c.publish(PREFIX + "home/" + uid, JSON.stringify(obj), { retain: true, qos: 1 }, function () { finish(true); }); });
+  }
+  function homeGet(uid) {
+    return oneShot(function (c, finish) {
+      var t = PREFIX + "home/" + uid;
+      c.on("message", function (topic, payload) { if (topic === t) finish(parse(payload)); });
+      c.subscribe(t, { qos: 1 }, function () { setTimeout(function () { finish(null); }, 3500); });
+    }, 9000);
+  }
+
+  window.KaidaNet = { homePut: homePut, homeGet: homeGet, Teams: Teams, Room: Room, Social: Social, findPublic: findPublic, MAX: MAX, BROKER: function () { return BROKER; } };
+})();
