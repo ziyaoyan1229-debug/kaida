@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="kaida-app.css?v=20261227r7">
+<link rel="stylesheet" href="kaida-app.css?v=20261227r8">
 <style>
   /* 國旗字型：Windows 的 Chrome/Edge 沒有國旗表情，只會顯示「TW」字母，所以自帶一份（只用在國旗字元） */
   @font-face { font-family: "Twemoji Country Flags"; src: url("vendor/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
@@ -781,8 +781,16 @@
 <body>
 <div id="k7-load"><b>新房間載入中</b><i><u id="k7-bar"></u></i><span>第一次打開要下載大約 12 MB</span></div>
 <style>#k7-load{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#f2ece1;color:#3a2a20;font:500 15px/1.5 "Noto Sans TC","PingFang TC",system-ui,sans-serif;transition:opacity .4s;padding:24px;text-align:center}#k7-load i{display:block;width:200px;height:8px;border-radius:9px;background:#dccfb8;overflow:hidden}#k7-load u{display:block;height:100%;width:0;border-radius:9px;background:#c23b22}#k7-load span{font-size:13px;color:#74604f}
+/* 畫面上的毛玻璃每一格都要重算，很吃手機：房間裡改成半透明底色；底色也換成深木頭色 */
+.scene-wrap,.k3-canvas{background:#3b2115}.scene-wrap .says button:not(.up),.scene-wrap .s-down,.scene-wrap .k3-dnd,.scene-wrap .sit-btn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(104,66,44,.62)}.scene-wrap .says button.up{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#k7-walk{position:absolute;left:10px;top:10px;z-index:5;display:flex;flex-direction:column;align-items:flex-start;gap:6px}#k7-walk[hidden]{display:none}#k7-walk button{border-radius:999px;border:1px solid rgba(255,255,255,.55);background:rgba(43,30,24,.72);color:#fff;font:600 13px/1.2 inherit;font-family:inherit;padding:9px 14px;min-height:36px;cursor:pointer}#k7-walk button[aria-pressed=true]{background:#fff6e6;color:#2b1e18}#k7-walk output{border-radius:10px;background:rgba(43,30,24,.72);color:#fff;font-size:12px;line-height:1.4;padding:5px 10px}#k7-walk output:empty{display:none}
 #k7-fps{margin-left:6px;font-size:11px;opacity:.75;white-space:nowrap}</style>
 <script>addEventListener("kaida3d-ready",function(){var e=document.getElementById("k7-load");if(e){e.style.opacity=0;setTimeout(function(){e.remove()},450)}});</script>
+<script>/* 全員走動測試：六個人一直走，記下平均和最低的 FPS */
+addEventListener("kaida3d-ready",function(){var w=document.getElementById("k7-walk"),b=w.querySelector("button"),o=w.querySelector("output"),K=window.KaidaScene3D,on=false,t=0,z=0,sc=document.getElementById("scene3d"),ld=document.getElementById("k3-load");
+setInterval(function(){w.hidden=sc.hidden||!ld.hidden},500);
+function show(end){var l=(K.pace.log||[]).slice(1);if(!l.length){o.textContent=end?"":"六個人都站起來走動了，正在量…";return}var a=Math.round(l.reduce(function(x,y){return x+y},0)/l.length),m=Math.round(Math.min.apply(null,l));o.textContent=(end?"剛才的結果：":"")+"平均 "+a+"，最低 "+m+" FPS"}
+b.onclick=function(){on=!on;b.setAttribute("aria-pressed",on);b.textContent=on?"停止走動":"全員走動測試";clearInterval(t);if(on){z=K.viewNow();K.pace.log=[];K.view(1.15);K.walkAll(true);show();t=setInterval(show,1000)}else{show(true);K.pace.log=null;K.walkAll(false);K.view(z)}}});</script>
 <div class="hop" id="hop" hidden role="status" aria-live="polite"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="hop-t" data-i18n="hop.t">準備房間中</div></div>
 <div class="login" id="login" role="dialog" aria-modal="true" aria-labelledby="lg-t"><div class="lg-3d" id="lg-3d" aria-hidden="true"></div><div class="lg-mo" aria-hidden="true"><div class="lg-row r1"><i style="background-image:url(thumbs/cafe.jpg)"></i><i style="background-image:url(thumbs/library.jpg)"></i><i style="background-image:url(thumbs/space.jpg)"></i><i style="background-image:url(thumbs/beach.jpg)"></i><i style="background-image:url(thumbs/cabin.jpg)"></i><i style="background-image:url(thumbs/washitsu.jpg)"></i><i style="background-image:url(thumbs/cafe.jpg)"></i><i style="background-image:url(thumbs/library.jpg)"></i><i style="background-image:url(thumbs/space.jpg)"></i><i style="background-image:url(thumbs/beach.jpg)"></i><i style="background-image:url(thumbs/cabin.jpg)"></i><i style="background-image:url(thumbs/washitsu.jpg)"></i></div><div class="lg-row r2"><i style="background-image:url(thumbs/school.jpg)"></i><i style="background-image:url(thumbs/rooftop.jpg)"></i><i style="background-image:url(thumbs/lodge.jpg)"></i><i style="background-image:url(thumbs/konbini.jpg)"></i><i style="background-image:url(thumbs/study.jpg)"></i><i style="background-image:url(thumbs/home.jpg)"></i><i style="background-image:url(thumbs/school.jpg)"></i><i style="background-image:url(thumbs/rooftop.jpg)"></i><i style="background-image:url(thumbs/lodge.jpg)"></i><i style="background-image:url(thumbs/konbini.jpg)"></i><i style="background-image:url(thumbs/study.jpg)"></i><i style="background-image:url(thumbs/home.jpg)"></i></div></div><div class="login-in">
   <h1 id="lg-t">Pomodorm<small>番茄讀書會</small></h1>
@@ -863,7 +871,7 @@
       <button type="button" class="set-btn rb-set" id="rb-set" data-i18n-aria="set.title" aria-label="設定"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="rb-acts"><button class="btn ghost exit" id="s-exit" type="button" data-i18n="s.exit">暫離</button><button class="btn ghost" id="s-invite" type="button" data-i18n="s.invite">邀請朋友</button></div>
     </div>
     <div class="s-body">
-    <div class="scene-wrap"><div class="rchat" id="rchat" hidden role="dialog" aria-modal="false"></div><div class="k3" id="scene3d" hidden><div class="k3-load" id="k3-load" hidden><div class="kl-bg"></div><div class="kl-name" id="kl-name"></div><div class="kl-sub" id="kl-sub"></div><div class="kl-track"><div class="kl-bar"></div><div class="kl-walk"><svg viewBox="-22 -64 44 66" id="kl-me" aria-hidden="true"></svg></div></div></div></div><svg class="scene" id="scene" viewBox="0 0 420 330" role="img" aria-label=""></svg><button type="button" class="s-down" id="s-more" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button><div class="says" id="says"></div><button type="button" class="sit-btn" id="sit-btn" hidden data-i18n="s.sit">坐下</button></div>
+    <div class="scene-wrap"><div id="k7-walk" hidden><button type="button" aria-pressed="false">全員走動測試</button><output></output></div><div class="rchat" id="rchat" hidden role="dialog" aria-modal="false"></div><div class="k3" id="scene3d" hidden><div class="k3-load" id="k3-load" hidden><div class="kl-bg"></div><div class="kl-name" id="kl-name"></div><div class="kl-sub" id="kl-sub"></div><div class="kl-track"><div class="kl-bar"></div><div class="kl-walk"><svg viewBox="-22 -64 44 66" id="kl-me" aria-hidden="true"></svg></div></div></div></div><svg class="scene" id="scene" viewBox="0 0 420 330" role="img" aria-label=""></svg><button type="button" class="s-down" id="s-more" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button><div class="says" id="says"></div><button type="button" class="sit-btn" id="sit-btn" hidden data-i18n="s.sit">坐下</button></div>
     <div class="s-side">
     <button type="button" class="s-up" id="s-back" data-i18n-aria="s.backUp" aria-label="回到房間畫面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg></button>
     <div class="music" id="music"></div>
@@ -932,13 +940,13 @@
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="kaida-app.js?v=20261227r7"></script>
-<script src="scene.js?v=20261227r7"></script>
-<script src="net.js?v=20261227r7"></script>
-<script src="music.js?v=20261227r7"></script>
-<script type="module" src="scene3d.js?v=20261227r7" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261227r7"></script>
-<script src="books.js?v=20261227r7"></script>
+<script src="kaida-app.js?v=20261227r8"></script>
+<script src="scene.js?v=20261227r8"></script>
+<script src="net.js?v=20261227r8"></script>
+<script src="music.js?v=20261227r8"></script>
+<script type="module" src="scene3d.js?v=20261227r8" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261227r8"></script>
+<script src="books.js?v=20261227r8"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
