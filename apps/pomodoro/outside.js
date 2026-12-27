@@ -1,6 +1,7 @@
 /* 房間外面的景色：房間像一個放在戶外的模型，外面鋪一大片地面，再依主題擺樹、房子、海或星星，縮小時看得到。
    所有東西併成一個網格、一次畫完；光線跟著真的時間變，晚上路燈、窗戶和營火會亮。 */
 import * as THREE from "./vendor/three.module.min.js";
+import GLOW from "./glow.js?v=20261228b";
 
 const OUT = { home: "garden", school: "garden", cafe: "street", library: "street", study: "street", konbini: "street", rooftop: "city", washitsu: "zen", cabin: "forest", lodge: "snow", beach: "beach", space: "space" };
 const CX = 1.4, CZ = 1.5, Y0 = -0.21, SPAN = 48;   // 房間中心、地面高度、地面貼圖涵蓋幾公尺
@@ -30,11 +31,11 @@ const shape = (k, f) => S[k] || (S[k] = f());
 
 /* 把零件一個一個加進同一個大網格 */
 function maker(softBox) {
-  const P = [], N = [], K = [], M = [], W = [], I = [], m4 = new THREE.Matrix4(), m3 = new THREE.Matrix3(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), c = new THREE.Color(), stack = [new THREE.Matrix4()];
-  /* o：r 旋轉、s 縮放、kind 種類、sway 隨風擺動幾公分、glow 晚上多亮、top 上面的顏色（漸層） */
+  const P = [], N = [], K = [], M = [], W = [], I = [], halos = [], m4 = new THREE.Matrix4(), m3 = new THREE.Matrix3(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), c = new THREE.Color(), stack = [new THREE.Matrix4()];
+  /* o：r 旋轉、s 縮放、kind 種類、sway 隨風擺動幾公分、glow 晚上多亮、halo 晚上那圈光暈的半徑、top 上面的顏色（漸層） */
   function add(g, color, x, y, z, o) {
     o = o || {}; const s = o.s == null ? [1, 1, 1] : typeof o.s === "number" ? [o.s, o.s, o.s] : o.s, r = o.r || [0, 0, 0];
-    m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(r[0], r[1], r[2])), new THREE.Vector3(...s)).premultiply(stack[stack.length - 1]); m3.getNormalMatrix(m4);
+    m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(r[0], r[1], r[2])), new THREE.Vector3(...s)).premultiply(stack[stack.length - 1]); m3.getNormalMatrix(m4); if (o.halo) halos.push([new THREE.Vector3().setFromMatrixPosition(m4), o.kind === KIND.flame ? "#ff8a35" : "#ffc06a", o.halo, 0, 0.55, o.kind === KIND.flame ? 1 : 0]);
     const a = g.attributes.position, n = g.attributes.normal, b = P.length / 3; c.set(color); const c0 = [c.r, c.g, c.b], c1 = o.top ? (c.set(o.top), [c.r, c.g, c.b]) : c0; g.computeBoundingBox(); const lo = g.boundingBox.min.y, hi = g.boundingBox.max.y;
     for (let i = 0; i < a.count; i++) {
       v.fromBufferAttribute(a, i); const k = o.top ? (v.y - lo) / (hi - lo || 1) : 0, w = o.sway ? (o.sway === true ? 1 : o.sway) : 0; if (o.uv) W.push(...o.uv(v, n, i)); else W.push(0, 0);
@@ -44,7 +45,7 @@ function maker(softBox) {
     if (g.index) for (let i = 0; i < g.index.count; i++) I.push(g.index.getX(i) + b); else for (let i = 0; i < a.count; i++) I.push(b + i);
   }
   const api = {
-    add, at(x, y, z, ry, s, f) { m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, ry || 0, 0)), new THREE.Vector3(s, s, s)).premultiply(stack[stack.length - 1]); stack.push(m4.clone()); f(); stack.pop(); },
+    halos, add, at(x, y, z, ry, s, f) { m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, ry || 0, 0)), new THREE.Vector3(s, s, s)).premultiply(stack[stack.length - 1]); stack.push(m4.clone()); f(); stack.pop(); },
     box: (w, h, d, color, x, y, z, o) => add(softBox(w, h, d, (o && o.R) || 0.04), color, x, y, z, o),
     ball: (r, color, x, y, z, o) => add(shape("ball" + ((o && o.n) || 14), () => ball((o && o.n) || 14, Math.round(((o && o.n) || 14) * 0.72))), color, x, y, z, Object.assign({}, o, { s: (Array.isArray(r) ? r : [r, r, r]) })),
     drum: (r0, r1, h, color, x, y, z, o) => add(shape(["drum", r0, r1, h, (o && o.n) || 12].join(), () => drum(r0, r1, h, (o && o.n) || 12)), color, x, y, z, o),
@@ -112,7 +113,7 @@ const SCENES = {
       for (let k = 0; k < 6; k++) rect(g, 13 - 5.6 + k * 0.62 - 0.6, 13, 0.4, 4.6, TREAD);
       [[9.5, 9.2], [9.5, -3], [3, 9.2], [-4, 9.2], [9.5, 4]].forEach(([x, z]) => {
         soft(g, x, z, 0.5, 0.5, 0.45); m.drum(0.13, 0.19, 0.3, "#4a4652", x, Y0, z); m.drum(0.045, 0.06, 2.9, "#4a4652", x, Y0 + 0.2, z, { n: 8 }); m.ball(0.09, "#4a4652", x, Y0 + 3.12, z, { n: 10 });
-        m.box(0.62, 0.075, 0.075, "#4a4652", x - 0.27, Y0 + 3.08, z, { R: 0.035 }); m.drum(0.07, 0.24, 0.2, "#4a4652", x - 0.52, Y0 + 2.86, z, { n: 14 }); m.ball([0.15, 0.13, 0.15], "#fff0c4", x - 0.52, Y0 + 2.85, z, { kind: KIND.light, glow: 1 });
+        m.box(0.62, 0.075, 0.075, "#4a4652", x - 0.27, Y0 + 3.08, z, { R: 0.035 }); m.drum(0.07, 0.24, 0.2, "#4a4652", x - 0.52, Y0 + 2.86, z, { n: 14 }); m.ball([0.15, 0.13, 0.15], "#fff0c4", x - 0.52, Y0 + 2.85, z, { kind: KIND.light, glow: 1, halo: 1.7 });
         m.lamps.push([x - 0.52, z]);
       });
       const trees = around(16, 23, 9.5, 16, true).filter(([x, z]) => Math.abs(z - 13) > 3.9 && Math.abs(x - 14) > 3.9); treeShadow(g, trees, 1.2);
@@ -143,7 +144,7 @@ const SCENES = {
       for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, s = 0.2 + (i % 3) * 0.06; m.ball([s * 1.2, s * 0.7, s], i % 2 ? "#99958d" : "#858079", 11 + Math.cos(a) * 2.62, Y0 + 0.05, 12.4 + Math.sin(a) * 2.1, { n: 9 }); }
       [[10.4, 12.1, "#f08a3c", 0.5], [11.7, 12.9, "#fff6ea", 2.2], [11.3, 11.6, "#e8553c", 4]].forEach(([x, z, c, a]) => { m.ball([0.26, 0.05, 0.1], c, x, Y0 + 0.04, z, { r: [0, a, 0], n: 10 }); });
       [[10.1, 13.1], [12, 11.5]].forEach(([x, z]) => m.drum(0.26, 0.26, 0.02, "#6d9a4c", x, Y0 + 0.03, z, { n: 14 }));
-      soft(g, 8.4, 11, 0.8, 0.8, 0.45); m.at(8.4, Y0, 11, 0.5, 1, () => { const c = "#a39f94"; m.drum(0.3, 0.42, 0.2, c, 0, 0, 0, { n: 6 }); m.drum(0.13, 0.16, 0.75, c, 0, 0.18, 0); m.drum(0.4, 0.24, 0.16, c, 0, 0.9, 0, { n: 6 }); m.box(0.4, 0.36, 0.4, "#ffe3a4", 0, 1.22, 0, { kind: KIND.light, glow: 0.9 }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => m.box(0.1, 0.4, 0.1, c, a * 0.19, 1.22, b * 0.19)); m.drum(0.12, 0.62, 0.3, c, 0, 1.4, 0, { n: 6 }); m.ball(0.11, c, 0, 1.76, 0, { n: 8 }); }); m.lamps.push([8.4, 11]);
+      soft(g, 8.4, 11, 0.8, 0.8, 0.45); m.at(8.4, Y0, 11, 0.5, 1, () => { const c = "#a39f94"; m.drum(0.3, 0.42, 0.2, c, 0, 0, 0, { n: 6 }); m.drum(0.13, 0.16, 0.75, c, 0, 0.18, 0); m.drum(0.4, 0.24, 0.16, c, 0, 0.9, 0, { n: 6 }); m.box(0.4, 0.36, 0.4, "#ffe3a4", 0, 1.22, 0, { kind: KIND.light, glow: 0.9, halo: 1.5 }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => m.box(0.1, 0.4, 0.1, c, a * 0.19, 1.22, b * 0.19)); m.drum(0.12, 0.62, 0.3, c, 0, 1.4, 0, { n: 6 }); m.ball(0.11, c, 0, 1.76, 0, { n: 8 }); }); m.lamps.push([8.4, 11]);
       const R = rnd(9), bam = around(120, 31, 14, 24, true); bam.forEach(([x, z, r]) => soft(g, x, z, 0.7, 0.7, 0.35));
       bam.forEach(([x, z, r], i) => { const h = 3.4 + r * 3, c = i % 2 ? "#86ad54" : "#9dbd62", rz = (R() - 0.5) * 0.12, n = 4; m.at(x, Y0, z, r * 6, 1, () => { for (let k = 0; k < n; k++) { const y = h * k / n; m.add(shape("cane", () => lathe([[0.066, 0], [0.086, 0.03], [0.075, 0.9], [0.066, 1]], 7)), c, -Math.sin(rz) * y, y, 0, { r: [0, 0, rz], s: [1, h / n, 1], sway: 0.4 * k / n }); } if (i % 2 === 0) [[0, 0, 0.62], [0.4, -0.45, 0.42], [-0.36, -0.7, 0.4]].forEach(([a, b, s]) => m.ball([s, s * 0.55, s * 0.9], i % 4 ? "#76a548" : "#8db95a", a - Math.sin(rz) * h, h + b, a * 0.4, { n: 10, sway: 1.2 })); }); });
     }
@@ -158,7 +159,7 @@ const SCENES = {
       around(26, 77, 8, 14).forEach(([x, z, r], i) => { if (i % 2) { m.drum(0.05, 0.07, 0.16, "#f4ead6", x, Y0, z, { n: 8 }); m.ball([0.15, 0.1, 0.15], i % 4 === 1 ? "#dd5a48" : "#e0a350", x, Y0 + 0.18, z, { n: 10 }); } else [0, 2, 4].forEach((a) => m.ball([0.2, 0.13, 0.2], "#6da04c", x + Math.cos(a) * 0.16, Y0 + 0.06, z + Math.sin(a) * 0.16, { n: 9 })); });
       g.fillStyle = "#a58a60"; g.beginPath(); g.ellipse(11.5 - CX, 10 - CZ, 1.9, 1.7, 0, 0, 7); g.fill(); soft(g, 11.5, 10, 0.9, 0.9, 0.5);
       m.at(11.5, Y0, 10, 0, 1, () => { for (let k = 0; k < 9; k++) { const a = k / 9 * PI * 2; m.ball([0.19, 0.14, 0.16], k % 2 ? "#99958d" : "#858079", Math.cos(a) * 0.58, 0.07, Math.sin(a) * 0.58, { n: 9, r: [0, -a, 0] }); } [0.5, -0.5, 1.6].forEach((r) => m.drum(0.075, 0.075, 0.8, "#7a5236", -Math.sin(r) * 0.4, 0.1, -Math.cos(r) * 0.4, { n: 9, r: [PI / 2, r, 0] }));
-        [[0, 0, 0.3, 0.75, "#ff8a2a"], [0.05, 0.05, 0.2, 0.55, "#ffb53c"], [-0.02, 0.08, 0.12, 0.36, "#fff0a8"]].forEach(([x, z, r, h, c]) => m.add(shape("flame" + r, () => lathe([[0.001, 0], [r * 0.7, 0.03], [r, h * 0.22], [r * 0.74, h * 0.5], [r * 0.3, h * 0.82], [0.001, h]], 12)), c, x, 0.12, z, { kind: KIND.flame, glow: 1 }));
+        [[0, 0, 0.3, 0.75, "#ff8a2a"], [0.05, 0.05, 0.2, 0.55, "#ffb53c"], [-0.02, 0.08, 0.12, 0.36, "#fff0a8"]].forEach(([x, z, r, h, c]) => m.add(shape("flame" + r, () => lathe([[0.001, 0], [r * 0.7, 0.03], [r, h * 0.22], [r * 0.74, h * 0.5], [r * 0.3, h * 0.82], [0.001, h]], 12)), c, x, 0.12, z, { kind: KIND.flame, glow: 1, halo: r === 0.3 ? 3.2 : 0 }));
         [0.3, 2.3, 4].forEach((a) => m.drum(0.2, 0.2, 1.1, "#8a5c3a", Math.cos(a) * 1.5 - Math.sin(a) * 0.55, 0.2, Math.sin(a) * 1.5 + Math.cos(a) * 0.55, { n: 12, r: [PI / 2, -a + PI, 0], top: "#8a5c3a" })); }); m.lamps.push([11.5, 10]);
     }
   },
@@ -251,7 +252,7 @@ function build(scene, theme, softBox) {
   const map = new THREE.CanvasTexture(cv); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   U = { t: { value: 0 }, dark: { value: 0 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: lin("#fff") }, skyC: { value: lin("#fff") }, lowC: { value: lin("#fff") }, bg: { value: lin("#fff") }, map: { value: map }, sea: { value: D.sea || 0 }, gy: { value: D.ground || Y0 }, warm: { value: lin(OUT[theme] === "space" ? "#7ae4ff" : "#ffb45e") }, fogK: { value: D.ground === null ? 0 : 1 },
     lamps: { value: Array.from({ length: 6 }, (_, i) => (m.lamps[i] ? new THREE.Vector3(m.lamps[i][0], m.lamps[i][1], 1.5) : new THREE.Vector3(0, 0, 0))) } };
-  const mesh = m.mesh(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: OUT[theme] === "beach" ? THREE.DoubleSide : THREE.FrontSide })); mesh.frustumCulled = false; scene.add(mesh); cur = { scene, list: [mesh], map, kind: OUT[theme] };
+  const mesh = m.mesh(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: OUT[theme] === "beach" ? THREE.DoubleSide : THREE.FrontSide })); mesh.frustumCulled = false; scene.add(mesh); cur = { scene, list: [mesh], map, kind: OUT[theme] }; if (m.halos.length) GLOW.halos(scene, m.halos);
   if (D.snow || D.stars) {
     const n = D.snow ? 420 : 1100, pos = new Float32Array(n * 3), R = rnd(D.snow ? 4 : 7);
     for (let i = 0; i < n; i++) if (D.snow) { let x, z; do { x = CX + (R() - 0.5) * 40; z = CZ + (R() - 0.5) * 40; } while (Math.abs(x - CX) < 6.8 && Math.abs(z - CZ) < 6); pos.set([x, R() * 12, z], i * 3); } else { const a = R() * PI * 2, b = (R() * 0.6 - 0.62) * PI * 0.5, r = 45 + R() * 10; pos.set([CX + Math.cos(a) * Math.cos(b) * r, Math.sin(b) * r, CZ + Math.sin(a) * Math.cos(b) * r], i * 3); }
