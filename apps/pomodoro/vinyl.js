@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228b";
+import GLOW from "./glow.js?v=20261228c";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -66,12 +66,12 @@ function roomGeo(name) {
 /* ---------- 光：三份光的強弱 ---------- */
 const U = { kS: { value: 1 }, flick: { value: 1 }, kD: { value: new THREE.Color(0, 0, 0) }, fireP: { value: new THREE.Vector3(0, -50, 0) }, tf: { value: new THREE.Color(1, 0.5, 0.2) } };
 const TF = "tf", KF = 1.9, ENVK = 2.1;   // 爐火的顏色、環境光強度
-/* 晚上的氣氛：照不到燈的地方暗下來、整體偏暖，再加上燈下的光。白天到晚上 nite 從 0 到 1，pool 是燈下的光多強 */
-const MOODU = { nite: { value: 0 }, pool: { value: 0.3 }, fireK: { value: 1 } }, LO = 0.36, HI = 0.98;
-const MOOD = `uniform float nite; uniform float pool; uniform float fireK;
-vec3 mood(vec3 a){ return a * mix(vec3(1.), mix(${LO.toFixed(2)}, ${HI.toFixed(2)}, smoothstep(.55, 1.6, dot(a, vec3(.3, .59, .11)))) * vec3(1.08, .96, .80), nite); }
+/* 房間的氣氛：照不到燈的地方乘 lo，燈照得到的地方乘 hi，晚上整體偏暖，再加上燈下的光。白天到晚上 nite 從 0 到 1，pool 是燈下的光多強 */
+const MOODU = { nite: { value: 0 }, lo: { value: 1 }, hi: { value: 1 }, pool: { value: 0.3 }, fireK: { value: 1 } }, LO = 0.36, HI = 0.98;
+const MOOD = `uniform float nite; uniform float lo; uniform float hi; uniform float pool; uniform float fireK;
+vec3 mood(vec3 a){ return a * mix(lo, hi, smoothstep(.55, 1.6, dot(a, vec3(.3, .59, .11)))) * mix(vec3(1.), vec3(1.08, .96, .80), nite); }
 `;
-const moodAt = (l) => { const x = Math.max(0, Math.min(1, (l - 0.55) / 1.05)); return 1 + (LO + (HI - LO) * x * x * (3 - 2 * x) - 1) * MOODU.nite.value; };
+const moodAt = (l) => { const x = Math.max(0, Math.min(1, (l - 0.55) / 1.05)); return MOODU.lo.value + (MOODU.hi.value - MOODU.lo.value) * x * x * (3 - 2 * x); };
 /* 影子：先看四個角和中間，一樣亮就直接用（大部分的畫面都是），只有影子邊緣才細算 */
 const SOFT = `
 float shT(sampler2D m, vec2 uv, float z){ return step(z, unpackRGBAToDepth(textureLod(m, uv, 0.))); }
@@ -86,12 +86,12 @@ float shSoft(sampler2D m, vec2 N, vec3 c){
 `;
 { const k = "shadowmap_pars_fragment", c = THREE.ShaderChunk[k], i = c.indexOf("float getShadow("); if (i > 0) THREE.ShaderChunk[k] = c.slice(0, i) + SOFT + "float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) { shadowCoord.xyz /= shadowCoord.w; shadowCoord.z += shadowBias; return mix(1.0, shSoft(shadowMap, shadowMapSize, shadowCoord.xyz), shadowIntensity); }\n" + c.slice(i).replace("float getShadow(", "float getShadowOld("); }
 
-const comp = {}, compQ = [], compK = { s: -1, n: 0, d: new THREE.Color() };
+const comp = {}, compQ = [], compK = { s: -1, n: 0, lo: 1, d: new THREE.Color() };
 let quad = null;
 function compose(renderer, a) {
   const T = ["c", "s", "l"].map((k) => tex[a + k]); if (T.some((x) => !x)) return; const n = T[0].image.width;
   if (!quad) {
-    quad = { cam: new THREE.Camera(), sc: new THREE.Scene(), u: { c: { value: null }, s: { value: null }, l: { value: null }, kS: { value: 1 }, kD: { value: new THREE.Color() }, tf: U.tf, tint: { value: new THREE.Vector3(1.07, 1.06, 1) }, paint: { value: new THREE.Vector4() }, g: { value: null }, px: { value: 1 / 1024 }, nite: MOODU.nite, pool: MOODU.pool, fireK: MOODU.fireK } };
+    quad = { cam: new THREE.Camera(), sc: new THREE.Scene(), u: { c: { value: null }, s: { value: null }, l: { value: null }, kS: { value: 1 }, kD: { value: new THREE.Color() }, tf: U.tf, tint: { value: new THREE.Vector3(1.07, 1.06, 1) }, paint: { value: new THREE.Vector4() }, g: { value: null }, px: { value: 1 / 1024 }, ...MOODU } };
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: quad.u,
       vertexShader: "varying vec2 u; void main(){ u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }",
@@ -117,8 +117,8 @@ async function reload() {
 }
 /* 光線變了才重新合成；平常一次只做一張，畫面不會卡 */
 function relight(renderer) {
-  const s = U.kS.value, d = U.kD.value, first = !comp.walls, far = Math.abs(MOODU.nite.value - compK.n) * 0.4 + Math.abs(s - compK.s) + Math.max(Math.abs(d.r - compK.d.r), Math.abs(d.g - compK.d.g), Math.abs(d.b - compK.d.b)) > 0.035;
-  if (!first && !far) return; compK.s = s; compK.n = MOODU.nite.value; compK.d.copy(d);
+  const s = U.kS.value, d = U.kD.value, first = !comp.walls, far = Math.abs(MOODU.nite.value - compK.n) * 0.4 + Math.abs(MOODU.lo.value - compK.lo) + Math.abs(s - compK.s) + Math.max(Math.abs(d.r - compK.d.r), Math.abs(d.g - compK.d.g), Math.abs(d.b - compK.d.b)) > 0.035;
+  if (!first && !far) return; compK.s = s; compK.n = MOODU.nite.value; compK.lo = MOODU.lo.value; compK.d.copy(d);
   if (first) atlas().forEach((a) => compose(renderer, a)); else reload();
 }
 const SH = { shM: { value: null }, shX: { value: new THREE.Matrix4() }, shN: { value: new THREE.Vector2(1024, 1024) } };
@@ -161,19 +161,20 @@ function tinted(o) {
 
 /* ---------- 房間 ---------- */
 /* 每間的氣氛：房間外面的底色、牆背面、主光的顏色、整體色調、爐火和燈串的顏色；base 是平常多亮（牆面是白色的房間要低一點，不然會過曝、看不到光暈），sun 是陽光多強，pool 是燈下的光多強，night 是晚上暗多少，neon 是霓虹燈 */
+/* dim 是 [白天, 晚上] 房間多暗，1 是烘焙的原始亮度。數字是逐間量出來的，跟換風格前的房間差不多亮 */
 const LOOK = {
-  home: { bg: ["#5a2f1c", "#1d0d07"], back: "#2a140b", key: "#ffe9d2" },
-  cafe: { bg: ["#4a2a1c", "#170b07"], back: "#2a160e", key: "#ffe6cc", neon: [["#ff8fb8", -1.58, 1.7, -3.65]] },
-  library: { bg: ["#34412c", "#10160e"], back: "#24130b", key: "#ffe6cc" },
-  study: { bg: ["#a9b7c4", "#6f8091"], back: "#6b7a88", key: "#fff0e0", tint: [1.02, 0.95, 0.86], base: 0.76, sun: 0.65, pool: 1.8 },
-  space: { bg: ["#22315f", "#070b1a"], back: "#141c36", key: "#eef0ff", tint: [1, 1, 1.02], tf: [0.22, 0.75, 1], glow: "#4ad8ff", bulbs: ["#bfefff", "#8fe0ff", "#d6e4ff", "#a8d8ff"], bulbGlow: "#5ac8ff", night: 0.25, neon: [["#4ad8ff", 1.5, 2.8, -3.2]] },
-  school: { bg: ["#b7c98c", "#7f9a62"], back: "#8a6238", key: "#fff0da", base: 0.84, sun: 0.75, pool: 1.3 },
-  konbini: { bg: ["#44536a", "#1c2433"], back: "#4a5666", key: "#fff1e2", tint: [1.05, 1.0, 0.92], base: 0.66, sun: 0.5, pool: 1.8 },
-  washitsu: { bg: ["#6a6a44", "#25261a"], back: "#3a281c", key: "#ffeed6", tint: [0.98, 0.92, 0.9], base: 0.8, sun: 0.7, pool: 1.2 },
-  cabin: { bg: ["#4c5a30", "#171d0e"], back: "#3a2212", key: "#ffe9d2" },
-  beach: { bg: ["#8fd0dc", "#4a9db4"], back: "#6fa4b0", key: "#fff3e0", tint: [1.05, 1.02, 0.96], base: 0.82, sun: 0.75, pool: 1.4 },
-  rooftop: { bg: ["#46425e", "#15141f"], back: "#23242f", key: "#ffeadb", tint: [1.04, 1.02, 1.04], neon: [["#ff6ab0", -1.58, 1.7, -3.65]] },
-  lodge: { bg: ["#8b9bb4", "#3c4a62"], back: "#4a2c18", key: "#ffebd6" }
+  home: { bg: ["#5a2f1c", "#1d0d07"], dim: [1, 0.62], back: "#2a140b", key: "#ffe9d2" },
+  cafe: { bg: ["#4a2a1c", "#170b07"], dim: [0.29, 0.1], back: "#2a160e", key: "#ffe6cc", neon: [["#ff8fb8", -1.58, 1.7, -3.65]] },
+  library: { bg: ["#34412c", "#10160e"], dim: [0.21, 0.1], back: "#24130b", key: "#ffe6cc" },
+  study: { bg: ["#a9b7c4", "#6f8091"], dim: [0.64, 0.46], back: "#6b7a88", key: "#fff0e0", tint: [1.02, 0.95, 0.86], base: 0.76, sun: 0.5, pool: 1.8 },
+  space: { bg: ["#22315f", "#070b1a"], dim: [0.56, 0.34], back: "#141c36", key: "#eef0ff", tint: [1, 1, 1.02], tf: [0.22, 0.75, 1], glow: "#4ad8ff", bulbs: ["#bfefff", "#8fe0ff", "#d6e4ff", "#a8d8ff"], bulbGlow: "#5ac8ff", night: 0.25, neon: [["#4ad8ff", 1.5, 2.8, -3.2]] },
+  school: { bg: ["#b7c98c", "#7f9a62"], dim: [0.5, 0.3], back: "#8a6238", key: "#fff0da", base: 0.84, sun: 0.75, pool: 1.3 },
+  konbini: { bg: ["#44536a", "#1c2433"], dim: [0.73, 0.68], back: "#4a5666", key: "#fff1e2", tint: [1.05, 1.0, 0.92], base: 0.66, sun: 0.36, pool: 1.8 },
+  washitsu: { bg: ["#6a6a44", "#25261a"], dim: [0.5, 0.2], back: "#3a281c", key: "#ffeed6", tint: [0.98, 0.92, 0.9], base: 0.8, sun: 0.7, pool: 1.2 },
+  cabin: { bg: ["#4c5a30", "#171d0e"], dim: [0.37, 0.1], back: "#3a2212", key: "#ffe9d2" },
+  beach: { bg: ["#8fd0dc", "#4a9db4"], dim: [0.56, 0.3], back: "#6fa4b0", key: "#fff3e0", tint: [1.05, 1.02, 0.96], base: 0.82, sun: 0.75, pool: 1.4 },
+  rooftop: { bg: ["#46425e", "#15141f"], dim: [0.34, 0.1], back: "#23242f", key: "#ffeadb", tint: [1.04, 1.02, 1.04], neon: [["#ff6ab0", -1.58, 1.7, -3.65]] },
+  lodge: { bg: ["#8b9bb4", "#3c4a62"], dim: [0.38, 0.1], back: "#4a2c18", key: "#ffebd6" }
 };
 const look = () => LOOK[room.replace("+", "")] || LOOK.home;
 /* 經典佈置的顏色：[目標色, 換掉幾成]，依照貼圖原本的明暗上色 */
@@ -301,13 +302,21 @@ function lighting(sc, renderer) {
 }
 /* 時間變了：調整三份光的比例，環境光跟著換 */
 let last = null, REN = null, shTick = 0;
-function sunK(e) { const day = Math.max(0, Math.min(1, (e.sun - 0.2) / 1.6)), sun = C(e.sunC).lerp(C("#ffffff"), 0.35); U.kS.value = (1.1 + 0.05 * day) * (look().base || 1); U.kD.value.copy(sun).multiplyScalar(1.05 * day * (look().sun || 1)).add(C("#5a78c8").multiplyScalar(0.05 * (1 - day))); MOODU.nite.value = e.dark * (look().night || 1); MOODU.pool.value = (0.35 + 0.85 * e.dark) * (look().pool || 1); MOODU.fireK.value = 1 + 0.7 * e.dark; return day; }
+let dim = 1;   // 這間房現在要多暗（LOOK 的 dim：[白天, 晚上]），照不到燈的地方暗得最多，燈和陽光照到的地方少暗一點
+function sunK(e) {
+  const day = Math.max(0, Math.min(1, (e.sun - 0.2) / 1.6)), sun = C(e.sunC).lerp(C("#ffffff"), 0.35), [dd, dn] = look().dim, n = e.dark * (look().night || 1);
+  dim = dd + (dn - dd) * e.dark; const lit = Math.pow(dim, 0.6);
+  U.kS.value = (1.1 + 0.05 * day) * (look().base || 1);
+  U.kD.value.copy(sun).multiplyScalar(1.05 * day * (look().sun || 1)).add(C("#5a78c8").multiplyScalar(0.05 * (1 - day))).multiplyScalar(lit);
+  MOODU.nite.value = n; MOODU.lo.value = dim * (1 + (LO - 1) * n); MOODU.hi.value = lit * (1 + (HI - 1) * n);
+  MOODU.pool.value = (0.35 + 0.85 * e.dark) * (look().pool || 1) * lit; MOODU.fireK.value = (1 + 0.7 * e.dark) * lit; return day;
+}
 function applyEnv(e, renderer) {
   const day = sunK(e); last = e; if (renderer) relight(renderer);
   shadeU.k.value = 1; GLOW.light(e);
-  if (keyLight) { keyLight.intensity = (3.1 + 0.25 * day) * (1 - 0.22 * MOODU.nite.value); keyLight.color.set(look().key).lerp(C("#fff6ea"), day * 0.7); }
+  if (keyLight) { keyLight.intensity = (3.1 + 0.25 * day) * (1 - 0.22 * MOODU.nite.value) * Math.pow(dim, 0.6); keyLight.color.set(look().key).lerp(C("#fff6ea"), day * 0.7); }
   const k = day.toFixed(1) + e.sunC; if (!renderer || (envKey && envKey.split("#")[0] === day.toFixed(1))) return; envKey = k;
-  const a = view(Uint16Array, J.env.s), b = view(Uint16Array, J.env.d), h = THREE.DataUtils.fromHalfFloat, d = U.kD.value, ks = U.kS.value * (1 - 0.25 * MOODU.nite.value);
+  const a = view(Uint16Array, J.env.s), b = view(Uint16Array, J.env.d), h = THREE.DataUtils.fromHalfFloat, d = U.kD.value, ks = U.kS.value * (1 - 0.25 * MOODU.nite.value) * Math.pow(dim, 0.6);
   ENV.keyC.value.copy(keyLight.color).multiplyScalar(keyLight.intensity);
   scene.environment = bakeEnv(ENV, renderer, J.env.w, J.env.h, dirs, (i) => [h(a[i]) * ks + h(b[i]) * d.r, h(a[i + 1]) * ks + h(b[i + 1]) * d.g, h(a[i + 2]) * ks + h(b[i + 2]) * d.b]);
 }
@@ -512,5 +521,5 @@ function softBox(w, h, d, R) {
   }
   return (boxes[key] = g);
 }
-const V7 = { signs, sit, pace, guard, fuse, PC, load, enter, room: () => room, solid: () => (J && J.solid) || [], buildRoom, recordMesh, lighting, applyEnv, background, tick, makeChar, newEnv, stage, softBox };
+const V7 = { signs, sit, pace, guard, fuse, PC, load, enter, room: () => room, solid: () => (J && J.solid) || [], buildRoom, recordMesh, lighting, applyEnv, dimNow: () => dim, background, tick, makeChar, newEnv, stage, softBox };
 export default V7;

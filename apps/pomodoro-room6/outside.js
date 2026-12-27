@@ -1,7 +1,7 @@
 /* 房間外面的景色：房間像一個放在戶外的模型，外面鋪一大片地面，再依主題擺樹、房子、海或星星，縮小時看得到。
    所有東西併成一個網格、一次畫完；光線跟著真的時間變，晚上路燈、窗戶和營火會亮。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228b";
+import GLOW from "./glow.js?v=20261228c";
 
 const OUT = { home: "garden", school: "garden", cafe: "street", library: "street", study: "street", konbini: "street", rooftop: "city", washitsu: "zen", cabin: "forest", lodge: "snow", beach: "beach", space: "space" };
 const CX = 1.4, CZ = 1.5, Y0 = -0.21, SPAN = 48;   // 房間中心、地面高度、地面貼圖涵蓋幾公尺
@@ -209,7 +209,7 @@ void main() {
   vN = normal; vP = p; vC = col.rgb * col.rgb; vW = wuv; vK = opt.x; vG = opt.z / 100.; vS = opt.w / 255.; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`;
 const FRAG = `
-uniform float t; uniform float dark; uniform vec3 sunD; uniform vec3 sunC; uniform vec3 skyC; uniform vec3 lowC; uniform vec3 bg; uniform sampler2D map; uniform float sea; uniform float gy; uniform vec3 lamps[6]; uniform vec3 warm; uniform float fogK;
+uniform float t; uniform float dark; uniform vec3 sunD; uniform vec3 sunC; uniform vec3 skyC; uniform vec3 lowC; uniform vec3 bg; uniform sampler2D map; uniform float sea; uniform float gy; uniform vec3 lamps[6]; uniform vec3 warm; uniform float fogK; uniform float dim;
 varying vec3 vN; varying vec3 vP; varying vec3 vC; varying vec2 vW; varying float vK; varying float vG; varying float vS;
 float h21(vec2 p) { p = fract(p * vec2(.1031, .1130) + .317); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
@@ -234,7 +234,7 @@ void main() {
   if (vK < 1.5) { for (int i = 0; i < 6; i++) { vec2 d = vP.xz - lamps[i].xy; o += c * warm * lamps[i].z * dark * max(.25, .5 + .5 * n.y) / (1. + dot(d, d) * .55) * exp(-dot(d, d) * .05) * (vP.y > 2.6 ? .3 : 1.); }
     vec2 b = max(abs(q) - vec2(6.3, 5.4), 0.); o += c * warm * .42 * dark * exp(-dot(b, b) * .16) * step(0., gy + 1.) * smoothstep(3., 0., vP.y); }   // 路燈、營火和房間裡透出來的光
   o += c * skyC * .35 * pow(1. - max(0., dot(n, e)), 3.) * step(vK, .5);
-  o = mix(o, c * (vK > 4.5 ? 1.5 : 1.25), glow);
+  o = mix(o * dim, c * (vK > 4.5 ? 1.5 : 1.25), glow);
   o = mix(o, bg, fogK * smoothstep(16., 38., length(q)));
   gl_FragColor = vec4(o, 1.);
   #include <colorspace_fragment>
@@ -250,7 +250,7 @@ function build(scene, theme, softBox) {
   // 地面邊緣慢慢變回底色，貼圖外面才接得起來
   g.setTransform(1, 0, 0, 1, 0, 0); if (D.ground !== null) { const r = g.createRadialGradient(512, 512, 380, 512, 512, 512), c = lin(D.base).getStyle().replace("rgb", "rgba"); r.addColorStop(0, c.replace(")", ",0)")); r.addColorStop(1, c.replace(")", ",1)")); if (!["street", "city"].includes(OUT[theme])) { g.fillStyle = r; g.fillRect(0, 0, 1024, 1024); } m.add(new THREE.CircleGeometry(60, 48).rotateX(-PI / 2), D.base, CX, D.ground || Y0, CZ, { kind: KIND.ground }); }
   const map = new THREE.CanvasTexture(cv); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
-  U = { t: { value: 0 }, dark: { value: 0 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: lin("#fff") }, skyC: { value: lin("#fff") }, lowC: { value: lin("#fff") }, bg: { value: lin("#fff") }, map: { value: map }, sea: { value: D.sea || 0 }, gy: { value: D.ground || Y0 }, warm: { value: lin(OUT[theme] === "space" ? "#7ae4ff" : "#ffb45e") }, fogK: { value: D.ground === null ? 0 : 1 },
+  U = { t: { value: 0 }, dark: { value: 0 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: lin("#fff") }, skyC: { value: lin("#fff") }, lowC: { value: lin("#fff") }, bg: { value: lin("#fff") }, map: { value: map }, sea: { value: D.sea || 0 }, dim: { value: 1 }, gy: { value: D.ground || Y0 }, warm: { value: lin(OUT[theme] === "space" ? "#7ae4ff" : "#ffb45e") }, fogK: { value: D.ground === null ? 0 : 1 },
     lamps: { value: Array.from({ length: 6 }, (_, i) => (m.lamps[i] ? new THREE.Vector3(m.lamps[i][0], m.lamps[i][1], 1.5) : new THREE.Vector3(0, 0, 0))) } };
   const mesh = m.mesh(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: OUT[theme] === "beach" ? THREE.DoubleSide : THREE.FrontSide })); mesh.frustumCulled = false; scene.add(mesh); cur = { scene, list: [mesh], map, kind: OUT[theme] }; if (m.halos.length) GLOW.halos(scene, m.halos);
   if (D.snow || D.stars) {
@@ -265,12 +265,13 @@ function dot() { if (dotT) return dotT; const c = document.createElement("canvas
 function clear() { if (!cur) return; cur.list.forEach((o) => { cur.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); cur.map.dispose(); cur = U = null; }
 
 /* 天色：太陽的方向、顏色，天空和地面的反光，都跟窗外同一份時間表 */
-function light(e, scene) {
+function light(e, scene, room = 1) {
   if (!cur) return; const space = cur.kind === "space", day = Math.max(0, Math.min(1, (e.sun - 0.2) / 1.6)), k = Math.max(0, Math.min(1, (e.h - 6) / 12.5));
   U.dark.value = space ? 1 : e.dark; U.sunD.value.set(0.9 - k * 1.5, 0.95, 0.75).normalize(); if (space) U.sunD.value.set(-0.5, 0.75, 0.45).normalize();
   U.sunC.value.set(space ? "#e8ecff" : e.sunC).multiplyScalar(space ? 0.85 : 0.16 + 0.62 * day);
   U.skyC.value.set(e.top).lerp(lin("#ffffff"), 0.42).multiplyScalar(space ? 0.3 : 0.30 + 0.28 * day); U.lowC.value.set(e.bot).lerp(lin("#d9a878"), 0.4).multiplyScalar(space ? 0.16 : 0.14 + 0.2 * day);
-  U.bg.value.set(space ? "#04060e" : e.bot).lerp(lin(e.top), space ? 0 : 0.35); scene.background = U.bg.value.clone();
+  U.dim.value = 1 - e.dark * (1 - Math.sqrt(room));   // 晚上外面跟著房間一起暗
+  U.bg.value.set(space ? "#04060e" : e.bot).lerp(lin(e.top), space ? 0 : 0.35); U.bg.value.multiplyScalar(0.5 + 0.5 * U.dim.value); scene.background = U.bg.value.clone();
 }
 function tick(t, dt) {
   if (!cur) return; U.t.value = t % 3600; const a = cur.flakes; if (!a) return;
