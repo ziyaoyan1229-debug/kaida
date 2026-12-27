@@ -242,9 +242,13 @@
   .modal .msg { font-size: 20px; font-weight: 600; margin: 12px 0 6px; }
 
   .scene-wrap { margin: 0 -16px 12px; background: #c8976a; position: relative; }
-  .k3 { position: relative; width: 100%; aspect-ratio: 1 / 1.3; max-height: 72vh; overflow: hidden; touch-action: none; overscroll-behavior: contain; cursor: grab; background: #e9dcc8; }
+  .k3 { position: relative; width: 100%; aspect-ratio: 1 / 1.3; max-height: 72vh; overflow: hidden; touch-action: none; overscroll-behavior: contain; cursor: grab; background: #3b2115; }
   @media (min-width: 520px) { .k3 { aspect-ratio: 4 / 3; } }
-  .k3.wait::after { content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid rgba(138, 90, 56, .25); border-top-color: #b4532a; animation: k3spin .8s linear infinite; }
+  /* 3D 畫面上的毛玻璃每一格都要重算，很吃手機：房間裡改成半透明底色 */
+  .scene-wrap .says button:not(.up), .scene-wrap .s-down, .scene-wrap .k3-dnd, .scene-wrap .sit-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(104, 66, 44, .62); }
+  .scene-wrap .says button.up { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .k3.empty .k3-canvas, .k3.empty .k3-hint { visibility: hidden; }
+  .k3.wait::after, .k3.empty::after { content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid rgba(138, 90, 56, .25); border-top-color: #b4532a; animation: k3spin .8s linear infinite; }
   @keyframes k3spin { to { transform: rotate(360deg); } }
   .k3.wait .k3-hint { display: none; }
   /* 按「開始」到進房間之間：三個點點輪流亮起（像在想事情） */
@@ -269,10 +273,11 @@
   .k3-load .kl-walk { position: absolute; left: 0; bottom: 6px; width: 42px; margin-left: -21px; transition: left 3.2s cubic-bezier(.2,.6,.3,1); }
   .k3-load .kl-walk svg { display: block; width: 100%; animation: klstep .38s ease-in-out infinite; }
   .k3-load.run .kl-bar { width: 86%; } .k3-load.run .kl-walk { left: 86%; }
+  .k3-load.prog .kl-bar { width: var(--p); transition-duration: .5s; } .k3-load.prog .kl-walk { left: var(--p); transition-duration: .5s; }
   .k3-load.done .kl-bar { width: 100%; transition-duration: .35s; } .k3-load.done .kl-walk { left: 100%; transition-duration: .35s; }
   .k3-load.done { opacity: 0; } .k3-load.done .kl-bg { filter: none; transform: none; }
   @keyframes klstep { 50% { transform: translateY(-3px) rotate(2deg); } }
-  .k3.wait.loading::after { display: none; }
+  .k3.wait.loading::after, .k3.empty.loading::after { display: none; }
   /* 快速對話放在房間畫面底下，手機往下滑才是音樂、成員等設定 */
   /* 圓形透明玻璃對話框：「休息一下」固定在左邊，其他的慢慢往左跑、也能手動滑 */
   .scene-wrap .says { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; margin: 0; padding: 30px 0 64px 12px; gap: 8px; overflow: visible; align-items: center; background: linear-gradient(180deg, rgba(20,12,8,0), rgba(20,12,8,.28)); pointer-events: none; }
@@ -622,9 +627,11 @@
   .a4-time > div { position: relative; z-index: 1; }
   /* 主頁中間：半透明的小人物在認真讀書（每次打開人物和桌上的東西都隨機） */
   .a4-time .reader { position: absolute; z-index: 0; left: 50%; bottom: -2px; width: 160px; max-width: 46%; transform: translateX(-50%); opacity: .55; pointer-events: none; }
+  .a4-time .reader:has(.pt) { opacity: .95; }
   .a4-time .side { order: 2; }
   .a4-time > div:not(.reader) { flex: none; }
   .reader svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .pt image { opacity: 0; transition: opacity .25s; } .pt.ok image { opacity: 1; }
   .reader .head { animation: rdnod 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 90%; }
   .reader .pg { transform-box: fill-box; transform-origin: 0% 50%; animation: rdpage 5s ease-in-out infinite; }
   .reader .stm { animation: rdsteam 2.6s ease-in-out infinite; opacity: 0; } .reader .stm.s2 { animation-delay: 1.3s; }
@@ -928,13 +935,14 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261223b"></script>
-<script src="net.js?v=20261223b"></script>
-<script src="music.js?v=20261223b"></script>
-<script type="module" src="scene3d.js?v=20261223b" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261223b"></script>
-<script src="books.js?v=20261223b"></script>
-<script type="module" src="account.js?v=20261223b"></script>
+<script src="scene.js?v=20261228a"></script>
+<script src="net.js?v=20261228a"></script>
+<script src="music.js?v=20261228a"></script>
+<script type="module" src="scene3d.js?v=20261228a" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261228a"></script>
+<script type="module" src="portrait.js?v=20261228a"></script>
+<script src="books.js?v=20261228a"></script>
+<script type="module" src="account.js?v=20261228a"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -1002,7 +1010,7 @@
       "r.create": "開房間", "r.tab.join": "房號加入", "r.tab.quick": "直接開始", "r.tab.private": "私人房間", "r.tab.sim": "模擬室友", "r.tab.solo": "自己讀", "r.howH": "怎麼開始", "r.prev": "往左", "r.next": "往右", "r.sub.quick": "配到有空位的房間，房間主題可以指定或隨機", "r.sub.join": "輸入朋友給的房號", "r.sub.private": "開一間，房號傳給朋友", "r.sub.sim": "5 位模擬室友陪你讀", "r.sub.solo": "一個人，不連線", "r.quickP": "有好友在的房間最優先，其次是人多的房間，都要跟你選一樣時間、還有空位；沒有的話會幫你開一間，等其他人加入。", "r.matching": "幫你找房間中…", "r.matched": "配對成功！", "r.matchNew": "目前沒有空房，幫你開一間新的…", "r.newRoom": "目前沒有空房，幫你開了一間新的", "r.joinP": "輸入朋友給你的房號（4 或 6 位數）。", "r.timeH": "選時間", "r.themeH": "房間主題", "r.themeP": "開房的人選，進來的人都會看到一樣的房間。", "theme.home": "{n}家書房", "theme.cafe": "咖啡廳", "theme.library": "圖書館", "theme.study": "自習室", "theme.space": "太空艙", "theme.school": "學校教室", "theme.konbini": "深夜便利商店", "theme.washitsu": "日式和室", "theme.cabin": "森林木屋", "theme.beach": "海邊露台", "theme.rooftop": "頂樓天台", "theme.lodge": "雪山小屋", "r.timeJoin": "時間跟著房間走，按開始就進去。", "r.start": "開始", "r.joinH": "輸入房號加入", "r.join": "加入", "r.codeph": "000000",
       "r.simH": "模擬房間", "r.simP": "一個人也能試試看：5 位模擬室友陪你讀書，會聊天、會一起休息。可以用「快速測試」很快跑完一顆番茄。",
       "r.sim": "進模擬房間", "r.soloH": "自己讀", "r.soloP": "一個人在小房間裡讀書，不連線。", "r.solo": "一個人開始",
-      "r.connecting": "連線中…", "r.err.offline": "連不上房間伺服器，可能是網路問題。可以先用模擬房間或自己讀。",
+      "r.connecting": "連線中…", "r.err.room3d": "新房間下載不下來，先留在原本的房間，等網路好一點會自動再試。", "r.err.offline": "連不上房間伺服器，可能是網路問題。可以先用模擬房間或自己讀。",
       "r.err.notfound": "找不到這個房間，請確認房號", "r.err.full": "這個房間已經滿了（最多 6 人）", "r.err.taken": "房號剛好被用了，再按一次開房間",
       "r.err.code": "房號是 4 或 6 位數字", "r.needName": "先到「角色」取暱稱、選造型",
       "r.invited": "朋友邀你進房間 {code}，按「加入」就能進去",
@@ -1110,7 +1118,7 @@
       "r.create": "Open room", "r.tab.join": "Join with code", "r.tab.quick": "Quick start", "r.tab.private": "Private room", "r.tab.sim": "Practice room", "r.tab.solo": "Study alone", "r.howH": "How to start", "r.prev": "Scroll left", "r.next": "Scroll right", "r.sub.quick": "Matches you with a free seat; pick a room style or leave it random", "r.sub.join": "Enter a friend's room code", "r.sub.private": "Open one and share the code", "r.sub.sim": "5 simulated roommates", "r.sub.solo": "Just you, offline", "r.quickP": "We'll match you with a room on the same timer that still has seats, rooms with your friends first, then the busiest ones. If none is open, we'll start one for others to join.", "r.matching": "Finding a room…", "r.matched": "Matched!", "r.matchNew": "No open rooms right now, starting a new one…", "r.newRoom": "No open rooms, so we opened a new one for you", "r.joinP": "Enter the room code a friend sent you (4 or 6 digits).", "r.timeH": "Pick a time", "r.themeH": "Room theme", "r.themeP": "Whoever opens the room picks it; everyone inside sees the same room.", "theme.home": "{n}'s study", "theme.cafe": "Café", "theme.library": "Library", "theme.study": "Study hall", "theme.space": "Space pod", "theme.school": "Classroom", "theme.konbini": "Late-night store", "theme.washitsu": "Tatami room", "theme.cabin": "Forest cabin", "theme.beach": "Beach terrace", "theme.rooftop": "Rooftop", "theme.lodge": "Snow lodge", "r.timeJoin": "The room sets the timer. Press start to go in.", "r.start": "Start", "r.joinH": "Join with a code", "r.join": "Join", "r.codeph": "000000",
       "r.simH": "Practice room", "r.simP": "Try it alone: 5 simulated roommates study with you, chat and take breaks. Use Quick test to finish a pomodoro fast.",
       "r.sim": "Enter practice room", "r.soloH": "Study alone", "r.soloP": "Just you in the little room, offline.", "r.solo": "Start alone",
-      "r.connecting": "Connecting…", "r.err.offline": "Can't reach the room server, maybe a network issue. Try the practice room or study alone for now.",
+      "r.connecting": "Connecting…", "r.err.room3d": "Couldn't download the new room. Staying in the old one and retrying when the connection is better.", "r.err.offline": "Can't reach the room server, maybe a network issue. Try the practice room or study alone for now.",
       "r.err.notfound": "No room with that code. Check the number.", "r.err.full": "That room is full (6 max)", "r.err.taken": "That code was just taken. Tap Open room again.",
       "r.err.code": "Room codes are 4 or 6 digits", "r.needName": "Pick a nickname and look on the Avatar tab first",
       "r.invited": "A friend invited you to room {code}. Tap Join to go in.",
@@ -1469,9 +1477,7 @@
   // 支援 WebGL 的裝置在 3D 載入前先顯示讀取中，不要閃出平面畫面
   var use3d = false, wait3d = false, wait3dT = 0;
   (function () {
-    var c = document.createElement("canvas"), gl = null;
-    try { gl = c.getContext("webgl2") || c.getContext("webgl"); } catch (e) { gl = null; }
-    if (!gl) return;
+    if (!S.has3d()) return;
     wait3d = true;
     var el = document.getElementById("scene3d");
     el.hidden = false; el.classList.add("wait");
@@ -1524,9 +1530,11 @@
     loadT0 = Date.now();
     if (use3d) { if (window.KaidaScene3D.focus) window.KaidaScene3D.focus(); finishLoad(); }
   }
+  // 房間還在下載就先等，載好時 kaida3d-room 會再呼叫一次
   function finishLoad() {
     var el = document.getElementById("k3-load");
-    if (el.hidden || el.classList.contains("done")) return;
+    if (el.hidden || el.classList.contains("done") || (use3d && !window.KaidaScene3D.ready())) return;
+    el.style.removeProperty("--p");
     clearTimeout(loadTm);
     loadTm = setTimeout(function () {
       el.classList.add("done");
@@ -1566,6 +1574,24 @@
     finishLoad();
   }
   window.addEventListener("kaida3d-ready", try3d);
+  // 下載進度：載入畫面的小人跟著往前走；一直有進度就不要換成平面畫面
+  function loadProg(k) {
+    if (wait3d) { clearTimeout(wait3dT); wait3dT = setTimeout(fallback2d, 15000); }
+    var el = document.getElementById("k3-load"); if (el.hidden || el.classList.contains("done")) return;
+    if (k > 0 && k < 1) { el.classList.add("prog"); el.style.setProperty("--p", Math.round(k * 92) + "%"); }
+  }
+  window.addEventListener("kaida3d-progress", function (e) { loadProg(e.detail * 0.15); });
+  window.addEventListener("kaida3d-room", function (e) {
+    var d = e.detail;
+    document.getElementById("scene3d").classList.toggle("empty", d.state !== "ready" && !window.KaidaScene3D.shown());
+    if (d.state === "load") loadProg(0.15 + d.k * 0.85);
+    else if (d.state === "ready") {
+      if (!use3d) { try3d(); syncLoginDemo(); } // 剛才下載失敗、先用平面畫面，現在好了就換回來
+      if (lgDemo) document.getElementById("login").classList.add("has3d");
+      finishLoad();
+    } else if (!window.KaidaScene3D.shown()) { loginDemo(false); use3d = false; wait3d = true; fallback2d(); } // 下載不下來，而且一間都還沒蓋好：先用平面畫面
+    else { hideLoad(); K.toast(t("r.err.room3d")); }
+  });
   // 登入畫面背景：隨機一間讀書房，幾個不同造型的人在做不同的事（有人讀書、有人起來走動、泡咖啡、運動）
   var lgDemo = null;
   var LG_PPL = [
@@ -1588,12 +1614,11 @@
     if (on && !lgDemo) {
       var th = lgShuffle(K3.themes.filter(function (x) { return x !== "home"; }))[0];
       K3.setTheme(th);
-      lg.classList.add("has3d"); // 先讓容器有大小，3D 才會用正確的比例
-      if (!K3.mount(box)) { lg.classList.remove("has3d"); return; }
+      if (!K3.mount(box)) return;
       var acts = lgShuffle(LG_ACTS), now = Date.now();
       var ms = lgShuffle(LG_PPL).slice(0, 6).map(function (lk, i) { return { id: "lg" + i, name: "", joined: now - i * 7e5, look: Object.assign(S.defaultLook(), lk), act: acts[i], up: i === 4 || i === 5 }; });
       lgDemo = { ms: ms, tm: 0, cam: 0 };
-      lg.classList.add("has3d");
+      if (K3.ready()) lg.classList.add("has3d"); // 還在下載就先放縮圖，載好再換成 3D
       K3.update(ms);
       // 鏡頭拉遠一點看到整間，再慢慢左右轉
       K3.zoom(innerWidth < innerHeight ? 1.2 : 0.85);
@@ -1947,7 +1972,7 @@
     var act = pick(Object.keys(ACTS_R));
     var pets = by("pet"), pet = chance(.6) ? pick(pets) : "";
     var petSide = R(2) ? 1 : -1;
-    readerSvg = '<svg viewBox="-56 -76 112 82" aria-hidden="true">' +
+    var flat = function () { return (
       '<ellipse cx="0" cy="2" rx="50" ry="3.5" fill="rgba(60,40,20,.14)"/>' +
       '<g transform="translate(0 2)">' + S.bust(look, true) + '</g>' +
       // 書桌（擋住腿），桌上一本翻頁的書
@@ -1955,8 +1980,9 @@
       ACTS_R[act] +
       L[pick(Object.keys(L))] + Rt[pick(Object.keys(Rt))] +
       (pet ? '<g transform="translate(' + (petSide * 50) + ' 2) scale(' + (pet === "chick" || pet === "hamster" ? ".62" : ".8") + ')">' + S.pet(pet, 0, 0) + '</g>' : "") +
-      '<g class="zz" fill="var(--muted)" font-size="7" font-family="var(--f-mono)"><text x="14" y="-62">…</text></g>' +
-      '</svg>';
+      '<g class="zz" fill="var(--muted)" font-size="7" font-family="var(--f-mono)"><text x="14" y="-62">…</text></g>'); };
+    var spec = { look: look, act: pick(["read", "write", "laptop", "draw"]), book: bookC, l: pick(["lamp", "plant", "books", "clock"]), r: pick(["mug", "pencils", "tomato", "cactus"]), pet: pet, side: petSide };
+    readerSvg = '<svg viewBox="-56 -76 112 82" aria-hidden="true">' + S.reader(spec, flat) + '</svg>';
     return readerSvg;
   }
   function bigTime() {
@@ -2317,7 +2343,10 @@
   function itemThumb(it) {
     var look = Object.assign({}, data.look, { pet: "" });
     if (it.parts) Object.assign(look, it.parts); else if (S.STACK.indexOf(it.slot) >= 0) { if (!S.has(look[it.slot], it.id)) look[it.slot] = S.toggle(look[it.slot], it.id); } else look[it.slot] = it.id;
-    return '<svg viewBox="-36 -96 72 102" aria-hidden="true"><g>' + S.preview(look).replace(/<rect[^>]*\/><rect[^>]*\/>/, "") + '</g></svg>';
+    // 頭上的東西拉近看，背後的東西轉過去看，寵物只看寵物
+    if (it.slot === "pet" && S.has3d()) return '<svg viewBox="-20 -36 40 42" aria-hidden="true">' + S.pet(it.id, 0, 0, 2) + '</svg>';
+    var head = ["hat", "face", "ears", "neck", "style"].indexOf(it.slot) >= 0 && S.has3d();
+    return '<svg viewBox="' + (head ? "-29 -105 58 78" : "-36 -98 72 104") + '" aria-hidden="true"><g>' + S.preview(look, true, it.slot === "back" ? 2.6 : 0) + '</g></svg>';
   }
   var shopCat = "top", shopPick = {}, shopTry = {};
   // 試穿：每個部位各記一件（套裝佔上衣加褲子），切分類也一直保留，可以混搭
