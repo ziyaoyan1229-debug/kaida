@@ -935,14 +935,14 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261228c"></script>
-<script src="net.js?v=20261228c"></script>
-<script src="music.js?v=20261228c"></script>
-<script type="module" src="scene3d.js?v=20261228c" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261228c"></script>
-<script type="module" src="portrait.js?v=20261228c"></script>
-<script src="books.js?v=20261228c"></script>
-<script type="module" src="account.js?v=20261228c"></script>
+<script src="scene.js?v=20261228d"></script>
+<script src="net.js?v=20261228d"></script>
+<script src="music.js?v=20261228d"></script>
+<script type="module" src="scene3d.js?v=20261228d" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261228d"></script>
+<script type="module" src="portrait.js?v=20261228d"></script>
+<script src="books.js?v=20261228d"></script>
+<script type="module" src="account.js?v=20261228d"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -1933,9 +1933,9 @@
   var THEME_SW = { home: ["#c08a5a", "#f3e3c6"], cafe: ["#6e4a34", "#e8d3b0"], library: ["#7a2a2a", "#c9a45a"], study: ["#9aa6b2", "#eef0f2"], space: ["#1a2440", "#4ad8ff"], school: ["#7d9a86", "#f1e7cf"], konbini: ["#2f9a6a", "#f4f6f7"], washitsu: ["#c9c08a", "#5a4030"], cabin: ["#5a3a26", "#3f6a3a"], beach: ["#7ac4c4", "#f2a65a"], rooftop: ["#2e3236", "#ff6ab0"], lodge: ["#b0302a", "#f2ece0"] };
   var TIME_LABEL = { std: "25/5", deep: "50/10", long: "100/30", test: "1/0.5 TEST" };
   // A4：這一輪的時間放大當主角
-  var readerSvg = null;
+  var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
-    if (readerSvg) return readerSvg;
+    if (readerNow) return readerNow();
     var R = function (n) { return Math.floor(Math.random() * n); }, pick = function (a) { return a[R(a.length)]; }, chance = function (p) { return Math.random() < p; };
     var by = function (slot) { return S.ITEMS.filter(function (it) { return it.slot === slot; }).map(function (it) { return it.id; }); };
     var look = Object.assign(S.defaultLook(), { g: pick(["girl", "boy"]), skin: R(S.SKINS.length), hair: R(S.HAIRS.length), top: pick(by("top")),
@@ -1978,12 +1978,12 @@
       // 書桌（擋住腿），桌上一本翻頁的書
       '<rect x="-40" y="-17" width="80" height="4" rx="1.5" fill="' + wood[0] + '"/><rect x="-38" y="-13" width="76" height="14" fill="' + wood[1] + '"/><rect x="-36" y="-11" width="72" height="2" fill="rgba(0,0,0,.08)"/>' +
       ACTS_R[act] +
-      L[pick(Object.keys(L))] + Rt[pick(Object.keys(Rt))] +
+      L[spec.l] + Rt[spec.r] +
       (pet ? '<g transform="translate(' + (petSide * 50) + ' 2) scale(' + (pet === "chick" || pet === "hamster" ? ".62" : ".8") + ')">' + S.pet(pet, 0, 0) + '</g>' : "") +
       '<g class="zz" fill="var(--muted)" font-size="7" font-family="var(--f-mono)"><text x="14" y="-62">…</text></g>'); };
     var spec = { look: look, act: pick(["read", "write", "laptop", "draw"]), book: bookC, l: pick(["lamp", "plant", "books", "clock"]), r: pick(["mug", "pencils", "tomato", "cactus"]), pet: pet, side: petSide };
-    readerSvg = '<svg viewBox="-56 -76 112 82" aria-hidden="true">' + S.reader(spec, flat) + '</svg>';
-    return readerSvg;
+    readerNow = function () { return '<svg viewBox="-56 -76 112 82" aria-hidden="true">' + S.reader(spec, flat) + '</svg>'; };
+    return readerNow();
   }
   function bigTime() {
     if (data.mode === "rand") return '<div class="reader">' + readerArt() + '</div><div><span class="lab">' + K.esc(t("r.round")) + '</span><b class="big">?</b></div><div class="side"><b>' + K.esc(t("r.rand")) + '</b><span>' + K.esc(t("r.randBig")) + '</span></div>';
