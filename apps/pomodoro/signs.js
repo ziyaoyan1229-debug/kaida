@@ -8,6 +8,8 @@ const pic = (w, h, draw) => ({ w, h, draw });
 const FONT = '"PingFang TC","Noto Sans TC",system-ui,sans-serif';
 const dots = (g, w, h, n, col, a) => { g.fillStyle = col; for (let i = 0; i < n; i++) { g.globalAlpha = a * (0.4 + ((i * 37) % 10) / 10); g.fillRect((i * 97.3) % w, (i * 53.7) % h, 2, 2); } g.globalAlpha = 1; };
 const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+const say = (g, t, x, y, s, c, b, al) => { g.fillStyle = c; g.textAlign = al || "center"; g.textBaseline = "middle"; g.font = (b ? "bold " : "") + s + "px " + FONT; g.fillText(t, x, y); };
+const stick = (g, x, y0, y1) => { g.fillStyle = "#e8d3a4"; g.fillRect(x - 3, y0, 6, y1 - y0); };
 const oval = (g, x, y, a, b, r, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
 
 const stars = pic(256, 256, (g, w, h) => {
@@ -26,9 +28,12 @@ export const SIGNS = {
   ],
   library: () => [[tx([["請保持安靜", 30, 0, 1], ["SILENCE PLEASE", 16]], { bg: "#2a180e", fg: "#e8d3a0", h: 110 }), 0.9, 0.39, ...S]],
   study: () => [
-    [tx([["請保持安靜", 30, 0, 1], ["QUIET ZONE", 16]], { bg: "#3f6fa0", h: 110 }), 0.9, 0.39, ...S],
-    [tx([["距離考試", 26, "#2a2620", 1], [12 + (new Date().getDate() % 18) + " 天", 54, "#c2453b", 1], ["一起加油！", 20, "#3f6fa0"]], { bg: "#fff8dc", w: 200, h: 220 }), 0.56, 0.62, 6.389, 1.0, -0.583, -0.6],
-    [tx([["開放時間", 24, 0, 1], ["08:00 – 22:00", 20], ["每 50 分鐘休息 10 分", 16, "#3f6fa0"]], { bg: "#f4f6f7", fg: "#2a2620", h: 140 }), 0.9, 0.5, 6.2, 1.9, -3.895, "back"]
+    // 左牆的倒數日曆（外框和紙已經在房間裡）、置物櫃上方的標語
+    [pic(200, 220, (g, w) => { say(g, "距離考試", w / 2, 34, 24, "#3d4854", 1); say(g, 12 + (new Date().getDate() % 18), w / 2, 106, 92, "#cf5a45", 1); say(g, "天", w / 2 + 74, 134, 22, "#3d4854", 1); g.fillStyle = "#e6dcc6"; g.fillRect(24, 164, w - 48, 3); say(g, "一起加油！", w / 2, 192, 22, "#5f7f9e", 1); }), 0.8, 0.88, -4.9, 1.95, -1.03, "left"],
+    [pic(560, 120, (g, w) => { say(g, "專心的你，最好看", w / 2, 46, 56, "#5b7690", 1); say(g, "KAIDA STUDY ROOM", w / 2, 100, 20, "#a9875a", 1); }), 2.8, 0.6, -4.945, 2.46, 2.3, "left"],
+    [tx([["請保持安靜", 34, 0, 1], ["QUIET ZONE", 17, "#cfdbe2"]], { bg: "#3d4854", h: 116 }), 0.96, 0.435, -4.9, 1.95, 5.6, "left"],
+    [pic(300, 144, (g, w, h) => { g.fillStyle = "#3d4854"; g.fillRect(0, 0, w, h); say(g, "自助咖啡", 24, 30, 27, "#ffe3b0", 1, "left"); say(g, "請自備杯子", w - 24, 31, 16, "#cfdbe2", 0, "right"); g.fillStyle = "#6b7884"; g.fillRect(24, 54, w - 48, 2); [["美式", "拿鐵"], ["可可", "熱茶"]].forEach((r, j) => r.forEach((t, i) => { disc(g, 38 + i * 134, 80 + j * 34, 6, ["#c98a4a", "#f0dcb8", "#8a5536", "#a9c79a"][j * 2 + i]); say(g, t, 54 + i * 134, 81 + j * 34, 21, "#f3efe6", 0, "left"); })); }), 0.98, 0.47, 2.55, 1.9, -3.922, "back"],
+    [tx([["開放時間", 26, 0, 1], ["08:00 – 22:00", 24, "#5f7f9e", 1], ["每 50 分鐘休息 10 分", 17, "#8a7a62"]], { bg: "#fbf6e8", fg: "#3d4854", h: 140 }), 0.92, 0.5, 5.55, 2.14, -3.93, "back"]
   ],
   space: () => [
     [stars, 0.72, 0.72, -4.955, 1.98, 1.45, "left", 1, 1], [stars, 0.72, 0.72, -4.955, 1.98, 2.55, "left", 1, 1],
@@ -37,18 +42,45 @@ export const SIGNS = {
     [pic(256, 96, (g) => { wave(256, 96, 50, 18, 3, 7, "#7cffb2")(g); g.fillStyle = "#4ad8ff"; g.font = "bold 16px monospace"; g.fillText("NAV · OK", 8, 20); }), 1.4, 0.5, -2.85, 1.55, -3.795, "back", 1]
   ],
   school: () => {
-    const d = new Date();
+    const d = new Date(), CH = ["#fbf6e6", "#ffe08a", "#ffb9c2", "#a9dcc8", "#a8d0f0"];
+    // 大黑板分左右兩片，用粉筆寫字和畫畫；底是透明的，直接畫在烘好的黑板上
+    const chalk = (g, c, w = 4) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; };
     return [
-      [tx([[(d.getMonth() + 1) + " 月 " + d.getDate() + " 日", 24, 0, 0, 34], ["今天的目標：專心讀書！", 36, "#fff8dc", 1, 110], ["值日生：小熊、Mia", 22, "#ffd0d6", 0, 180], ["加油 ✿", 24, "#ffe08a", 0, 226]], { bg: "#2f5a46", w: 512, h: 256 }), 1.9, 0.8, ...L],
-      [tx([["三年二班", 36, 0, 1]], { bg: "#f8f4ec", fg: "#2a2620", h: 90 }), 1.0, 0.35, ...S],
-      ...[[-0.55, "#ffd0d6", "🌈"], [0, "#cfe8ff", "🐱"], [0.55, "#fff8dc", "🌻"]].map(([z, bg, e]) => [tx([[e, 64]], { bg, w: 128 }), 0.42, 0.42, -4.945, 1.75, -1.4 + z, "left"])
+      [pic(512, 316, (g) => {
+        say(g, (d.getMonth() + 1) + " 月 " + d.getDate() + " 日　星期" + "日一二三四五六"[d.getDay()], 30, 40, 30, CH[0], 0, "left"); say(g, "今天的目標", 30, 108, 30, CH[1], 1, "left"); say(g, "專心讀書！", 250, 176, 66, CH[0], 1);
+        chalk(g, CH[2], 5); g.beginPath(); for (let x = 90; x <= 412; x += 6) g.lineTo(x, 226 + Math.sin(x / 11) * 5); g.stroke(); say(g, "值日生：小熊、Mia", 30, 282, 27, CH[3], 0, "left");
+        disc(g, 440, 266, 17, "rgba(255,185,194,.95)"); for (let k = 0; k < 6; k++) disc(g, 440 + Math.cos(k * 1.047) * 25, 266 + Math.sin(k * 1.047) * 25, 13, "rgba(251,246,230,.95)"); disc(g, 440, 266, 13, CH[1]);
+      }), 1.95, 1.2, -4.918, 1.86, 3.05, "left"],
+      [pic(512, 316, (g) => {
+        say(g, "a² + b² = c²", 34, 44, 34, CH[4], 0, "left"); chalk(g, CH[0], 5); g.beginPath(); g.moveTo(50, 226); g.lineTo(50, 104); g.lineTo(214, 226); g.closePath(); g.stroke(); g.strokeRect(50, 206, 20, 20); say(g, "a", 30, 166, 24, CH[1]); say(g, "b", 130, 250, 24, CH[1]); say(g, "c", 150, 148, 24, CH[1]);
+        // 太陽、小樹和小房子
+        chalk(g, CH[1], 5); g.beginPath(); g.arc(438, 66, 26, 0, 7); g.stroke(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(438 + Math.cos(a) * 36, 66 + Math.sin(a) * 36); g.lineTo(438 + Math.cos(a) * 48, 66 + Math.sin(a) * 48); g.stroke(); }
+        chalk(g, CH[2], 5); g.strokeRect(300, 172, 92, 66); g.beginPath(); g.moveTo(288, 174); g.lineTo(346, 126); g.lineTo(404, 174); g.stroke(); g.strokeRect(334, 200, 24, 38); chalk(g, CH[3], 5); g.beginPath(); g.arc(456, 172, 30, 0, 7); g.moveTo(456, 202); g.lineTo(456, 238); g.stroke(); chalk(g, CH[3], 4); g.beginPath(); g.moveTo(262, 240); g.lineTo(496, 240); g.stroke();
+        say(g, "加油，你可以的！", 256, 284, 30, CH[1], 1);
+      }), 1.95, 1.2, -4.918, 1.86, 0.95, "left"],
+      [pic(300, 190, (g, w) => { say(g, "三年二班", w / 2, 74, 62, "#6b4526", 1); g.fillStyle = "#c08a52"; g.fillRect(40, 116, w - 80, 3); say(g, "自然科學角", w / 2, 146, 28, "#7a5a34", 0); }), 0.9, 0.57, 2.55, 1.86, -3.9, "back"]
     ];
   },
-  konbini: () => [
-    [tx([["KAIDA MART", 40, "#ffffff", 1], ["24H · 讀書補給站", 20, "#ffe08a"]], { bg: "#2f9a6a" }), 0.9, 0.45, 2.55, 1.85, -3.905, "back", 1],
-    [tx([["本日特價", 34, "#e8473a", 1], ["關東煮 ……… 2 串 50", 18], ["飯糰 ………… 第二件 6 折", 18], ["熱拿鐵 ……… 45", 18], ["考生加油 ✿", 20, "#f08a3c"]], { bg: "#fff8dc", fg: "#2a2620", w: 300, h: 160 }), 1.8, 0.78, ...L],
-    [tx([["ICE 🍦", 34, "#3a78c8", 1]], { bg: "#ffffff", w: 200, h: 60 }), 0.9, 0.27, 6.3, 0.45, 4.166, "back"]
-  ],
+  konbini: () => {
+    const poster = (bg, top, big, price, draw) => pic(200, 268, (g, w, h) => { g.fillStyle = "#fffaf0"; g.fillRect(0, 0, w, h); g.fillStyle = bg; g.fillRect(8, 8, w - 16, h - 16); say(g, top, w / 2, 36, 20, "#fff6dc", 1); say(g, big, w / 2, 72, 36, "#ffffff", 1); draw(g); g.fillStyle = "#fff6dc"; g.fillRect(8, h - 58, w - 16, 50); say(g, price, w / 2, h - 32, 25, "#d8473a", 1); });
+    return [
+      // 冷藏櫃和鮮食櫃上面的燈箱字
+      [pic(1500, 62, (g) => [["冷藏飲料", "#ffffff", 1], ["茶", "#bfe6c8"], ["果汁", "#ffd98a"], ["鮮乳", "#ffffff"], ["咖啡", "#f0c8a0"], ["汽水", "#ffb3a8"], ["氣泡水", "#bfe0f6"], ["能量飲", "#ffe27a"]].forEach(([t, c, b], i) => say(g, t, 94 + i * 187.5, 32, 32, c, b || 1))), 6.8, 0.28, -4.36, 2.27, 0.14, "left"],
+      [pic(480, 74, (g) => { say(g, "鮮食", 34, 38, 42, "#ffffff", 1, "left"); say(g, "飯糰・三明治・便當", 446, 39, 27, "#e2f6e8", 1, "right"); }), 2.0, 0.308, -3.2, 2.19, -3.32, "back"],
+      // 櫃台上方的菜單
+      [pic(600, 164, (g, w, h) => { g.fillStyle = "#313d49"; g.fillRect(0, 0, w, h); say(g, "KAIDA CAFÉ", 26, 32, 28, "#ffd98a", 1, "left"); say(g, "現煮・外帶杯", w - 26, 33, 20, "#cfdbe2", 0, "right"); g.fillStyle = "#54616d"; g.fillRect(26, 56, w - 52, 2);
+        [["美式咖啡", 45], ["拿鐵", 55], ["焦糖拿鐵", 65], ["關東煮", 20], ["熱包子", 25], ["烤番薯", 39]].forEach(([t, n], i) => { const x = 26 + (i % 3) * 190, y = 86 + (i / 3 | 0) * 44; say(g, t, x, y, 24, "#fbf6ea", 1, "left"); say(g, n, x + 164, y, 24, "#8fe0b0", 1, "right"); }); }), 1.84, 0.503, 2.53, 1.93, -3.9, "back", 1],
+      [tx([["KAIDA MART", 44, "#ffffff", 1, 42], ["24H・讀書補給站", 21, "#ffe9a8", 1, 84]], { bg: "#2f9a6a", w: 360, h: 108 }), 1.7, 0.51, 6.2, 2.4, -3.93, "back", 1],
+      // 特價堆頭的橫幅、冰櫃
+      [pic(400, 82, (g, w) => { say(g, "考生加油！", 20, 42, 40, "#d8473a", 1, "left"); say(g, "第二件六折", w - 18, 43, 29, "#e0862e", 1, "right"); }), 1.24, 0.254, -1.65, 1.46, 4.772, "back"],
+      [pic(260, 76, (g, w) => { say(g, "冰品", w / 2 - 58, 39, 46, "#3a78c8", 1); say(g, "ICE", w / 2 + 62, 40, 46, "#f0705c", 1); }), 0.84, 0.246, 6.31, 0.42, 4.226, "back"],
+      // 左牆的海報
+      ...[["#e2694c", "暖暖的", "關東煮", "2 串 35 元", (g) => { stick(g, 100, 100, 200); [["#f0c27a", 118], ["#fbf0d6", 146], ["#c98a4a", 174]].forEach(([c, y], i) => { if (i === 1) disc(g, 100, y, 17, c); else { g.fillStyle = c; g.beginPath(); g.roundRect(80, y - 13, 40, 26, 7); g.fill(); } }); }],
+        ["#4a9f73", "現做", "御飯糰", "第二件 6 折", (g) => { g.fillStyle = "#fffaf0"; g.strokeStyle = "#fffaf0"; g.lineWidth = 20; g.lineJoin = "round"; g.beginPath(); g.moveTo(100, 114); g.lineTo(140, 184); g.lineTo(60, 184); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#2f3f34"; g.fillRect(80, 160, 40, 34); disc(g, 100, 138, 8, "#e2694c"); }],
+        ["#5a96cc", "夏日", "霜淇淋", "49 元", (g) => { g.fillStyle = "#e0a85e"; g.beginPath(); g.moveTo(78, 156); g.lineTo(122, 156); g.lineTo(100, 204); g.fill(); [[28, 150], [21, 132], [13, 117]].forEach(([r, y]) => oval(g, 100, y, r, r * 0.55, 0, "#fff7e6")); }]
+      ].map((a, i) => [poster(...a), 0.56, 0.75, -4.94, 2.12, 6.05 - i * 0.72, "left"])
+    ];
+  },
   washitsu: () => [
     // 床之間的掛軸：綾布邊、和紙、淡淡的山和「靜心」
     [pic(236, 484, (g, w, h) => {

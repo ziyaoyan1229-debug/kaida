@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228r27";
-import { SIGNS } from "./signs.js?v=20261228r27";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r27";
-import OUTSIDE from "./outside.js?v=20261228r27";
+import V7 from "./vinyl.js?v=20261228r28";
+import { SIGNS } from "./signs.js?v=20261228r28";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r28";
+import OUTSIDE from "./outside.js?v=20261228r28";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -582,18 +582,18 @@ const LAYOUTS = {
       { x: -2.2, z: -3.1, ry: PI, pose: "book" }
     ]
   },
-  // 自習室：整齊的隔板座位，左邊是置物櫃和伸展區
+  // 自習室：六個木框隔間，左邊是置物櫃和伸展區，後面是書牆、咖啡台、零食架和販賣機，右邊是影印機和站著讀的高桌，前面是休息區
   study: {
     hide: ["fire", "tv", "sofa", "arm", "love", "bean", "cafeT", "board", "cat", "lamp"],
     seats: [
       { x: -0.6, z: -0.2, ry: 0 }, { x: 1.0, z: -0.2, ry: 0 }, { x: 2.6, z: -0.2, ry: 0 },
       { x: -0.6, z: 2.2, ry: 0 }, { x: 1.0, z: 2.2, ry: 0 }, { x: 2.6, z: 2.2, ry: 0 }
     ],
-    obst: [[-4.75, 0.7, -4.25, 3.8], [5.35, -3.65, 5.85, -3.15], [3.75, 4.15, 5.25, 4.65], [-3.55, -2.3, -2.85, -0.7], [-2.35, -2.3, -1.65, -0.7]],
+    obst: [[-5, 0.6, -4.4, 4.0], [5.3, -3.85, 5.8, -3.3], [3.6, 4.05, 5.4, 4.75], [-3.55, -2.3, -2.85, -0.7], [-2.35, -2.3, -1.65, -0.7], [-4.2, -4, -2.0, -3.45]],
     spots: [
       { x: -3.2, z: -1.4, ry: 0.5, pose: "yoga", in: true }, { x: -2.0, z: -1.4, ry: 0.6, pose: "exercise", in: true },
       { x: 5.6, z: -2.85, ry: PI, pose: "mug" }, { x: 4.15, z: 4.4, ry: 0, pose: "sofa", seat: 0.45, in: true }, { x: 4.85, z: 4.4, ry: 0, pose: "sofa", seat: 0.45, in: true },
-      { x: 5.4, z: 1.2, ry: -0.6, pose: "squat" }, { x: -3.8, z: 4.6, ry: 0.4, pose: "stretch" }
+      { x: 4.5, z: 0.9, ry: -0.6, pose: "squat" }, { x: -3.4, z: 4.4, ry: 0.4, pose: "stretch" }
     ]
   },
   // 太空艙：六個座位圍著中間的控制台，旁邊有跑步機和無重力區
@@ -607,30 +607,30 @@ const LAYOUTS = {
       { x: 0.6, z: -3.0, ry: PI, pose: "gaze" }, { x: -3.6, z: -0.2, ry: -2.2, pose: "stretch" }
     ]
   },
-  // 教室：三排兩列的課桌都朝著黑板，前面有講台，後面是體育角
+  // 教室：課桌都朝著大黑板，前面有講台；窗下是書包櫃，右邊有美勞桌、鋼琴和體育角，左前是閱讀角
   school: {
-    hide: ["fire", "tv", "sofa", "arm", "love", "bean", "cafeT", "lamp", "cat"],
+    hide: ["fire", "tv", "sofa", "arm", "love", "bean", "cafeT", "lamp", "cat", "board"],
     seats: [
       { x: -1.4, z: 1.1, ry: -R90 }, { x: 0.2, z: 1.1, ry: -R90 }, { x: 1.8, z: 1.1, ry: -R90 },
       { x: -1.4, z: 2.9, ry: -R90 }, { x: 0.2, z: 2.9, ry: -R90 }, { x: 1.8, z: 2.9, ry: -R90 }
     ],
-    obst: [[-4.1, 1.35, -3.3, 2.65]],
+    obst: [[-4.1, 1.35, -3.3, 2.65], [-3.75, -4, -2.2, -3.5], [-2.2, -4, 1.65, -3.42]],
     spots: [
       { x: -4.25, z: 0.9, ry: -R90, pose: "chalk" }, { x: -4.25, z: 3.0, ry: -R90, pose: "chalk" },
       { x: 5.0, z: 0.8, ry: -0.7, pose: "exercise" }, { x: 5.8, z: 2.6, ry: -0.9, pose: "squat" }, { x: 4.4, z: 4.6, ry: -0.5, pose: "exercise" }
     ]
   },
-  // 便利商店：窗邊的內用吧台、兩排貨架，還有幾張小桌
+  // 便利商店：左牆一排冷藏櫃、兩排貨架，窗邊是內用吧台，後面是結帳櫃台、ATM，右邊有冰櫃和扭蛋機
   konbini: {
     hide: ["fire", "tv", "sofa", "arm", "love", "bean", "lamp", "board", "cat", "books", "cafeT"],
     seats: [
       { x: -1.1, z: -2.66, ry: PI }, { x: 0.0, z: -2.66, ry: PI }, { x: 1.1, z: -2.66, ry: PI },
       { x: 2.8, z: 1.2, ry: -0.4 }, { x: 4.6, z: 2.6, ry: -0.7 }, { x: 1.2, z: 3.4, ry: 0.1 }
     ],
-    obst: [[-2.2, -4, -0.98, -3.6], [-3.7, 0.25, -3.1, 2.95], [-2.2, 0.25, -1.6, 2.95]],
+    obst: [[-5, -3.4, -4.3, 3.65], [-4.3, -4, -2.1, -3.2], [-3.45, 0.25, -2.75, 3.2], [-1.9, 0.25, -1.2, 3.2]],
     spots: [
-      { x: -2.65, z: 0.9, ry: -R90, pose: "snack" }, { x: -2.65, z: 2.3, ry: R90, pose: "book" },
-      { x: -1.05, z: 1.6, ry: -R90, pose: "snack" }, { x: -4.2, z: 1.6, ry: R90, pose: "book" }
+      { x: -2.32, z: 0.9, ry: -R90, pose: "snack" }, { x: -2.32, z: 2.4, ry: R90, pose: "book" },
+      { x: -0.85, z: 1.6, ry: -R90, pose: "snack" }, { x: -3.87, z: 1.6, ry: -R90, pose: "stand" }, { x: -3.87, z: -1.2, ry: -R90, pose: "stand" }
     ]
   },
   // 和室：書桌靠著障子門和窗，中間是暖桌，旁邊有圍爐裏、打坐的坐墊、盆景，前面是緣廊
@@ -718,20 +718,25 @@ const RICH = {
     spots: [{ x: 5.9, z: 5.1, ry: PI, pose: "book" }, { x: -3.8, z: 1.2, ry: -R90, pose: "book" }]
   },
   study: {
-    obst: [[6.3, 0.9, 7.0, 2.1], [6.45, 2.6, 7.0, 3.4], [6.1, -0.9, 6.7, -0.3], [-4.4, 4.9, -3.6, 5.7]],
-    spots: [{ x: 5.8, z: 1.5, ry: R90, pose: "stand" }]
+    // 販賣機、影印機、茶几、雜誌架、座位機、還書車、門口的盆栽、傘架、啞鈴架、右前盆栽、高桌
+    obst: [[6.2, -3.9, 7.25, -3.15], [5.6, -1.8, 6.85, -1.05], [4.0, 5.05, 5.0, 5.95], [6.05, 4.5, 7.05, 5.0], [-1.3, 5.45, -0.6, 5.95], [0.7, 5.4, 1.8, 6.0], [-5, 4.85, -3.35, 6.8], [-3.3, 5.25, -2.8, 5.65], [-5, -3.4, -4.1, -1.6], [6.85, 3.35, 7.5, 6.3], [5.72, 0.5, 6.95, 2.5]],
+    spots: [{ x: 5.9, z: 1.5, ry: R90, pose: "stand", in: true }, { x: 6.7, z: -2.7, ry: PI, pose: "stand" }, { x: 6.35, z: -0.6, ry: PI, pose: "stand" }, { x: -3.9, z: 2.3, ry: -R90, pose: "stand" }, { x: 6.15, z: 5.5, ry: PI, pose: "book" }]
   },
   space: {
     obst: [[-3.9, -3.9, -1.8, -3.25], [6.3, -1.0, 7.0, 0.1], [6.35, 2.6, 7.05, 3.6], [-4.6, 4.6, -3.8, 5.4]],
     spots: [{ x: -2.85, z: -2.85, ry: PI, pose: "stand" }, { x: 5.85, z: -0.45, ry: R90, pose: "gaze" }]
   },
   school: {
-    obst: [[6.25, 3.3, 7.0, 4.2], [-4.75, -1.95, -4.15, -0.85], [6.2, 0.2, 7.0, 0.9], [-1.6, 5.5, 3.4, 6.1]],
-    spots: [{ x: 5.75, z: 3.75, ry: R90, pose: "exercise" }, { x: -3.7, z: -1.4, ry: -R90, pose: "gaze" }]
+    // 鋼琴和琴凳、跳箱、水族箱、球籃、花架、掃具、閱讀角的書架、籃球架、美勞桌和三張凳子、三個坐墊
+    obst: [[5.4, -4, 7.2, -3.05], [5.9, -2.9, 6.7, -2.4], [5.9, 3.35, 7.0, 4.1], [-4.8, -2.0, -4.2, -0.7], [6.05, 1.45, 7.0, 2.35], [-1.45, 5.5, 3.75, 6.12], [-5, 4.1, -4.25, 4.7], [-5, 4.5, -4.5, 6.85], [5.15, -1.95, 5.95, -1.3], [2.5, -1.5, 3.6, -0.4], [3.7, -0.67, 4.02, -0.35], [2.1, -0.64, 2.42, -0.32], [2.74, -2.02, 3.06, -1.7], [-3.28, 4.95, -2.68, 5.5], [-4.25, 5.75, -3.65, 6.35], [-3.08, 5.8, -2.48, 6.4]],
+    spots: [{ x: 5.4, z: 3.7, ry: R90, pose: "exercise" }, { x: -3.7, z: -1.4, ry: -R90, pose: "gaze" }, { x: 5.72, z: 4.75, ry: 0.4, pose: "yoga", in: true }, { x: 6.3, z: -2.66, ry: PI, pose: "sofa", seat: 0.5, in: true },
+      ...[0.5, 2.6, 4.55].map((a, i) => ({ x: 3.05 + 0.92 * Math.cos(a), z: -0.95 + 0.92 * Math.sin(a), ry: Math.atan2(-Math.cos(a), -Math.sin(a)), pose: i === 1 ? "sitbook" : "sitmug", seat: 0.41, in: true })),
+      { x: -2.98, z: 5.22, ry: -2.2, pose: "tea", in: true }, { x: -3.95, z: 6.05, ry: 1.2, pose: "tea", in: true }, { x: -2.78, z: 6.1, ry: -1.3, pose: "tea", in: true }]
   },
   konbini: {
-    obst: [[6.25, -1.6, 7.0, -0.8], [5.6, 3.4, 7.0, 4.2], [4.25, 5.35, 4.75, 5.85], [-4.75, 4.4, -3.55, 4.9]],
-    spots: [{ x: 5.85, z: -1.2, ry: R90, pose: "stand" }, { x: 6.3, z: 3.0, ry: PI, pose: "snack" }]
+    // ATM 和多媒體機、扭蛋機、自助吧、冰櫃、特價堆頭、回收桶和購物籃、傘架、門口立牌
+    obst: [[5.2, -4, 7.25, -3.15], [6.0, -1.55, 7.25, -1.05], [6.25, 0.05, 7.0, 1.85], [5.55, 3.35, 7.05, 4.25], [-2.45, 4.55, -0.85, 5.65], [-5, 4.15, -4.4, 6.85], [4.25, 5.35, 4.75, 5.85], [3.4, 5.9, 4.05, 6.5], [7.0, 5.3, 7.6, 6.6]],
+    spots: [{ x: 5.62, z: -2.7, ry: PI, pose: "stand" }, { x: 6.78, z: -2.7, ry: PI, pose: "stand" }, { x: 6.6, z: -0.6, ry: PI, pose: "stand" }, { x: 5.8, z: 0.95, ry: R90, pose: "snack" }, { x: 6.3, z: 3.0, ry: 0, pose: "snack" }, { x: -1.65, z: 6.15, ry: PI, pose: "stand" }]
   },
   washitsu: {
     // 屏風、床之間、階梯櫃、坪庭、三盞行燈、緣廊上的木盤和蚊香豬
@@ -780,7 +785,7 @@ function buildRoom() {
   });
   embers = makeParticles(40, THEME === "space" ? 0x7ae4ff : 0xffa040, 0.06, () => new THREE.Vector3(-4.3 + Math.random() * 0.15, 0.45 + Math.random() * 0.4, -1.6 + (Math.random() - 0.5) * 0.5));
   dust = makeParticles(50, 0xfff1d0, 0.03, () => new THREE.Vector3(-0.8 + Math.random() * 2.4, 0.2 + Math.random() * 2.4, -3.6 + Math.random() * 2.6));
-  const sp = !CLASSIC && THEME === "washitsu" ? [2.25, 1.38, -3.7] : [2.2, 1.62, -3.6];   // 咖啡機，和室是鐵瓶的壺嘴
+  const sp = (!CLASSIC && { washitsu: [2.25, 1.38, -3.7], konbini: [2.03, 1.2, -3.5], school: [1.97, 1.45, -3.7], study: [2.1, 1.12, -3.52] }[THEME]) || [2.2, 1.62, -3.6];   // 咖啡機；和室是鐵瓶的壺嘴、教室是茶桶
   steam = makeParticles(14, 0xffffff, 0.1, () => new THREE.Vector3(sp[0] + (Math.random() - 0.5) * 0.06, sp[1], sp[2]));
   [embers, dust, steam].forEach((p) => { p.pts.raycast = () => {}; }); embers.pts.visible = has3("fire");
 }
