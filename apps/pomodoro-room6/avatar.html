@@ -18,9 +18,9 @@
   <p class="lab">點一個表情和動作</p><div class="row" id="acts"></div>
   <p class="lab">換一個造型</p><div class="row" id="looks"></div>
 </main>
-<script src="scene.js?v=20261228r21"></script>
+<script src="scene.js?v=20261228r22"></script>
 <script type="module">
-import { play } from "./mood.js?v=20261228r21";
+import { play } from "./mood.js?v=20261228r22";
 const LOOKS = [["皇冠女孩", { g: "girl", skin: 1, hair: 0, style: "", top: "tee-pink", hat: "crown" }], ["貝雷帽男孩", { g: "boy", skin: 1, hair: 1, style: "short", top: "tee-blue", hat: "beret" }], ["眼鏡女孩", { g: "girl", skin: 0, hair: 2, style: "bob", top: "plaid", face: "glasses" }], ["刺蝟頭男孩", { g: "boy", skin: 3, hair: 0, style: "spiky", top: "tee-blue", neck: "scarf" }]];
 const ACTS = [["", "自動輪流"], ["wave", "揮手"], ["laugh", "大笑"], ["wink", "眨單眼"], ["look", "左看右看"], ["wow", "嚇一跳"], ["cheer", "歡呼"]];
 const $ = (i) => document.getElementById(i); let look = 0, act = "", run = [];

@@ -1,10 +1,10 @@
 /* 角色和寵物的大頭照：用同一套 3D 公仔拍成圖片，給商店、個人卡、好友頭像、首頁的小讀者用。
    scene.js 的 KaidaScene.shots 記下畫面上需要哪些照片，這裡一張一張拍好再貼回去；一陣子沒人用就把 3D 畫布收掉省記憶體 */
 import * as THREE from "./vendor/three.module.min.js";
-import V7 from "./vinyl.js?v=20261228r21";
-import { makeChar, armPose } from "./scene3d.js?v=20261228r21";
-import { makePet } from "./pets.js?v=20261228r21";
-import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r21";
+import V7 from "./vinyl.js?v=20261228r22";
+import { makeChar, armPose } from "./scene3d.js?v=20261228r22";
+import { makePet } from "./pets.js?v=20261228r22";
+import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r22";
 
 const SHOTS = window.KaidaScene.shots, KEEP = 220, IDLE = 25000;
 let R = null, scene, cam, light, prev = null, busy = false, idleT = 0, lives = 0;

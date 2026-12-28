@@ -389,13 +389,25 @@ const HATS = { crown: {}, beanie: { 12: "#d8453a", 11: "#fff3e0" }, straw: { 12:
 const has = (v, id) => (" " + (v || "") + " ").includes(" " + id + " ");
 const lin = (h) => { const c = C(h); return [Math.sqrt(c.r) * 255, Math.sqrt(c.g) * 255, Math.sqrt(c.b) * 255]; };
 const partP = {}, merged = new Map();
+/* 零件的資料，解開一次就留著 */
+function part(k) {
+  if (partP[k]) return partP[k]; const m = JC.parts[k], q = { nv: m.nv, p: positions(m, RC), n: view(Int8Array, m.n, RC), id: view(Uint8Array, m.id, RC), ix: view(Uint16Array, m.i, RC), ao: JC.ao[k] ? view(Uint8Array, JC.ao[k], RC) : null };
+  return (partP[k] = k === "arm" ? rings(q, 0.02) : q);
+}
+/* 袖子中間原本只有幾圈頂點，彎起來會有稜角：沿著手臂的方向切細一點 */
+function rings(q, max) {
+  const P = Array.from(q.p.subarray(0, q.nv * 3)), N = Array.from(q.n.subarray(0, q.nv * 3)), D = Array.from(q.id.subarray(0, q.nv)), O = q.ao && Array.from(q.ao.subarray(0, q.nv)), mid = new Map(), out = [], todo = []; for (let i = 0; i < q.ix.length; i += 3) todo.push([q.ix[i], q.ix[i + 1], q.ix[i + 2]]);
+  const half = (a, b) => { const k = a < b ? a + "," + b : b + "," + a; let m = mid.get(k); if (m == null) { m = D.length; mid.set(k, m); const n = [0, 1, 2].map((j) => N[a * 3 + j] + N[b * 3 + j]), l = 127 / (Math.hypot(...n) || 1); for (let j = 0; j < 3; j++) { P.push((P[a * 3 + j] + P[b * 3 + j]) / 2); N.push(Math.round(n[j] * l)); } D.push(D[a]); if (O) O.push((O[a] + O[b]) >> 1); } return m; };
+  while (todo.length) { const t = todo.pop(), h = [0, 1, 2].map((j) => Math.abs(P[t[j] * 3 + 1] - P[t[(j + 1) % 3] * 3 + 1])), j = h.indexOf(Math.max(...h)); if (h[j] <= max) { out.push(...t); continue; } const a = t[j], b = t[(j + 1) % 3], c = t[(j + 2) % 3], m = half(a, b); todo.push([a, m, c], [m, b, c]); }
+  return { nv: D.length, p: Float32Array.from(P), n: Int8Array.from(N), id: Uint8Array.from(D), ix: Uint16Array.from(out), ao: O && Uint8Array.from(O) };
+}
 /* 把同一塊會一起動的零件併成一個網格；同樣的打扮重複用 */
 function merge(list) {
   const key = JSON.stringify(list); if (merged.has(key)) return merged.get(key);
-  let nv = 0, ni = 0; list.forEach((l) => { const m = JC.parts[l.k]; nv += m.nv; ni += m.i[1]; });
+  let nv = 0, ni = 0; list.forEach((l) => { const m = part(l.k); nv += m.nv; ni += m.ix.length; });
   const P = new Float32Array(nv * 3), N = new Int8Array(nv * 3), K = new Uint8Array(nv * 4), M = new Uint8Array(nv * 4), O = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0, mouth = null;
   list.forEach((l) => {
-    const m = JC.parts[l.k], p = partP[l.k] || (partP[l.k] = positions(m, RC)), n = view(Int8Array, m.n, RC), id = view(Uint8Array, m.id, RC), ix = view(Uint16Array, m.i, RC), ao = l.ao && JC.ao[l.ao] ? view(Uint8Array, JC.ao[l.ao], RC) : JC.ao[l.k] ? view(Uint8Array, JC.ao[l.k], RC) : null, o = l.at || [0, 0, 0], sc = l.s || 1, col = {}, pm = {}, cr = Math.cos(l.rx || 0), sr = Math.sin(l.rx || 0);
+    const m = part(l.k), { p, n, id, ix } = m, ao = l.ao && JC.ao[l.ao] ? view(Uint8Array, JC.ao[l.ao], RC) : m.ao, o = l.at || [0, 0, 0], sc = l.s || 1, col = {}, pm = {}, cr = Math.cos(l.rx || 0), sr = Math.sin(l.rx || 0);
     for (let i = 0; i < m.nv; i++) {
       const k = id[i], c = col[k] || (col[k] = lin(l.c[k] || "#ffffff")), r = pm[k] || (pm[k] = ((l.pm && l.pm[k]) || PM[k]).map((x) => x * 255));
       for (let j = 0; j < 3; j++) { const y = p[i * 3 + 1], z = p[i * 3 + 2], ny = n[i * 3 + 1], nz = n[i * 3 + 2]; P[(v + i) * 3 + j] = (j === 0 ? p[i * 3] : j === 1 ? y * cr - z * sr : y * sr + z * cr) * sc + o[j]; N[(v + i) * 3 + j] = j === 0 ? n[i * 3] : j === 1 ? ny * cr - nz * sr : ny * sr + nz * cr; K[(v + i) * 4 + j] = c[j]; }
