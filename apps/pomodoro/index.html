@@ -170,6 +170,24 @@
   .week .col.today .b { background: var(--fail); }
   .week .v { font-size: 11px; color: var(--muted); font-family: var(--f-mono); }
   .week .d { font-size: 12px; color: var(--muted); }
+  .cal-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .cal-hd b { flex: 1; text-align: center; font-size: 16px; }
+  .cal-hd button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; cursor: pointer; }
+  .cal-hd button:disabled { opacity: .3; cursor: default; }
+  .cal-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-w { text-align: center; font-size: 11px; color: var(--muted); padding-bottom: 2px; }
+  .cal-d { position: relative; aspect-ratio: 1 / 1.05; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; padding: 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .cal-d i { position: absolute; inset: 0; background: var(--signal); opacity: 0; }
+  .cal-d span, .cal-d em { position: relative; line-height: 1.15; }
+  .cal-d span { font-size: 13px; font-weight: 600; }
+  .cal-d em { font-style: normal; font-size: 10px; font-family: var(--f-mono); }
+  .cal-d.l1 i { opacity: .16; } .cal-d.l2 i { opacity: .34; } .cal-d.l3 i { opacity: .58; } .cal-d.l4 i { opacity: .85; }
+  .cal-d.l3, .cal-d.l4 { color: var(--accent-ink); border-color: transparent; }
+  .cal-d.fut { opacity: .4; cursor: default; }
+  .cal-d.today { box-shadow: 0 0 0 2px var(--ink); }
+  .cal-d.sel { box-shadow: 0 0 0 2px var(--signal), 0 0 0 4px var(--surface); }
+  .cal-sum { margin: 10px 0 0; text-align: center; }
   .note { border-left: 2px solid var(--signal); padding: 2px 0 2px 10px; margin: 0 0 10px; }
   .note .when { font-size: 12px; color: var(--muted); }
 
@@ -908,6 +926,7 @@
   <section id="view-team" hidden></section>
 
   <section id="view-me" hidden>
+    <div class="card cal" id="cal"></div>
     <div class="stats">
       <div class="stat"><div class="n" id="st-today-min">0</div><div class="l" data-i18n="st.todaymin">今天專注分鐘</div></div>
       <div class="stat"><div class="n" id="st-today-pomo">0</div><div class="l" data-i18n="st.todaypomo">今天完成番茄</div></div>
@@ -986,7 +1005,7 @@
       "n.focusTitle": "開始專注", "n.focusBody": "{room}：{m} 分鐘，加油",
       "n.breakTitle": "休息一下", "n.breakBody": "完成一顆番茄，休息 {m} 分鐘",
       "st.todaymin": "今天專注分鐘", "st.todaypomo": "今天完成番茄", "st.streak": "連續讀書天數",
-      "st.week": "最近 7 天（分鐘）", "st.weektotal": "這 7 天一共專注 {m} 分鐘，完成 {p} 顆番茄",
+      "cal.ym": "{y} 年 {m} 月", "cal.min": "{m} 分", "cal.day": "{m}/{d}：專注 {n} 分鐘，完成 {p} 顆番茄", "cal.none": "{m}/{d}：這天沒有專注紀錄", "cal.month": "這個月一共專注 {h}，讀了 {d} 天", "cal.prev": "上個月", "cal.next": "下個月", "st.week": "最近 7 天（分鐘）", "st.weektotal": "這 7 天一共專注 {m} 分鐘，完成 {p} 顆番茄",
       "st.notes": "休息時留的話", "st.nonotes": "還沒有留言。下次休息時寫一句給自己吧。",
       "st.privacy": "紀錄只存在這個瀏覽器裡，不會上傳。換手機或清除瀏覽資料就會不見。",
       "g.h": "我的成長", "g.tot": "累積專注 {h}", "g.stage0": "幼年", "g.stage1": "少年", "g.stage2": "成年",
@@ -1094,7 +1113,7 @@
       "n.focusTitle": "Focus time", "n.focusBody": "{room}: {m} minutes, you got this",
       "n.breakTitle": "Take a break", "n.breakBody": "One pomodoro done. {m} minute break",
       "st.todaymin": "Focus min today", "st.todaypomo": "Pomodoros today", "st.streak": "Day streak",
-      "st.week": "Last 7 days (minutes)", "st.weektotal": "{m} focus minutes and {p} pomodoros in the last 7 days",
+      "cal.ym": "{M} {y}", "cal.min": "{m}m", "cal.day": "{M} {d}: {n} focus minutes, {p} pomodoros", "cal.none": "{M} {d}: no focus time this day", "cal.month": "{h} of focus this month over {d} days", "cal.prev": "Previous month", "cal.next": "Next month", "st.week": "Last 7 days (minutes)", "st.weektotal": "{m} focus minutes and {p} pomodoros in the last 7 days",
       "st.notes": "Break notes", "st.nonotes": "No notes yet. Leave yourself one on your next break.",
       "st.privacy": "Your stats stay in this browser and are never uploaded. They're gone if you switch phones or clear browser data.",
       "g.h": "My growth", "g.tot": "{h} of focus in total", "g.stage0": "Baby", "g.stage1": "Junior", "g.stage2": "Adult",
@@ -2559,7 +2578,43 @@
       '<div class="grow-bar" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<p class="small muted">' + K.esc(t("g.tot", { h: hrs(tot) })) + '</p><p class="small">' + K.esc(note) + '</p></div>';
   }
+  /* 小日誌最上方的月曆：每天的專注分鐘，顏色越深讀越久，點一天看那天的紀錄 */
+  var calOff = 0, calSel = null;
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function calMin(m) { return m >= 1 ? (m >= 60 ? Math.floor(m / 60) + "h" + (Math.floor(m % 60) ? Math.floor(m % 60) : "") : Math.floor(m) + "") : ""; }
+  function renderCal() {
+    var el = document.getElementById("cal"); if (!el) return;
+    var now = new Date(), y = now.getFullYear(), mo = now.getMonth() + calOff;
+    var first = new Date(y, mo, 1); y = first.getFullYear(); mo = first.getMonth();
+    var nd = new Date(y, mo + 1, 0).getDate(), todayK = K.dayKey(now), wd = t("wd").split(",");
+    var oldest = Object.keys(data.days).sort()[0], canPrev = !!oldest && oldest < K.dayKey(first);
+    var cells = wd.map(function (w) { return '<div class="cal-w">' + K.esc(w) + '</div>'; }).join("");
+    for (var b = 0; b < first.getDay(); b++) cells += "<div></div>";
+    var mTot = 0, mDays = 0;
+    for (var d = 1; d <= nd; d++) {
+      var dt = new Date(y, mo, d), k = K.dayKey(dt), v = data.days[k] || { min: 0, pomo: 0 }, m = v.min || 0;
+      var fut = k > todayK, lv = m <= 0 ? 0 : m < 30 ? 1 : m < 60 ? 2 : m < 120 ? 3 : 4;
+      if (m > 0) { mTot += m; mDays++; }
+      cells += '<button type="button" class="cal-d l' + lv + (k === todayK ? " today" : "") + (k === calSel ? " sel" : "") + (fut ? " fut" : "") + '" data-cal="' + k + '"' + (fut ? " disabled" : "") +
+        ' aria-label="' + K.esc(m > 0 ? t("cal.day", { m: mo + 1, M: MON[mo], d: d, n: Math.floor(m), p: v.pomo || 0 }) : t("cal.none", { m: mo + 1, M: MON[mo], d: d })) + '"><i></i><span>' + d + '</span><em>' + calMin(m) + '</em></button>';
+    }
+    var sum;
+    if (calSel && calSel.slice(0, 7) === K.dayKey(first).slice(0, 7)) {
+      var sv = data.days[calSel] || { min: 0, pomo: 0 }, sd = +calSel.slice(8, 10);
+      sum = sv.min > 0 ? t("cal.day", { m: mo + 1, M: MON[mo], d: sd, n: Math.floor(sv.min), p: sv.pomo || 0 }) : t("cal.none", { m: mo + 1, M: MON[mo], d: sd });
+    } else sum = t("cal.month", { h: hrs(mTot), d: mDays });
+    el.innerHTML = '<div class="cal-hd"><button type="button" data-calm="-1" aria-label="' + K.esc(t("cal.prev")) + '"' + (canPrev ? "" : " disabled") + '>‹</button><b>' +
+      K.esc(t("cal.ym", { y: y, m: mo + 1, M: MON[mo] })) + '</b><button type="button" data-calm="1" aria-label="' + K.esc(t("cal.next")) + '"' + (calOff < 0 ? "" : " disabled") + '>›</button></div>' +
+      '<div class="cal-g">' + cells + '</div><p class="small muted cal-sum">' + K.esc(sum) + '</p>';
+  }
+  document.getElementById("cal").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.dataset.calm) { calOff = Math.min(0, calOff + (+b.dataset.calm)); calSel = null; }
+    else if (b.dataset.cal) calSel = calSel === b.dataset.cal ? null : b.dataset.cal;
+    renderCal();
+  });
   function renderMe() {
+    renderCal();
     renderMotto();
     renderGrowth();
     var today = data.days[K.dayKey()] || { min: 0, pomo: 0 };
