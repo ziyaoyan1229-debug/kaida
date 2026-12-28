@@ -22,9 +22,9 @@
   <div id="list"></div>
   <a class="go" href="index.html">進 App 看主頁和房間</a>
 </main>
-<script src="scene.js?v=20261228r27"></script>
+<script src="scene.js?v=20261228r28"></script>
 <script type="module">
-import "./scene3d.js?v=20261228r27";
+import "./scene3d.js?v=20261228r28";
 const $ = (i) => document.getElementById(i), K3 = window.KaidaScene3D, T = K3._t, KEY = "kaida-room6:faces", store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 無痕模式 */ } } };
 const EYES = [["", "圓圓實心"], ["shine", "白色亮點"], ["big", "圓亮大眼"], ["brown", "棕色眼珠"], ["smile", "笑眼"]], NAME = Object.fromEntries(EYES);
 const LIST = [["坐在書桌前", [["base", "", "平常"], ["act", "read", "看書"], ["act", "homework", "寫作業"], ["act", "pc", "打電腦"], ["act", "lesson", "上課"], ["act", "vocab", "背單字"], ["act", "novel", "看小說"], ["act", "draw", "畫圖"], ["act", "music", "練音樂"]]],

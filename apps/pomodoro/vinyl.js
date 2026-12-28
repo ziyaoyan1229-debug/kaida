@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228t";
+import GLOW from "./glow.js?v=20261228u";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -14,7 +14,7 @@ let geos = {};
 let blobs = {};
 /* 檔案格式：目錄長度（4 位元組）、目錄（JSON）、後面是網格和貼圖 */
 /* 房間檔自己的版本：重新打包 vinyl/ 裡的檔案才改。只改程式時不用動，使用者就不必重新下載每間房間 */
-const PACKS = "20261228b", PETS = "20261228a";
+const PACKS = "20261228c", PETS = "20261228a";
 async function grab(name, progress) {
   const r = await fetch("vinyl/" + name + ".bin?v=" + (name === "pets" ? PETS : PACKS)); if (!r.ok && r.status) throw new Error(name + " " + r.status);
   const total = +r.headers.get("content-length") || SIZE[name] || 8e6; let buf;
@@ -167,10 +167,10 @@ const LOOK = {
   home: { bg: ["#5a2f1c", "#1d0d07"], dim: [1, 0.62], back: "#2a140b", key: "#ffe9d2" },
   cafe: { bg: ["#4a2a1c", "#170b07"], dim: [0.29, 0.1], back: "#2a160e", key: "#ffe6cc", neon: [["#ff8fb8", -1.58, 1.7, -3.65]] },
   library: { bg: ["#34412c", "#10160e"], dim: [0.21, 0.1], back: "#24130b", key: "#ffe6cc" },
-  study: { bg: ["#a9b7c4", "#6f8091"], dim: [0.64, 0.46], back: "#6b7a88", key: "#fff0e0", tint: [1.02, 0.95, 0.86], base: 0.76, sun: 0.5, pool: 1.8 },
+  study: { bg: ["#a9b7c4", "#6f8091"], dim: [0.90, 0.625], back: "#6b7a88", key: "#fff0e0", tint: [1.02, 0.95, 0.86], base: 0.76, sun: 0.5, pool: 1.8 },
   space: { bg: ["#22315f", "#070b1a"], dim: [0.56, 0.34], back: "#141c36", key: "#eef0ff", tint: [1, 1, 1.02], tf: [0.22, 0.75, 1], glow: "#4ad8ff", bulbs: ["#bfefff", "#8fe0ff", "#d6e4ff", "#a8d8ff"], bulbGlow: "#5ac8ff", night: 0.25, neon: [["#4ad8ff", 1.5, 2.8, -3.2]] },
   school: { bg: ["#b7c98c", "#7f9a62"], dim: [0.5, 0.3], back: "#8a6238", key: "#fff0da", base: 0.84, sun: 0.75, pool: 1.3 },
-  konbini: { bg: ["#44536a", "#1c2433"], dim: [0.73, 0.68], back: "#4a5666", key: "#fff1e2", tint: [1.05, 1.0, 0.92], base: 0.66, sun: 0.36, pool: 1.8 },
+  konbini: { bg: ["#44536a", "#1c2433"], dim: [0.79, 0.74], back: "#4a5666", key: "#fff1e2", tint: [1.05, 1.0, 0.92], base: 0.66, sun: 0.36, pool: 1.8 },
   washitsu: { bg: ["#6a6a44", "#25261a"], dim: [0.5, 0.2], back: "#3a281c", key: "#ffeed6", tint: [0.98, 0.92, 0.9], base: 0.8, sun: 0.7, pool: 1.2 },
   cabin: { bg: ["#4c5a30", "#171d0e"], dim: [0.37, 0.1], back: "#3a2212", key: "#ffe9d2" },
   beach: { bg: ["#8fd0dc", "#4a9db4"], dim: [0.56, 0.3], back: "#6fa4b0", key: "#fff3e0", tint: [1.05, 1.02, 0.96], base: 0.82, sun: 0.75, pool: 1.4 },
