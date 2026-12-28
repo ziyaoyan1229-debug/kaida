@@ -22,7 +22,7 @@
   function cleanLook(look) {
     look = look && typeof look === "object" ? look : {};
     var L = {};
-    ["g", "top", "legs", "style", "hat", "face", "neck", "ears", "back", "pet"].forEach(function (k) { if (typeof look[k] === "string") L[k] = look[k].slice(0, 40); });
+    ["g", "top", "legs", "feet", "style", "hat", "face", "neck", "ears", "back", "pet"].forEach(function (k) { if (typeof look[k] === "string") L[k] = look[k].slice(0, 40); });
     L.skin = Math.max(0, Math.min(7, +look.skin || 0)); L.hair = Math.max(0, Math.min(12, +look.hair || 0));
     return L;
   }

@@ -2,9 +2,9 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228g";
-import { SIGNS } from "./signs.js?v=20261228g";
-import OUTSIDE from "./outside.js?v=20261228g";
+import V7 from "./vinyl.js?v=20261228h";
+import { SIGNS } from "./signs.js?v=20261228h";
+import OUTSIDE from "./outside.js?v=20261228h";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }

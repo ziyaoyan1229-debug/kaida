@@ -1,23 +1,25 @@
 /* 角色和寵物的大頭照：用同一套 3D 公仔拍成圖片，給商店、個人卡、好友頭像、首頁的小讀者用。
    scene.js 的 KaidaScene.shots 記下畫面上需要哪些照片，這裡一張一張拍好再貼回去；一陣子沒人用就把 3D 畫布收掉省記憶體 */
 import * as THREE from "./vendor/three.module.min.js";
-import V7 from "./vinyl.js?v=20261228r16";
-import { makeChar } from "./scene3d.js?v=20261228r16";
-import { makePet } from "./pets.js?v=20261228r16";
-import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r16";
+import V7 from "./vinyl.js?v=20261228r17";
+import { makeChar } from "./scene3d.js?v=20261228r17";
+import { makePet } from "./pets.js?v=20261228r17";
+import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r17";
 
 const SHOTS = window.KaidaScene.shots, KEEP = 220, IDLE = 25000;
-let R = null, scene, cam, light, stage, prev = null, busy = false, idleT = 0;
+let R = null, scene, cam, light, prev = null, busy = false, idleT = 0, lives = 0;
+const STUDIO = { key: [-0.5, 0.75, 0.75], r: 1.6 };
 
 function open() {
   if (R) return;
   R = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
   R.setPixelRatio(1); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(14, 1, 1, 40); light = V7.newEnv();
-  V7.stage(light, R, scene, { key: [-0.5, 0.75, 0.75], r: 1.6 });
+  V7.stage(light, R, scene, STUDIO);
+  { const r = R; r.domElement.addEventListener("webglcontextrestored", () => { if (r === R) V7.stage(light, R, scene, STUDIO); }); }   // 切換 App 回來，燈光重做一次
 }
 function close() {
-  if (busy || !R) return;
+  if (busy || lives || !R) return;
   drop(prev); prev = null; R.dispose(); R.forceContextLoss(); R = scene = null;
 }
 function drop(g) { if (!g) return; scene.remove(g); g.traverse((o) => { if (o.isMesh && o.userData.own) o.geometry.dispose(); }); }
@@ -74,11 +76,14 @@ function deskScene(g, s) {
   if (s.pet) { const p = critter(s.pet, 2); p.position.set(s.side * 0.62, 0, 0.48); p.rotation.y = -s.side * 0.35; p.scale.multiplyScalar(0.92); g.add(p); }
 }
 
+/* 畫一格：攝影棚裡只留這一組。拍照和個人頁的公仔會輪流用，所以大小每次都要對過 */
+function render(g, w, h) {
+  if (prev && prev !== g) prev.visible = false; if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
+  g.visible = true; R.render(scene, cam);
+}
 function shoot(spec) {
   open(); const g = new THREE.Group(), size = POSE[spec.t](g, spec); scene.add(g);
-  if (prev) prev.visible = false;
-  if (R.domElement.width !== size[0] || R.domElement.height !== size[1]) R.setSize(size[0], size[1], false);
-  R.render(scene, cam); drop(prev); prev = g;   // 上一個留到現在才丟，材質的程式就不用重新編譯
+  render(g, size[0], size[1]); drop(prev); prev = g;   // 上一個留到現在才丟，材質的程式就不用重新編譯
   return new Promise((ok) => R.domElement.toBlob((b) => ok(b ? URL.createObjectURL(b) : ""), "image/png"));
 }
 async function run() {
@@ -94,9 +99,21 @@ export async function film(look, n, size, y, h, pose, save) {
   while (busy) await new Promise((ok) => setTimeout(ok, 60));
   busy = true; clearTimeout(idleT); let g = null;
   try {
-    open(); g = new THREE.Group(); const c = person(look, 0, true); g.add(c.root); scene.add(g); if (prev) prev.visible = false; if (R.domElement.width !== size || R.domElement.height !== size) R.setSize(size, size, false);
-    for (let j = 0; j < n; j++) { pose(c, j); aim(y, h, 0.05); R.render(scene, cam); save(R.domElement, j); if (j % 6 === 5) await new Promise((ok) => setTimeout(ok, 0)); }
+    open(); g = new THREE.Group(); const c = person(look, 0, true); g.add(c.root); scene.add(g);
+    for (let j = 0; j < n; j++) { pose(c, j); aim(y, h, 0.05); render(g, size, size); save(R.domElement, j); if (j % 6 === 5) { g.visible = false; await new Promise((ok) => setTimeout(ok, 0)); } }
   } finally { drop(g); busy = false; }
   run();
+}
+/* 一直在動的公仔（個人頁）：draw 畫到 2D 畫布，回傳有沒有畫成。用完要 free */
+export function actor(look) {
+  open(); lives++; clearTimeout(idleT); const g = new THREE.Group(), c = person(look, 0); g.add(c.root); g.visible = false; scene.add(g); let on = true;
+  return {
+    c,
+    draw(cv, y, h) {
+      if (!on || R.getContext().isContextLost()) return false; const w = cv.width, n = cv.height, x = cv.getContext("2d");
+      aim(y, h, 0.08, w / n); render(g, w, n); g.visible = false; x.clearRect(0, 0, w, n); x.drawImage(R.domElement, 0, 0); return true;
+    },
+    free() { if (!on) return; on = false; lives--; drop(g); if (!busy) { clearTimeout(idleT); idleT = setTimeout(close, IDLE); } }
+  };
 }
 SHOTS.start(run);
