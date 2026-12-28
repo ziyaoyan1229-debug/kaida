@@ -135,7 +135,7 @@ function roomMat(a, shadow) {
   m.customProgramCacheKey = () => "room" + (shadow ? 1 : 0); return (matCache[a] = m);
 }
 /* 小擺飾：光存在頂點；霧面的全部在頂點算完，亮面的每點只多讀一次反射 */
-const newEnv = () => ({ cube: { value: null }, shE: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, keyD: { value: new THREE.Vector3(0, 1, 0) }, keyC: { value: new THREE.Color() } });
+const newEnv = () => ({ cube: { value: null }, shE: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, keyD: { value: new THREE.Vector3(0, 1, 0) }, keyC: { value: new THREE.Color() }, rimD: { value: new THREE.Vector3(0.7, 0.45, -0.6).normalize() }, rimC: { value: new THREE.Color("#a9a4ff").multiplyScalar(0.5) }, envF: { value: 1 } });
 const ENV = newEnv();   // 讀書房的環境光；「我的家」和頭像各有自己的一份
 const SHE = `vec3 shIrr(vec3 n, vec3 c[9]){ return c[0] * .886227 + (c[1] * n.y + c[2] * n.z + c[3] * n.x) * 1.023328 + (c[4] * n.x * n.y + c[5] * n.y * n.z + c[7] * n.x * n.z) * .858086 + c[6] * (.743125 * n.z * n.z - .247708) + c[8] * .429043 * (n.x * n.x - n.y * n.y); }\n`;
 function litSmall(gloss) {
@@ -296,7 +296,7 @@ function lighting(sc, renderer) {
   keyLight = dir(look().key, 3.1, 2.6, -1.6, -3.0, 3); keyLight.castShadow = true; keyLight.shadow.mapSize.set(1024, 1024); keyLight.shadow.bias = -0.0008; keyLight.shadow.normalBias = 0.025; keyLight.shadow.radius = 4; keyLight.shadow.intensity = 0.6;
   Object.assign(keyLight.shadow.camera, { left: -7.6, right: 7.6, top: 6.4, bottom: -6.4, near: 2, far: 24 });
   const way = (u, r, f) => new THREE.Vector3().addScaledVector(up, u).addScaledVector(rt, r).addScaledVector(fw, f).normalize();
-  dirs = [{ c: C("#ffe6d6"), i: 0.35, d: way(0.8, 2.5, -3.5) }, { c: C("#a9a4ff"), i: 0.5, d: way(1.6, 2.2, 1.0) }]; ENV.keyD.value.copy(keyLight.position).sub(mid).normalize();
+  dirs = [{ c: C("#ffe6d6"), i: 0.35, d: way(0.8, 2.5, -3.5) }, { c: C("#a9a4ff"), i: 0.5, d: way(1.6, 2.2, 1.0) }]; ENV.keyD.value.copy(keyLight.position).sub(mid).normalize(); ENV.rimD.value.copy(dirs[1].d);
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; shTick = 0;   // 影子每兩格更新一次
   sc.environmentIntensity = ENVK;
 }
@@ -314,10 +314,10 @@ function sunK(e) {
 function applyEnv(e, renderer) {
   const day = sunK(e); last = e; if (renderer) relight(renderer);
   shadeU.k.value = 1; GLOW.light(e);
-  if (keyLight) { keyLight.intensity = (3.1 + 0.25 * day) * (1 - 0.22 * MOODU.nite.value) * Math.pow(dim, 0.6); keyLight.color.set(look().key).lerp(C("#fff6ea"), day * 0.7); }
+  if (keyLight) { keyLight.intensity = (FIG.main + 0.1 * day) * (1 - 0.05 * MOODU.nite.value) * Math.pow(dim, FIG.key); ENV.rimC.value.set("#a9a4ff").multiplyScalar(FIG.rim * Math.pow(dim, FIG.key)); ENV.envF.value = FIG.env * Math.pow(dim, FIG.key - 0.6) / (1 - 0.25 * MOODU.nite.value); keyLight.color.set(look().key).lerp(C("#fff6ea"), day * 0.7); }
   const k = day.toFixed(1) + e.sunC; if (!renderer || (envKey && envKey.split("#")[0] === day.toFixed(1))) return; envKey = k;
   const a = view(Uint16Array, J.env.s), b = view(Uint16Array, J.env.d), h = THREE.DataUtils.fromHalfFloat, d = U.kD.value, ks = U.kS.value * (1 - 0.25 * MOODU.nite.value) * Math.pow(dim, 0.6);
-  ENV.keyC.value.copy(keyLight.color).multiplyScalar(keyLight.intensity);
+  ENV.keyC.value.copy(keyLight.color).multiplyScalar((3.1 + 0.25 * day) * (1 - 0.22 * MOODU.nite.value) * Math.pow(dim, 0.6));
   scene.environment = bakeEnv(ENV, renderer, J.env.w, J.env.h, dirs, (i) => [h(a[i]) * ks + h(b[i]) * d.r, h(a[i + 1]) * ks + h(b[i + 1]) * d.g, h(a[i + 2]) * ks + h(b[i + 2]) * d.b]);
 }
 /* 把四周的光（經緯圖）算成三種：漫射用的球諧係數、反射用的立方體貼圖、一般材質用的環境貼圖 */
@@ -338,7 +338,7 @@ function bakeEnv(E, renderer, W, H, lights, px) {
 function stage(E, renderer, sc, o) {
   const d = o.dark || 0, mix = (a, b) => C(a).lerp(C(b), d), up = mix("#fff4e2", "#8f86a8"), mid = mix("#e9cfae", "#8a6248"), low = mix("#8a5c3c", "#3c2418"), key = mix(o.sun || "#ffeed8", "#ffc890"), kd = new THREE.Vector3(...(o.key || [-0.45, 0.8, 0.55])).normalize();
   if (!E.key) { const l = new THREE.DirectionalLight("#fff", 1); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0008; l.shadow.normalBias = 0.02; l.shadow.intensity = 0.62; const r = o.r || 3.6; Object.assign(l.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 20 }); sc.add(l, l.target); Object.defineProperty(E, "key", { value: l }); }
-  E.key.position.copy(kd).multiplyScalar(9).add(E.key.target.position); E.key.color.copy(key); E.key.intensity = 2.15 - 0.55 * d; E.keyD.value.copy(kd); E.keyC.value.copy(key).multiplyScalar(E.key.intensity);
+  E.key.position.copy(kd).multiplyScalar(9).add(E.key.target.position); E.key.color.copy(key); E.key.intensity = 2.15 - 0.55 * d; E.keyD.value.copy(kd); E.keyC.value.copy(key).multiplyScalar(E.key.intensity); E.envF.value = 1.2;
   renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = 1; sc.environmentIntensity = ENVK;
   const amb = 0.30 - 0.07 * d;
   sc.environment = bakeEnv(E, renderer, 64, 32, [{ c: C("#fff2e4"), i: 0.9 - 0.4 * d, k: 26, d: new THREE.Vector3(-0.75, 0.5, 0.45).normalize() }, { c: C("#b9b2ff"), i: 0.35, d: new THREE.Vector3(0.7, 0.45, -0.6).normalize() }],
@@ -347,6 +347,8 @@ function stage(E, renderer, sc, o) {
 const BGS = {};
 function background() { return BGS[room] || (BGS[room] = cv(256, 256, (g) => { const r = g.createRadialGradient(128, 120, 10, 128, 128, 180), b = look().bg; r.addColorStop(0, b[0]); r.addColorStop(1, b[1]); g.fillStyle = r; g.fillRect(0, 0, 256, 256); })); }
 
+/* 人物的光：人是主角，要比房間亮一點、明暗分明。key 主燈跟著房間變暗多少，lit 站的地方影響多少，tint 染上房間顏色多少，rim 背光側的淡紫色光 */
+const FIG = { key: 0.18, main: 3.9, lit: 0.4, tint: 0.08, rim: 1.1, env: 1.1 };
 /* 每一格：火光、燈串、時鐘，還有每個人站的地方有多亮 */
 let PR = null;
 /* 坐下時裙襬攤平在椅面上，不會穿過椅墊 */
@@ -362,14 +364,14 @@ function tick(t, camera, chars) {
     const u = st.c.u; if (!u) return; const x = st.pos.x, z = st.pos.z;
     const S0 = [0, 1, 2].map((c) => probe(0, c, x, z) * U.kS.value), m = moodAt(S0[0] * 0.3 + S0[1] * 0.59 + S0[2] * 0.11); GLOW.at(x, 0.8, z, 0, 0, 0, under);
     const L = [0, 1, 2].map((c) => S0[c] * m + under[c] * MOODU.pool.value + (probe(1, 1, x, z) * tf[c]) * KF * MOODU.fireK.value * fl * 0.6 + probe(2, 1, x, z) * day[c]);
-    const l = L[0] * 0.35 + L[1] * 0.5 + L[2] * 0.15, g = Math.pow(Math.max(0.05, l) / 0.85, 0.55); lit.set(...L.map((v) => Math.min(1.35, Math.max(0.5, g)) * (0.72 + 0.28 * v / Math.max(0.05, l)))); u.lit.value.lerp(lit, st.litOK ? 0.12 : 1); st.litOK = 1;
+    const l = L[0] * 0.35 + L[1] * 0.5 + L[2] * 0.15, g = Math.pow(Math.max(0.05, l) / 0.85, 0.55); lit.set(...L.map((v) => (1 + (Math.min(1.35, Math.max(0.5, g)) - 1) * FIG.lit) * (1 - FIG.tint + FIG.tint * v / Math.max(0.05, l)))); u.lit.value.lerp(lit, st.litOK ? 0.12 : 1); st.litOK = 1;
     if (st.mode === "sit" && st.seat % 2 === 0) u.lampP.value.copy(V(J.lamps[J.dl0 + st.seat / 2])); else u.lampP.value.set(0, -50, 0);
   });
 }
 
 /* ================= 公仔 ================= */
 // 材質：粗糙度、亮膜、透光感、絨毛感。0膚 1髮 2上衣 3領子 4眼 5嘴 6腮紅 7金 8寶石 9鞋 10褲 11配件 12帽子 13配件二
-const PM = [[0.55, 0, 1, 0], [0.46, 0.12, 0, 0], [0.74, 0, 0, 0], [0.9, 0, 0, 1], [0.22, 0.6, 0, 0], [0.45, 0, 0, 0], [0.7, 0, 0.5, 0], [0.45, 0.25, 0.6, 0], [0.25, 0.8, 0, 0], [0.4, 0.3, 0, 0], [0.8, 0, 0, 0], [0.55, 0.2, 0, 0], [0.5, 0.25, 0, 0], [0.5, 0.1, 0, 0]];
+const PM = [[0.55, 0, 1, 0], [0.52, 0, 0, 0], [0.74, 0, 0, 0], [0.9, 0, 0, 1], [0.27, 0.4, 0, 0], [0.45, 0, 0, 0], [0.7, 0, 0.5, 0], [0.45, 0.25, 0.6, 0], [0.25, 0.8, 0, 0], [0.4, 0.3, 0, 0], [0.8, 0, 0, 0], [0.55, 0.2, 0, 0], [0.5, 0.25, 0, 0], [0.5, 0.1, 0, 0]];
 const KNIT = [0.95, 0, 0, 1], CLOTH = [0.8, 0, 0, 0];
 const SKIN = ["#ffd8c0", "#f3c49c", "#d29a6c", "#ffe8da", "#e2ab84", "#a86a45", "#8a5532", "#653f28"];
 const HAIR = ["#3b2620", "#7a4526", "#cb8c48", "#2a2a36", "#1c1716", "#ecc97f", "#b8372a", "#a6a6ae", "#f4f0e8", "#e58aa6", "#5a7ad0", "#8465cf", "#4a8f6c"];
@@ -411,7 +413,7 @@ function charMat(u, E) {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float sit; attribute vec4 cc; attribute vec4 mm; attribute float ao; varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvC = cc.rgb * cc.rgb; vPt = cc.a * 12.75; if (vPt > 6.25) { vPt -= 6.5; float q = max(0., .035 - position.y); transformed.y += q * .86 * sit; transformed.x *= 1. + .5 * q * sit; transformed.z += (transformed.z > 0. ? .55 : -.05) * q * sit; } vM = mm; vAO = ao; vP = position; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vNW = normalize(mat3(modelMatrix) * normal);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW; uniform vec3 lampP; uniform vec3 fireP; uniform vec3 tf; uniform float flick; uniform vec3 lit; uniform vec3 pa; uniform vec3 pb; uniform samplerCube cube; uniform vec3 shE[9];
+varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW; uniform vec3 lampP; uniform vec3 fireP; uniform vec3 tf; uniform float flick; uniform vec3 lit; uniform vec3 pa; uniform vec3 pb; uniform samplerCube cube; uniform vec3 shE[9]; uniform vec3 rimD; uniform vec3 rimC; uniform float envF;
 ${SHE}float h1(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z)-.5; }
 vec3 glow(vec3 L, vec3 c){ vec3 d=L-vW; float r=dot(d,d); return c*max(0.,(dot(normalize(vNW),d/sqrt(r))+.25)/1.25)/(r+.05); }
 float bd(float x, float w){ float f=fwidth(x)*.75+1e-5; return smoothstep(w+f,w-f,abs(x)); }
@@ -429,12 +431,13 @@ diffuseColor.rgb = k3;`)
       .replace("#include <normal_fragment_maps>", "if (vM.w > .5) { vec3 q = floor(vP * 420.); normal = normalize(normal + .32 * vec3(h1(q), h1(q + 17.), h1(q + 31.))); }")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>")
       .replace("#include <lights_fragment_maps>", `{ vec3 wn = inverseTransformDirection(normal, viewMatrix), rv = inverseTransformDirection(normalize(mix(reflect(-geometryViewDir, normal), normal, roughnessFactor * roughnessFactor)), viewMatrix);
-  iblIrradiance += max(vec3(0.), shIrr(wn, shE)); radiance += textureLod(cube, rv, 6. * roughnessFactor * (1.7 - .7 * roughnessFactor) - .6).rgb * ${ENVK.toFixed(1)};
+  { vec3 q = max(vec3(0.), shIrr(wn, shE)); iblIrradiance += mix(vec3(dot(q, vec3(.3, .59, .11))), q, .55) * envF; } radiance += textureLod(cube, rv, 6. * roughnessFactor * (1.7 - .7 * roughnessFactor) - .6).rgb * ${ENVK.toFixed(1)} * envF;
   if (vM.y > .05) { float f = .04 + .96 * pow(1. - saturate(dot(normal, geometryViewDir)), 5.); reflectedLight.indirectSpecular += vM.y * f * textureLod(cube, rv, 1.8).rgb * ${ENVK.toFixed(1)}; }
-  reflectedLight.indirectDiffuse += iblIrradiance * RECIPROCAL_PI * vec3(1., .69, .53) * .10 * pow(1. - saturate(dot(normal, geometryViewDir)), 2.) * smoothstep(.02, .16, dot(vC, vec3(.3, .6, .1))); }`)
-      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * mix(.45, 1., vAO) * (glow(lampP, vec3(1., .66, .36) * .07) + glow(fireP, tf * vec3(1., .84, .65) * .36 * flick)) + vM.z * vec3(.05, .011, .003) * lit;")
+  reflectedLight.indirectDiffuse += iblIrradiance * RECIPROCAL_PI * vec3(1., .69, .53) * .14 * pow(1. - saturate(dot(normal, geometryViewDir)), 2.) * (.4 + .6 * smoothstep(.02, .16, dot(vC, vec3(.3, .6, .1))));
+  { float e = 1. - saturate(dot(normal, geometryViewDir)); reflectedLight.directDiffuse += rimC * saturate(dot(wn, rimD)) * (RECIPROCAL_PI * diffuseColor.rgb + .22 * e * e); } }`)   // 背光側補一道淡紫色的光，輪廓才立體
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * mix(.45, 1., vAO) * (glow(lampP, vec3(1., .66, .36) * .10) + glow(fireP, tf * vec3(1., .84, .65) * .42 * flick)) + vM.z * vec3(.05, .011, .003) * lit;")
       .replace("#include <aomap_fragment>", `float aoK = mix(0.35, 1.0, vAO); vec3 aoC = mix(vec3(aoK), pow(vec3(aoK), vec3(0.55, 0.95, 1.15)), vM.z);
-        reflectedLight.indirectDiffuse *= aoC * lit; reflectedLight.indirectSpecular *= .55 * aoK * lit; reflectedLight.directDiffuse *= mix(vec3(1.0), aoC, 0.55) * lit; reflectedLight.directSpecular *= lit;`);
+        reflectedLight.indirectDiffuse *= aoC * lit; reflectedLight.indirectSpecular *= .55 * aoK * lit; reflectedLight.directDiffuse *= mix(vec3(1.0), aoC, 0.85) * lit; reflectedLight.directSpecular *= lit;`);
   };
   return m;
 }
@@ -467,7 +470,7 @@ function makeChar(look, E) {
   if (has(look.ears, "phones")) hl.push({ k: "ears_phones", c: c({ 12: "#5a7690" }) }); if (has(look.ears, "muffs")) hl.push({ k: "ears_muffs", c: c({ 12: "#f4b8c2" }), pm: { 12: KNIT } });
   mesh(hl, head);
   const HS = 0.305, ec = JC.eye[g + "R"], eyes = [new THREE.Group()]; eyes[0].position.set(0, ec[1] * HS, 0); head.add(eyes[0]);
-  const em = mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })).concat(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: { 4: "#ffffff" }, pm: { 4: [0.4, 0, 0, 0] }, s: 0.27, at: [JC.eye[g + s][0] * HS - (girl ? 0.013 : 0.010), girl ? 0.019 : 0.015, JC.eye[g + s][2] * HS + (girl ? 0.0165 : 0.0135)] }))), eyes[0]); em.scale.y = 0.8; em.castShadow = false;
+  const em = mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })).concat(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: { 4: "#ffffff" }, pm: { 4: [0.4, 0, 0, 0] }, s: 0.27, at: [JC.eye[g + s][0] * HS - (girl ? 0.013 : 0.010), girl ? 0.019 : 0.015, JC.eye[g + s][2] * HS + (girl ? 0.0165 : 0.0135)] }))), eyes[0]); em.scale.y = 1; em.castShadow = false;
   return { root, hips, torso, head, legs, arms, eyes, u, M };
 }
 
