@@ -2,9 +2,9 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228e";
-import { SIGNS } from "./signs.js?v=20261228e";
-import OUTSIDE from "./outside.js?v=20261228e";
+import V7 from "./vinyl.js?v=20261228f";
+import { SIGNS } from "./signs.js?v=20261228f";
+import OUTSIDE from "./outside.js?v=20261228f";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -1241,8 +1241,74 @@ function addChar(m, seat) {
   chars[m.id] = st; placeOn(st);
   return st;
 }
+/* ===== 專注彩蛋：書桌時間累積到一個程度，人物身邊會多一點特效 =====
+   30 分鐘：腳下一圈暖暖的光　1 小時：加上繞著飛的螢火蟲　2 小時：頭上浮一圈金色光環　3 小時：星星繞著轉、一閃一閃
+   特效都是自己發光（不吃房間燈光），每個人只有幾個小網格，手機也跑得動 */
+const AURA_MIN = [30, 60, 120, 180];
+function auraTier(min) { let k = 0; while (k < AURA_MIN.length && min >= AURA_MIN[k]) k++; return k; }
+let _auraTex = null;
+function auraTex() {
+  if (_auraTex) return _auraTex;
+  const mk = (draw) => { const c = document.createElement("canvas"); c.width = c.height = 128; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  _auraTex = {
+    ring: mk((g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,0)"); r.addColorStop(0.5, "rgba(255,255,255,.12)"); r.addColorStop(0.78, "rgba(255,255,255,.85)"); r.addColorStop(0.86, "rgba(255,255,255,.5)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }),
+    dot: mk((g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.25, "rgba(255,255,255,.7)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }),
+    star: mk((g) => {
+      const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,.55)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+      g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 17 : 40; g.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr); } g.closePath();
+      g.fillStyle = "#fff"; g.shadowColor = "#fff"; g.shadowBlur = 10; g.lineJoin = "round"; g.strokeStyle = "#fff"; g.lineWidth = 7; g.stroke(); g.fill();
+    })
+  };
+  return _auraTex;
+}
+function auraMat(map, color, opacity) { return new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); }
+function auraSprite(map, color, size) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(size); s.raycast = () => {}; return s; }
+function clearAura(st) {
+  if (!st.aura) return;
+  scene.remove(st.aura.g);
+  st.aura.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });   // 貼圖是共用的，只丟網格和材質
+  st.aura = null;
+}
+function setAura(st, tier) {
+  if ((st.aura ? st.aura.tier : 0) === tier) return;
+  const up = tier > (st.aura ? st.aura.tier : 0);
+  clearAura(st); if (!tier) return;
+  const X = auraTex(), g = new THREE.Group(), a = { tier, g, born: up ? performance.now() : 0, flies: [], stars: [], halo: null };
+  const gold = tier >= 4 ? 0xffe9a8 : 0xffc870;
+  a.ring = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), auraMat(X.ring, gold, 0.7)); a.ring.rotation.x = -Math.PI / 2; a.ring.position.y = 0.03; a.ring.renderOrder = 4; a.ring.raycast = () => {}; g.add(a.ring);
+  if (tier >= 2) for (let i = 0; i < 6; i++) { const f = auraSprite(X.dot, i % 2 ? 0xfff0a0 : 0xd8ff9a, 0.17); f.userData = { ph: i * 1.047 + Math.random(), sp: 0.5 + Math.random() * 0.4, h: 0.5 + Math.random() * 0.9, r: 0.5 + Math.random() * 0.2 }; f.renderOrder = 5; g.add(f); a.flies.push(f); }
+  if (tier >= 3) {
+    const h = new THREE.Group();
+    const tor = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffd666, transparent: true, opacity: 0.95, depthWrite: false })); tor.rotation.x = Math.PI / 2; tor.raycast = () => {}; h.add(tor);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), auraMat(X.ring, 0xffc94a, 0.7)); gl.rotation.x = -Math.PI / 2; gl.raycast = () => {}; h.add(gl);
+    h.renderOrder = 5; g.add(h); a.halo = h;
+  }
+  if (tier >= 4) {
+    const cols = [0xfff2a6, 0xffc2e0, 0xa8e6ff, 0xfff2a6, 0xc9b8ff];
+    for (let i = 0; i < 5; i++) { const s = auraSprite(X.star, cols[i], 0.2); s.userData = { ph: i * Math.PI * 2 / 5, tw: Math.random() * 6 }; s.renderOrder = 6; g.add(s); a.stars.push(s); }
+    for (let i = 0; i < 4; i++) { const s = auraSprite(X.star, 0xffffff, 0.09); s.userData = { fall: Math.random(), x: (Math.random() - 0.5) * 0.9, z: (Math.random() - 0.5) * 0.9 }; s.renderOrder = 6; g.add(s); a.stars.push(s); }
+  }
+  scene.add(g); st.aura = a;
+}
+// 每一格跟著人移動；headY 是名牌的高度（頭頂再上面一點）
+function tickAura(st, t, now, headY) {
+  const a = st.aura; if (!a) return;
+  a.g.position.set(st.pos.x, 0, st.pos.z);
+  const pop = a.born ? Math.min(1, (now - a.born) / 900) : 1, ps = pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.45 : 1;   // 剛升級時彈一下
+  const br = 0.5 + Math.sin(t * 1.6 + st.t) * 0.5;
+  a.ring.scale.setScalar((0.95 + br * 0.08) * ps); a.ring.material.opacity = 0.62 + br * 0.25;
+  a.flies.forEach((f) => { const u = f.userData, k = t * u.sp + u.ph; f.position.set(Math.cos(k) * u.r, u.h + Math.sin(k * 1.7) * 0.18, Math.sin(k) * u.r); f.material.opacity = 0.45 + 0.55 * Math.max(0, Math.sin(t * 3 + u.ph * 2)); });
+  if (a.halo) { a.halo.position.y = headY - 0.07 + Math.sin(t * 2) * 0.025; a.halo.rotation.y = t * 0.6; a.halo.scale.setScalar(ps); }
+  a.stars.forEach((s) => {
+    const u = s.userData;
+    if (u.fall != null) { u.fall = (u.fall + 0.006) % 1; s.position.set(u.x, headY + 0.1 - u.fall * (headY + 0.1), u.z); s.material.opacity = Math.sin(u.fall * Math.PI) * 0.9; return; }
+    const k = t * 0.7 + u.ph; s.position.set(Math.cos(k) * 0.55, headY - 0.45 + Math.sin(k * 2) * 0.12, Math.sin(k) * 0.55);
+    const tw = 0.6 + 0.4 * Math.sin(t * 4 + u.tw); s.material.opacity = tw; s.scale.setScalar((0.16 + tw * 0.07) * ps); s.material.rotation = t * 0.8 + u.ph;
+  });
+}
 function removeChar(id) {
   const st = chars[id]; if (!st) return;
+  clearAura(st);
   scene.remove(st.c.root); if (st.c.cat) scene.remove(st.c.cat);
   st.tag.remove(); st.bub.remove(); releaseSpot(id);
   delete chars[id];
@@ -1748,7 +1814,9 @@ function step() {
   const w = rsW, h = rsH;
   Object.values(chars).forEach((st) => {
     const sp0 = st.mode === "idle" && SPOTS[st.spot], sp0p = sp0 && sp0.pose, sitting = st.mode === "sit" || SIT_POSES.indexOf(sp0p) >= 0;
-    tmpV.set(st.pos.x, sp0p === "float" ? 2.15 : sp0p === "tea" || sp0p === "zen" || sp0p === "lounge" ? 1.32 : sitting ? 1.62 : 1.72, st.pos.z).project(camera);
+    const headY = sp0p === "float" ? 2.15 : sp0p === "tea" || sp0p === "zen" || sp0p === "lounge" ? 1.32 : sitting ? 1.62 : 1.72;
+    tickAura(st, t, now, headY);
+    tmpV.set(st.pos.x, headY, st.pos.z).project(camera);
     const x = (tmpV.x * 0.5 + 0.5) * w, y = (-tmpV.y * 0.5 + 0.5) * h;
     st.tag.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-100%)";
     st.bub.style.transform = "translate(" + x.toFixed(1) + "px," + (y - 22).toFixed(1) + "px) translate(-50%,-100%)";
@@ -1905,7 +1973,13 @@ function rebuild() {
   if (lastList) update(lastList);
 }
 // 名牌下面的專注時間，index 每秒傳進來 { id: "00:25:13" }
-function times(map) { Object.keys(chars).forEach((id) => { const st = chars[id], v = map[id] || ""; if (st.tag.ft.textContent !== v) st.tag.ft.textContent = v; }); }
+// 名牌下面的書桌時間（「1:05」這種字），順便看累積了多久，決定專注彩蛋
+function times(map) {
+  Object.keys(chars).forEach((id) => {
+    const st = chars[id], v = map[id] || ""; if (st.tag.ft.textContent !== v) st.tag.ft.textContent = v;
+    const mm = /^(\d+):(\d\d)$/.exec(v); setAura(st, mm ? auraTier(+mm[1] * 60 + +mm[2]) : 0);
+  });
+}
 // 世界座標在畫面上的位置；me() 回報自己的角色在做什麼（測試用）
 function proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
 // 自己的角色正在走動、離開座位或做動作（對話、喝咖啡…）：座位專注時間先暫停
