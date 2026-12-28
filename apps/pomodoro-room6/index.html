@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="kaida-app.css?v=20261228r17">
+<link rel="stylesheet" href="kaida-app.css?v=20261228r18">
 <style>
   /* 國旗字型：Windows 的 Chrome/Edge 沒有國旗表情，只會顯示「TW」字母，所以自帶一份（只用在國旗字元） */
   @font-face { font-family: "Twemoji Country Flags"; src: url("vendor/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
@@ -945,7 +945,7 @@ b.onclick=function(){on=!on;b.setAttribute("aria-pressed",on);b.textContent=on?"
     <div class="stats">
       <div class="stat"><div class="n" id="st-today-min">0</div><div class="l" data-i18n="st.todaymin">今天專注分鐘</div></div>
       <div class="stat"><div class="n" id="st-today-pomo">0</div><div class="l" data-i18n="st.todaypomo">今天完成番茄</div></div>
-      <div class="stat"><div class="n" id="st-streak">0</div><div class="l" data-i18n="st.streak">連續讀書天數</div></div>
+      <div class="stat"><div class="n" id="st-streak">0</div><div class="l" data-i18n="st.streak">連續專注天數</div></div>
     </div>
     <h2 data-i18n="g.h">我的成長</h2>
     <div class="card grow" id="grow"></div>
@@ -968,14 +968,14 @@ b.onclick=function(){on=!on;b.setAttribute("aria-pressed",on);b.textContent=on?"
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="kaida-app.js?v=20261228r17"></script>
-<script src="scene.js?v=20261228r17"></script>
-<script src="net.js?v=20261228r17"></script>
-<script src="music.js?v=20261228r17"></script>
-<script type="module" src="scene3d.js?v=20261228r17" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261228r17"></script>
-<script type="module" src="portrait.js?v=20261228r17"></script>
-<script src="books.js?v=20261228r17"></script>
+<script src="kaida-app.js?v=20261228r18"></script>
+<script src="scene.js?v=20261228r18"></script>
+<script src="net.js?v=20261228r18"></script>
+<script src="music.js?v=20261228r18"></script>
+<script type="module" src="scene3d.js?v=20261228r18" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261228r18"></script>
+<script type="module" src="portrait.js?v=20261228r18"></script>
+<script src="books.js?v=20261228r18"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -1017,7 +1017,7 @@ b.onclick=function(){on=!on;b.setAttribute("aria-pressed",on);b.textContent=on?"
       "toast.away": "你離開太久了，已經自動結束讀書房，之前的專注時間都有記下來",
       "n.focusTitle": "開始專注", "n.focusBody": "{room}：{m} 分鐘，加油",
       "n.breakTitle": "休息一下", "n.breakBody": "完成一顆番茄，休息 {m} 分鐘",
-      "st.todaymin": "今天專注分鐘", "st.todaypomo": "今天完成番茄", "st.streak": "連續讀書天數",
+      "st.todaymin": "今天專注分鐘", "st.todaypomo": "今天完成番茄", "st.streak": "連續專注天數",
       "cal.ym": "{y} 年 {m} 月", "cal.min": "{m} 分", "cal.day": "{m}/{d}：專注 {n} 分鐘，完成 {p} 顆番茄", "cal.none": "{m}/{d}：這天沒有專注紀錄", "cal.month": "這個月一共專注 {h}，讀了 {d} 天", "cal.prev": "上個月", "cal.next": "下個月", "st.week": "最近 7 天（分鐘）", "st.weektotal": "這 7 天一共專注 {m} 分鐘，完成 {p} 顆番茄",
       "st.notes": "休息時留的話", "st.nonotes": "還沒有留言。下次休息時寫一句給自己吧。",
       "st.privacy": "紀錄只存在這個瀏覽器裡，不會上傳。換手機或清除瀏覽資料就會不見。",
@@ -2452,7 +2452,7 @@ b.onclick=function(){on=!on;b.setAttribute("aria-pressed",on);b.textContent=on?"
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261228r17").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20261228r18").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2803,7 +2803,7 @@ b.onclick=function(){on=!on;b.setAttribute("aria-pressed",on);b.textContent=on?"
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261228r17").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261228r18").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }

@@ -1,12 +1,12 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228h";
+import GLOW from "./glow.js?v=20261228i";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
-/* J：現在這間房間的目錄，R：它的檔案內容；JC、RC：公仔零件 */
-let J = null, R = null, JC = null, RC = null, room = "";
+/* J：現在這間房間的目錄，R：它的檔案內容；JC、RC：公仔零件；JP、RP：寵物 */
+let J = null, R = null, JC = null, RC = null, JP = null, RP = null, room = "";
 const tex = {};
 let geos = {};
 
@@ -14,9 +14,9 @@ let geos = {};
 let blobs = {};
 /* 檔案格式：目錄長度（4 位元組）、目錄（JSON）、後面是網格和貼圖 */
 /* 房間檔自己的版本：重新打包 vinyl/ 裡的檔案才改。只改程式時不用動，使用者就不必重新下載每間房間 */
-const PACKS = "20261227a";
+const PACKS = "20261227a", PETS = "20261228a";
 async function grab(name, progress) {
-  const r = await fetch("vinyl/" + name + ".bin?v=" + PACKS); if (!r.ok && r.status) throw new Error(name + " " + r.status);
+  const r = await fetch("vinyl/" + name + ".bin?v=" + (name === "pets" ? PETS : PACKS)); if (!r.ok && r.status) throw new Error(name + " " + r.status);
   const total = +r.headers.get("content-length") || SIZE[name] || 8e6; let buf;
   if (r.body && r.body.getReader && progress) {
     const rd = r.body.getReader(), parts = []; let got = 0;
@@ -26,7 +26,7 @@ async function grab(name, progress) {
   const n = new DataView(buf).getUint32(0, true); return { J: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), R: { buf, o: 4 + n } };
 }
 const SIZE = { chars: 1.6e6 };
-async function load(progress) { const f = await grab("chars", progress); JC = f.J; RC = f.R; }
+async function load(progress) { const [f, p] = await Promise.all([grab("chars", progress), grab("pets")]); JC = f.J; RC = f.R; JP = p.J; RP = p.R; }
 /* 換房間：先把新的整間下載、解開，準備好才丟掉舊的，畫面不會空白。同時要了兩間時只留最後一間 */
 let want = "";
 async function enter(theme, classic, progress) {
@@ -445,7 +445,7 @@ function makeChar(look, E) {
   const c = (o) => Object.assign({}, base, o), T = TOP[look.top] || TOP["tee-blue"], dress = girl && !LEG[look.legs], g = girl ? "g" : "b", hat = HATS[look.hat] ? look.hat : "", covers = ["cap", "beanie", "straw", "beret", "bucket"].includes(hat);
   let st = look.style || ""; const alias = st || (girl ? "girl" : "boy"); let hs = alias; if (covers && ["curly", "spiky", "buns", "boy"].includes(hs)) hs = girl ? "bob" : "short";
   if (!JC.parts["hair_" + hs]) hs = girl ? "girl" : "boy";
-  const u = { sit: { value: 0 }, lit: { value: new THREE.Vector3(1, 1, 1) }, lampP: { value: new THREE.Vector3(0, -50, 0) }, pa: { value: C(T[4] || "#fff") }, pb: { value: C(T[5] || "#fff") } }, M = charMat(u, E);
+  const u = uniforms(T[4], T[5]), M = charMat(u, E);
   const mesh = (list, parent) => { const o = new THREE.Mesh(merge(list), M); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
   const root = new THREE.Group(), hips = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group(); hips.position.y = 0.36; root.add(hips); hips.add(torso); head.position.y = 0.72; torso.add(head);
   // 腿、裙子
@@ -468,8 +468,22 @@ function makeChar(look, E) {
   mesh(hl, head);
   const HS = 0.305, ec = JC.eye[g + "R"], eyes = [new THREE.Group()]; eyes[0].position.set(0, ec[1] * HS, 0); head.add(eyes[0]);
   const em = mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })).concat(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: { 4: "#ffffff" }, pm: { 4: [0.4, 0, 0, 0] }, s: 0.27, at: [JC.eye[g + s][0] * HS - (girl ? 0.013 : 0.010), girl ? 0.019 : 0.015, JC.eye[g + s][2] * HS + (girl ? 0.0165 : 0.0135)] }))), eyes[0]); em.scale.y = 0.8; em.castShadow = false;
-  return { root, hips, torso, head, legs, arms, eyes, u };
+  return { root, hips, torso, head, legs, arms, eyes, u, M };
 }
+
+/* 寵物的零件：第一次用到才解開，之後同一種寵物共用，不能 dispose。at 是零件的轉軸位置 */
+const petGeos = {};
+function pet(kind) {
+  if (petGeos[kind] || !JP[kind]) return petGeos[kind]; const { pal, p } = JP[kind], col = pal.map(([h]) => lin(h)), out = {};
+  Object.entries(p).forEach(([q, m]) => {
+    const id = view(Uint8Array, m.id, RP), K = new Uint8Array(m.nv * 4), M = new Uint8Array(m.nv * 4), g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position"));
+    for (let i = 0; i < m.nv; i++) for (let j = 0; j < 4; j++) { if (j < 3) K[i * 4 + j] = col[id[i]][j]; M[i * 4 + j] = pal[id[i]][1][j] * 255; }
+    A("position", positions(m, RP), 3); A("normal", pad4(view(Int8Array, m.n, RP), 3), 4); A("cc", K, 4); A("mm", M, 4); A("ao", pad4(view(Uint8Array, m.ao, RP), 1), 4); g.setIndex(new THREE.BufferAttribute(view(Uint16Array, m.i, RP), 1)); g.computeBoundingSphere(); out[q] = { geo: g, at: m.at };
+  });
+  return (petGeos[kind] = out);
+}
+const uniforms = (a, b) => ({ sit: { value: 0 }, lit: { value: new THREE.Vector3(1, 1, 1) }, lampP: { value: new THREE.Vector3(0, -50, 0) }, pa: { value: C(a || "#fff") }, pb: { value: C(b || "#fff") } });
+const skin = (E) => charMat(uniforms(), E);
 
 /* 量每秒幾格；手機太吃力時降一點解析度。換解析度一定在畫圖之前做，同一格就重畫，畫面不會空白 */
 const HQ = /[?&]hq/.test(location.search), DBG = /[?&]dbg/.test(location.search), PC = { n: 0, t: 0, last: 0, low: 0, wait: 3, from: 0, was: 0, done: HQ, fps: 0, lost: 0, log: null };
@@ -523,5 +537,5 @@ function softBox(w, h, d, R) {
   }
   return (boxes[key] = g);
 }
-const V7 = { signs, sit, pace, guard, fuse, PC, load, enter, room: () => room, solid: () => (J && J.solid) || [], buildRoom, recordMesh, lighting, applyEnv, dimNow: () => dim, background, tick, makeChar, newEnv, stage, softBox };
+const V7 = { signs, sit, pace, guard, fuse, PC, load, enter, room: () => room, solid: () => (J && J.solid) || [], buildRoom, recordMesh, lighting, applyEnv, dimNow: () => dim, background, tick, makeChar, pet, skin, newEnv, stage, softBox };
 export default V7;
