@@ -19,9 +19,9 @@
   <p class="lab">十一種放在一起看</p><div class="card"><canvas id="all"></canvas></div>
   <a class="go" href="index.html">進房間看看</a>
 </main>
-<script src="scene.js?v=20261228r22"></script>
+<script src="scene.js?v=20261228r23"></script>
 <script type="module">
-import * as THREE from "./vendor/three.module.min.js"; import V7 from "./vinyl.js?v=20261228r22"; import "./scene3d.js?v=20261228r22"; import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r22"; import { blob } from "./home3d.js?v=20261228r22";
+import * as THREE from "./vendor/three.module.min.js"; import V7 from "./vinyl.js?v=20261228r23"; import "./scene3d.js?v=20261228r23"; import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r23"; import { blob } from "./home3d.js?v=20261228r23";
 const KINDS = [["cat", "小貓"], ["blackcat", "小黑貓"], ["calico", "三花貓"], ["shiba", "柴犬"], ["corgi", "柯基"], ["poodle", "貴賓"], ["bunny", "小白兔"], ["fox", "狐狸"], ["hamster", "倉鼠"], ["chick", "小雞"], ["panda", "熊貓"]];
 const ACTS = [["", "自動輪流"], ["idle", "平常"], ["glad", "開心"], ["love", "撒嬌"], ["hop", "跳跳"], ["look", "好奇"], ["wow", "嚇一跳"], ["wink", "眨單眼"], ["beg", "討摸摸"], ["yawn", "打哈欠"], ["sleep", "睡覺"], ["sad", "難過"], ["yay", "專注完成的慶祝"]], AUTO = ["idle", "glad", "love", "hop", "look", "wink", "yawn", "sleep", "sad", "yay"];
 const $ = (i) => document.getElementById(i), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.outputColorSpace = THREE.SRGBColorSpace;
