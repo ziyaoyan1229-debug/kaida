@@ -50,10 +50,16 @@ export const SIGNS = {
     [tx([["ICE 🍦", 34, "#3a78c8", 1]], { bg: "#ffffff", w: 200, h: 60 }), 0.9, 0.27, 6.3, 0.45, 4.166, "back"]
   ],
   washitsu: () => [
-    [pic(128, 320, (g, w, h) => { g.fillStyle = "#4a6a5a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f4ecd8"; g.fillRect(12, 30, w - 24, h - 60); g.fillStyle = "#1a1a1a"; g.font = "bold 76px serif"; g.textAlign = "center"; g.fillText("靜", w / 2, 130); g.fillText("心", w / 2, 220); g.fillStyle = "#c2302a"; g.fillRect(w / 2 + 18, 240, 14, 14); }), 0.5, 1.25, -1.58, 1.72, -3.955, "back"],
-    [pic(256, 128, (g, w, h) => { g.fillStyle = "#fff0cc"; g.fillRect(0, 0, w, h); g.strokeStyle = "#6a4a30"; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.lineWidth = 8; g.strokeRect(0, 0, w, h); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke(); }), 1.9, 0.95, ...L, 1],
-    [tx([["一期一會", 40, "#1a1a1a", 1]], { bg: "#e8d8b0", h: 96 }), 0.9, 0.34, ...S],
-    [pic(128, 128, (g) => { disc(g, 80, 30, 14, "#c2302a"); g.strokeStyle = "#3a5a4a"; g.lineWidth = 6; g.beginPath(); g.moveTo(10, 120); g.quadraticCurveTo(50, 60, 120, 110); g.stroke(); }), 1.1, 1.1, 6.481, 0.85, -0.788, -1.471]
+    // 床之間的掛軸：綾布邊、和紙、淡淡的山和「靜心」
+    [pic(236, 484, (g, w, h) => {
+      g.fillStyle = "#5f7a66"; g.fillRect(0, 0, w, h); g.strokeStyle = "#7d9680"; g.lineWidth = 1; for (let y = 6; y < h; y += 15) for (let x = (y / 15 | 0) % 2 ? 4 : 12; x < w; x += 16) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.closePath(); g.stroke(); }
+      g.fillStyle = "#c9a862"; g.fillRect(16, 66, w - 32, h - 132); g.fillStyle = "#f6eeda"; g.fillRect(24, 74, w - 48, h - 148); g.save(); g.beginPath(); g.rect(24, 74, w - 48, h - 148); g.clip();
+      disc(g, 164, 122, 22, "#d8644a"); [["#c9d2c8", 330, 60, 0.6], ["#a9b8ae", 362, 46, 2.1], ["#8a9d93", 392, 30, 4]].forEach(([c, y0, a, f]) => { g.fillStyle = c; g.beginPath(); g.moveTo(24, h); for (let x = 24; x <= w - 24; x += 4) g.lineTo(x, y0 - a * Math.pow(Math.sin(x / 62 + f), 2)); g.lineTo(w - 24, h); g.fill(); });
+      g.restore(); g.fillStyle = "#23201d"; g.font = 'bold 104px "Kaiti TC","BiauKai","Songti TC","Noto Serif TC",serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("靜", 104, 184); g.fillText("心", 104, 292);
+      g.fillStyle = "#c2392c"; g.fillRect(172, 338, 24, 24); g.fillStyle = "#f6eeda"; g.font = "bold 15px serif"; g.fillText("番茄", 184, 351, 20);
+      g.fillStyle = "#4a6351"; [70, w - 80].forEach((x) => g.fillRect(x, 0, 10, 66));
+    }), 0.86, 1.76, -4.928, 1.565, 4.88, "left"],
+    [tx([["一期一會", 40, "#2a1c14", 1]], { bg: "#ead9b0", h: 110 }), 0.70, 0.30, 2.48, 1.86, -3.902, "back"]
   ],
   cabin: () => [
     [tx([["森林小屋", 40, "#f4e2b8", 1], ["歡迎光臨 · 慢慢讀", 18, "#e8c890"]], { bg: "#5a3a20", h: 120 }), 0.9, 0.42, ...S],

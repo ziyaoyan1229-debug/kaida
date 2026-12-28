@@ -2,11 +2,11 @@
    每種景一個檔 outside/<景>.bin，進房間時一起下載。光影是先算好的，跟房間裡同一種做法，分成三份：
    天光、太陽、晚上的燈，依真的時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228q";
+import GLOW from "./glow.js?v=20261228t";
 
 const OUT = { home: "garden", school: "garden", cafe: "street", library: "street", study: "street", konbini: "street", rooftop: "city", washitsu: "zen", cabin: "forest", lodge: "snow", beach: "beach", space: "space" };
 const kindOf = (theme) => OUT[theme] || "garden";
-const PACK = "20261228a";                          // 重新打包 outside/ 裡的檔案才改
+const PACK = "20261228b";                          // 重新打包 outside/ 裡的檔案才改
 const CX = 1.4, CZ = 1.5, HALF = 24, WA = 0.42;    // 房間中心；地面貼圖蓋住前後左右幾公尺；中間放大的程度（跟打包時用的一樣）
 const SKY_MAX = 1.6, LAMP_MAX = 3;                 // 光存成 0 到 255 之前除的數
 /* 還沒下載好的時候先鋪這個顏色 */
