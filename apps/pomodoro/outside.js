@@ -2,7 +2,7 @@
    每種景一個檔 outside/<景>.bin，進房間時一起下載。光影是先算好的，跟房間裡同一種做法，分成三份：
    天光、太陽、晚上的燈，依真的時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228w";
+import GLOW from "./glow.js?v=20261228x";
 
 const OUT = { home: "garden", school: "garden", cafe: "street", library: "street", study: "street", konbini: "street", rooftop: "city", washitsu: "zen", cabin: "forest", lodge: "snow", beach: "beach", space: "space" };
 const kindOf = (theme) => OUT[theme] || "garden";
@@ -115,13 +115,13 @@ function sector(m) {
   A("position", p, 3); A("normal", view(Int8Array, m.nn), 4, true); A("col", view(Uint8Array, m.c), 4, true); A("lit", view(Uint8Array, m.l), 4, true); A("opt", view(Uint8Array, m.o), 4); if (m.u) A("wuv", view(Int16Array, m.u), 2);
   g.setIndex(new THREE.BufferAttribute(view(Uint16Array, m.i), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(m.lo[0] + m.sz[0] / 2, m.lo[1] + m.sz[1] / 2, m.lo[2] + m.sz[2] / 2), Math.hypot(...m.sz) / 2 + 0.3); return g;
 }
-/* 蓋一間房外面的景。load 還沒好或失敗時先鋪單色地面 */
+/* 蓋一間房外面的景。外景的東西都多開第 1 層，窗戶往外看時只畫這一層。load 還沒好或失敗時先鋪單色地面 */
 function build(scene, theme) {
   clear(); const kind = kindOf(theme); if (next && next.kind === kind) { toss(D); D = next; next = null; }   // 舊的景用到這一刻才丟
   const ok = !!D && D.kind === kind, J = ok ? D.J : { mesh: [], halos: [], sun: [-0.4, 1, 0.6] }, space = kind === "space", list = [];
   U = { t: { value: 0 }, dark: { value: 0 }, sunD: { value: new THREE.Vector3(...J.sun).normalize() }, sunC: { value: lin("#fff") }, skyC: { value: lin("#fff") }, bg: { value: lin("#fff") }, dim: { value: 1 }, warm: { value: lin(space ? "#7ae4ff" : "#ffb45e") }, fogK: { value: space ? 0 : 1 }, lampK: { value: { forest: 1.2, city: 1.2 }[kind] || 2.2 },
     map: { value: ok ? D.col : null }, litM: { value: ok ? D.lit : null }, has: { value: ok && D.col ? 1 : 0 }, plain: { value: lin(PLAIN[kind]) }, sea: { value: J.sea || 0 } };
-  const put = (g, mat, sphere) => { const o = new THREE.Mesh(g, mat); o.raycast = () => {}; if (!sphere) o.frustumCulled = false; scene.add(o); list.push(o); return o; };
+  const put = (g, mat, sphere) => { const o = new THREE.Mesh(g, mat); o.raycast = () => {}; o.layers.enable(1); if (!sphere) o.frustumCulled = false; scene.add(o); list.push(o); return o; };
   if (J.mesh.length) {
     const def = {}; if (["city", "street"].includes(kind)) def.TOWER = 1; if (kind === "zen") def.WATER = 1;
     const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: def }); J.mesh.forEach((m) => put(sector(m), mat, true));
@@ -133,7 +133,7 @@ function build(scene, theme) {
     const snow = !space, n = snow ? 420 : 1100, pos = new Float32Array(n * 3), R = rnd(snow ? 4 : 7);
     for (let i = 0; i < n; i++) if (snow) { let x, z; do { x = CX + (R() - 0.5) * 40; z = CZ + (R() - 0.5) * 40; } while (Math.abs(x - CX) < 6.8 && Math.abs(z - CZ) < 6); pos.set([x, R() * 12, z], i * 3); } else { const a = R() * PI * 2, b = (R() * 0.6 - 0.62) * PI * 0.5, r = 45 + R() * 10; pos.set([CX + Math.cos(a) * Math.cos(b) * r, Math.sin(b) * r, CZ + Math.sin(a) * Math.cos(b) * r], i * 3); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: snow ? "#ffffff" : "#dfe8ff", size: snow ? 0.13 : 0.5, map: dot(), transparent: true, opacity: 0.95, depthWrite: false })); p.raycast = () => {}; p.frustumCulled = false; scene.add(p); list.push(p); cur.flakes = snow ? pos : null; cur.geo = geo;
+    const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: snow ? "#ffffff" : "#dfe8ff", size: snow ? 0.13 : 0.5, map: dot(), transparent: true, opacity: 0.95, depthWrite: false })); p.raycast = () => {}; p.frustumCulled = false; p.layers.enable(1); scene.add(p); list.push(p); cur.flakes = snow ? pos : null; cur.geo = geo;
   }
   return ok;
 }
@@ -154,4 +154,4 @@ function tick(t, dt) {
   if (!cur) return; U.t.value = t % 3600; const a = cur.flakes; if (!a) return;
   for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (0.6 + (i % 7) * 0.08); a[i] += Math.sin(t + i) * dt * 0.1; if (a[i + 1] < -0.2) a[i + 1] = 12; } cur.geo.attributes.position.needsUpdate = true;
 }
-export default { load, build, light, tick, clear, ok: () => !!cur && cur.ok };
+export default { load, build, light, tick, clear, ok: () => !!cur && cur.ok, kind: () => cur && cur.kind };

@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228w";
+import GLOW from "./glow.js?v=20261228x";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -219,8 +219,9 @@ function lamps(sc) {
   P.forEach((p, i) => { L.push([p, lk.bulbGlow || "#ffcf90", 0.05, 0.1]); H.push([p, lk.bulbGlow || (lk.bulbs || ["#ffb85e", "#ffa84a", "#ffb080", "#ffc470"])[i % 4], 0.36, 0.5, 0.85, 2]); });
   GLOW.setLamps(L); GLOW.halos(sc, H); GLOW.beam(sc, J.win, { x: 0.55, y: 1.95, z: 2.25 });
 }
+let winO = null;   // 窗戶那一片：scene3d.js 換成看得到外景的材質
 function buildRoom(sc, skyTex, tvTex, renderer, e) {
-  scene = sc; REN = renderer; U.tf.value.setRGB(...(look().tf || [1, 0.5, 0.2])); compK.s = -1; if (e) sunK(e); lamps(sc); relight(renderer);
+  winO = null; scene = sc; REN = renderer; U.tf.value.setRGB(...(look().tf || [1, 0.5, 0.2])); compK.s = -1; if (e) sunK(e); lamps(sc); relight(renderer);
   atlas().forEach((a) => {
     const sh = a !== "walls" && a !== "props", o = new THREE.Mesh(roomGeo(a), roomMat(a, sh)); scene.add(o);   // 會動的人和東西，影子在同一次就疊上去
     if (sh) o.onBeforeRender = () => { if (keyLight && keyLight.shadow.map) { SH.shM.value = keyLight.shadow.map.texture; SH.shX.value.copy(keyLight.shadow.matrix); SH.shN.value.copy(keyLight.shadow.mapSize); } };
@@ -236,7 +237,7 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
     vertexShader: "attribute float hh; varying float h; varying vec3 n; varying vec3 w; void main(){ h=hh; n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); w=normalize(-p.xyz); gl_Position=projectionMatrix*p; }",
     fragmentShader: "varying float h; varying vec3 n; varying vec3 w; uniform float k; void main(){ float f=abs(dot(normalize(n),normalize(w))); float c=exp(-pow((h-.42)/.42,2.)); vec3 a=mix(vec3(.93,.66,.36),vec3(1.,.93,.74),smoothstep(.0,.85,f*.75+c*.35)); if(!gl_FrontFacing) a=mix(a,vec3(1.,.9,.66),.6); gl_FragColor=vec4(pow(a,vec3(2.2))*k,1.);\n#include <colorspace_fragment>\n}" })));
   // 窗外的天空和電視畫面沿用正式版畫的內容
-  { const [x, y, w, h] = J.win, o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: skyTex })); o.position.set(x, y, -3.972); scene.add(o); }
+  { const [x, y, w, h] = J.win, o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: skyTex })); o.position.set(x, y, -3.972); scene.add(o); winO = o; }
   if (J.tv) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.455, 0.335), new THREE.MeshBasicMaterial({ map: tvTex })); o.rotation.y = Math.PI / 2; o.position.copy(V(J.tv)); scene.add(o); }
   if (J.brd) { const g = J.brd, t = cv(384, 490, (c) => { c.textAlign = "center"; c.fillStyle = "#fff6e6"; c.font = "bold 62px sans-serif"; c.fillText("CAFÉ", 192, 92); c.strokeStyle = "#f3a9ac"; c.lineWidth = 5; c.beginPath(); c.moveTo(70, 122); c.lineTo(314, 122); c.stroke(); c.font = "44px sans-serif"; ["拿鐵", "可可", "鬆餅"].forEach((s, i) => c.fillText(s, 192, 196 + i * 70)); c.fillStyle = "#ffe08a"; c.font = "bold 42px sans-serif"; c.fillText("今天也加油", 192, 440); });
     const o = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.57), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 })); o.applyMatrix4(basis(g, 1)); scene.add(o); }
@@ -608,5 +609,5 @@ function softBox(w, h, d, R) {
   }
   return (boxes[key] = g);
 }
-const V7 = { signs, sit, pace, guard, fuse, PC, load, enter, room: () => room, solid: () => (J && J.solid) || [], buildRoom, recordMesh, lighting, applyEnv, dimNow: () => dim, background, tick, makeChar, pet, skin, newEnv, stage, softBox };
+const V7 = { win: () => winO, signs, sit, pace, guard, fuse, PC, load, enter, room: () => room, solid: () => (J && J.solid) || [], buildRoom, recordMesh, lighting, applyEnv, dimNow: () => dim, background, tick, makeChar, pet, skin, newEnv, stage, softBox };
 export default V7;
