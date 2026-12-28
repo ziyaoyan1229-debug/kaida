@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228v";
+import GLOW from "./glow.js?v=20261228w";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -195,16 +195,10 @@ const PAINT = {
 
 let flameU = null, flame = null, bulbsI = null, hands = [], wallHands = [], pend = null, scene = null, bulbCol = [], envKey = "", keyLight = null, dirs = [], shadeU = null;
 const cv = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-function flameTexture() {
-  return cv(480, 540, (g) => {
-    g.scale(2, 2); g.translate(-225, -170);
-    const path = (p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 6) g.bezierCurveTo(...p.slice(i, i + 6)); g.closePath(); };
-    const layer = (p, top, bot, y0, y1, glow, blur) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, top); f.addColorStop(1, bot); g.fillStyle = f; g.shadowColor = glow; g.shadowBlur = blur; path(p); g.fill(); };
-    layer([345, 428, 298, 428, 262, 400, 266, 356, 268, 330, 291, 318, 287, 286, 304, 298, 308, 312, 311, 330, 332, 304, 316, 266, 348, 226, 350, 264, 386, 284, 383, 324, 393, 314, 399, 302, 399, 282, 414, 308, 429, 328, 426, 362, 424, 402, 392, 428, 345, 428], "#ee7c26", "#ff9a30", 226, 428, "rgba(255,120,30,.9)", 26);
-    layer([345, 427, 310, 427, 288, 404, 293, 374, 296, 354, 312, 350, 310, 326, 324, 338, 324, 346, 327, 354, 338, 336, 332, 306, 349, 280, 351, 308, 371, 322, 368, 352, 376, 344, 379, 336, 379, 324, 390, 344, 402, 356, 399, 378, 396, 404, 380, 427, 345, 427], "#ffab37", "#ffc44c", 280, 427, "rgba(255,180,60,.9)", 14);
-    layer([346, 426, 318, 426, 303, 406, 308, 386, 311, 374, 322, 370, 321, 354, 331, 362, 332, 368, 334, 374, 342, 360, 338, 340, 348, 320, 350, 340, 364, 352, 361, 374, 367, 368, 369, 362, 369, 354, 378, 368, 387, 376, 384, 392, 381, 410, 370, 426, 346, 426], "#ffdf6e", "#fff3b4", 320, 420, "rgba(255,240,160,1)", 16);
-  });
-}
+/* 爐火：三層火舌（外橘、中黃、白芯）用雜訊一直往上飄，邊緣柔柔的像軟膠；底下一床會呼吸的炭火 */
+const FIRE_NOISE = `float fh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(fh(i), fh(i + vec2(1., 0.)), f.x), mix(fh(i + vec2(0., 1.)), fh(i + vec2(1., 1.)), f.x), f.y); }
+float fbm(vec2 p){ return .55 * fn(p) + .3 * fn(p * 2.03 + 1.7) + .15 * fn(p * 4.01 + 4.1); }`;
 const basis = (m, s) => { const x = V(m[0]).normalize(), y = V(m[1]).normalize(), z = V(m[2]).normalize(); return new THREE.Matrix4().makeBasis(x, y, z).scale(new THREE.Vector3(s, s, s)).setPosition(V(m[3])); };
 const handGeo = (l, w) => { const g = new THREE.CapsuleGeometry(w, l, 3, 8); g.translate(0, l / 2, 0); g.scale(1, 1, 0.5); return g; };
 
@@ -248,16 +242,39 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
     const o = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.57), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 })); o.applyMatrix4(basis(g, 1)); scene.add(o); }
   // 爐火
   flame = null; if (J.fire) { const fp = V(J.fire); U.fireP.value.copy(fp).add(new THREE.Vector3(0.15, 0.35, 0));
-  flameU = { t: { value: 0 }, m: { value: flameU ? flameU.m.value : flameTexture() } };
-  flame = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.81), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: flameU,
+  flameU = { t: { value: 0 } }; const SWZ = look().tf ? "c.bgra" : "c";
+  flame = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.95), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: flameU,
     vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader: `varying vec2 u; uniform float t; uniform sampler2D m;
-    void main(){ float y=max(0.,u.y-.06), k=y*y; vec2 q=u;
-      q.x+=k*(.075*sin(t*3.0-u.y*6.)+.035*sin(t*6.1-u.y*11.+u.x*5.)); q.y=.045+(u.y-.045)*(1.+.055*sin(t*4.3+u.x*7.)+.03*sin(t*8.3+u.x*13.));
-      vec4 c=texture2D(m,clamp(q,0.,1.)); c.a*=smoothstep(0.,.04,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));
-      for(int i=0;i<4;i++){ float f=float(i), z=fract(t*(.2+.05*f)+f*.27+.45); vec2 e=vec2(.22+.17*f+.03*sin(t*2.+f*2.),.52+.44*z)-u; float a=smoothstep(.022,.010,abs(e.x)*1.7+abs(e.y)*.85)*sin(z*3.1416); c=mix(c,vec4(1.,.36,.06,1.),a); }
-      gl_FragColor=${look().tf ? "c.bgra" : "c"};\n#include <colorspace_fragment>\n}` }));
-  flame.position.copy(fp).add(new THREE.Vector3(0.22, 0.40, 0)); flame.rotation.order = "YXZ"; flame.raycast = () => {}; flame.renderOrder = 4; scene.add(flame);
+    fragmentShader: `varying vec2 u; uniform float t; ${FIRE_NOISE}
+    float tongue(float x, float h, float top, float r, float sw, float n, float k){ float y = h / top; if (y > 1.) return 9.;
+      float w = y < .24 ? r * sqrt(max(0., 1. - pow((.24 - y) / .26, 2.))) : r * pow((1. - y) / .76, .8);
+      return abs(x - sw) / max(w, .001) + (n - .5) * k * y; }
+    void main(){ float x = (u.x - .5) * 2., h = (u.y - .05) / .93;
+      float sw = .11 * h * h * sin(t * 2.3 + h * 3.) + .05 * h * sin(t * 5.3 + h * 8.);
+      float n = fbm(vec2(x * 1.7, h * 2.4 - t * 2.1)), n2 = fbm(vec2(x * 2.6 + 3., h * 3.2 - t * 2.9));
+      float pulse = 1. + .06 * sin(t * 7.) + .04 * sin(t * 13.1);
+      float s2 = .06 * h * sin(t * 3.1 + 1.3 + h * 5.), s3 = .06 * h * sin(t * 2.7 + 4.1 + h * 6.);
+      float dO = min(tongue(x, h, .82 * pulse, .44, sw, n, 1.1), min(tongue(x + .33, h, .56 + .07 * sin(t * 3.7), .31, s2 - .05 * h, n, 1.), tongue(x - .35, h, .6 + .07 * sin(t * 4.3 + 2.), .31, s3 + .05 * h, n, 1.)));
+      float dM = min(tongue(x, h, .6 * pulse, .33, sw * .8, n2, .9), min(tongue(x + .22, h, .38, .2, s2, n2, .8), tongue(x - .24, h, .41, .2, s3, n2, .8)));
+      float dC = tongue(x, h, .38 + .04 * sin(t * 6.), .21, sw * .6, n2, .8);
+      float mO = 1. - smoothstep(.84, 1.02, dO), mM = 1. - smoothstep(.78, .98, dM), mC = 1. - smoothstep(.66, .92, dC);
+      vec3 col = mix(vec3(1., .5, .14), vec3(.88, .24, .08), smoothstep(.35, 1., h));
+      col = mix(col, mix(vec3(1., .72, .22), vec3(1., .6, .18), h), mM); col = mix(col, vec3(1., .95, .7), mC);
+      col *= 1. + .12 * (n - .5);
+      float halo = .3 * exp(-2.6 * max(0., dO - 1.)) * (1. - smoothstep(.2, 1., h)) * step(0., h + .05);
+      float a = max(mO, halo); vec4 c = vec4(pow(mix(vec3(1., .55, .2), col, mO), vec3(2.2)), a);
+      c.a *= smoothstep(0., .05, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)));
+      gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}` }));
+  flame.position.copy(fp).add(new THREE.Vector3(0.22, 0.47, 0)); flame.rotation.order = "YXZ"; flame.raycast = () => {}; flame.renderOrder = 4; flame.name = "flame"; scene.add(flame);
+  // 炭火：平放在爐底，紅橘色慢慢明滅，木頭會擋住它
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: flameU,
+    vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader: `varying vec2 u; uniform float t; ${FIRE_NOISE}
+    void main(){ vec2 q = (u - .5) * 2.; float r = length(q * vec2(1., 1.15)), n = fbm(u * 7. + vec2(t * .25, -t * .18)), m = 1. - smoothstep(.45, 1., r);
+      float g = smoothstep(.35, .85, n) * (.75 + .25 * sin(t * 1.7 + n * 9.));
+      vec3 col = mix(vec3(.55, .1, .03), vec3(1., .5, .14), g) + vec3(1., .78, .35) * pow(g, 3.) * .8;
+      vec4 c = vec4(pow(col, vec3(2.2)) * m * (.7 + .5 * g) * 1.4, 1.); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}` }));
+  bed.rotation.x = -Math.PI / 2; bed.position.copy(fp).add(new THREE.Vector3(0.26, 0.012, 0)); bed.raycast = () => {}; bed.renderOrder = 3; scene.add(bed);
   } else U.fireP.value.set(0, -50, 0);
   // 牆上的燈串
   { const P = bulbs(), line = [], run = (ax, az, bx, bz, n) => { for (let k = 0; k < n; k++) for (let j = 0; j <= 8; j++) { const t = (k + j / 8) / n, u = j / 8, p = new THREE.Vector3(ax + (bx - ax) * t, 3.10 - 0.24 * 4 * u * (1 - u), az + (bz - az) * t); line.push(p); } };
