@@ -2,9 +2,9 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, armPose, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261228x"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261228x";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228x";
+import { makeChar, armPose, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261228y"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261228y";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228y";
 
 // 寵物在家的動作，每 6 秒換一個；在窩裡就睡覺
 const PET_HOME = ["idle", "wag", "look", "idle", "love", "wink"], PET_REST = ["sleep", "sleep", "yawn", "sleep", "sleep", "sleep"];
@@ -799,7 +799,6 @@ function buildRoom() {
   selBox.rotation.x = -Math.PI / 2; selBox.position.y = 0.035; selBox.renderOrder = 2; selBox.visible = false; scene.add(selBox);
 }
 function buildWalls() {
-  winPane = null;
   if (roomG) scene.remove(roomG);
   roomG = new THREE.Group(); scene.add(roomG);
   const F = FLOORS[state.floor] || FLOORS[0];
@@ -855,21 +854,10 @@ function buildWalls() {
   // 二樓房間不鎖、沒有房門：上樓就直接在房間裡
   if (state.floor !== 0) { doorG.parent.remove(doorG); doorG = null; }
   // 窗戶：走廊沒有窗；房間的窗在右邊（門在中間）
-  winPane = null; if (state.floor === 1 && state.hall) return;
+  if (state.floor === 1 && state.hall) return;
   const win = new THREE.Group(); win.position.set(state.floor === 1 ? 1.75 : 0.6, 0.95, -D / 2 + 0.01); backG.add(win);
   box(0.9, 0.7, 0.03, "#fffaf2", 0, 0, 0, win); box(0.8, 0.6, 0.035, winMat, 0, 0, 0.002, win);
-  if (!winRT) winRT = new THREE.WebGLRenderTarget(384, 288, { samples: 4 });
-  winPane = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), new THREE.MeshBasicMaterial({ map: winRT.texture, toneMapped: false })); winPane.position.z = 0.0205; win.add(winPane); winNext = 0;
   box(0.03, 0.6, 0.04, "#fffaf2", 0, 0, 0.004, win); box(0.8, 0.03, 0.04, "#fffaf2", 0, 0, 0.004, win);
-}
-/* ===== 窗外：從窗前 1.5 公尺往外看，看到的是房子外面真正的院子、雲和天空，大小跟房間一致 ===== */
-let winRT = null, winPane = null, winCam = null, winNext = 0;
-const winP = new THREE.Vector3();
-function renderWin(s) {
-  if (!winPane || s < winNext || !backG || !backG.visible) return; winNext = s + 0.2;
-  const d = 1.5; if (!winCam) winCam = new THREE.PerspectiveCamera(2 * Math.atan(0.3 / d) * 180 / Math.PI, 0.8 / 0.6, d + 0.14, 60);
-  winPane.getWorldPosition(winP); winCam.position.set(winP.x, winP.y, winP.z + d); winCam.lookAt(winP.x, state.floor === 0 ? winP.y - 0.75 : winP.y, winP.z - 6);   // 一樓稍微往下看，看得到院子的草地 winCam.updateMatrixWorld();
-  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(winRT); renderer.render(scene, winCam); renderer.setRenderTarget(rt);
 }
 /* ===== 窗外天色：跟著真實時間（日出、白天、黃昏、晚上）變 ===== */
 const cloudMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 0.3, roughness: 0.9 });
@@ -1249,7 +1237,6 @@ function frame() {
   animPerson(guestSt, dt, s, false);
   // 方格只在擺設、移動家具時出現
   gridLines.visible = state.edit;
-  renderWin(s);
   renderer.render(scene, camera);
   // 樓梯上的上下樓按鈕跟著樓梯走；擺設時收起來
   const busy = state.edit || [ownerSt, guestSt].some((p) => p && p.climb);
