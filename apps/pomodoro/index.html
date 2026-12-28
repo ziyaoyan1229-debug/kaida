@@ -603,6 +603,7 @@
   /* 左上角 logo＝個人設定按鈕：番茄背景上站著自己的角色 */
   .hero .me-chip { order: -1; flex: none; width: 60px; height: 60px; border-radius: 14px; border: 0; padding: 0; overflow: hidden; background: #7A1A0C url(logo-bg.svg) center / cover no-repeat; box-shadow: 0 2px 6px rgba(60, 30, 10, .18); }
   .hero .me-chip svg { width: 100%; height: 100%; display: block; }
+  .hero .me-chip { position: relative; } .hero .me-chip canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; } .hero .me-chip canvas.on { visibility: visible; } .hero .me-chip:has(canvas.on) svg { visibility: hidden; }
   .me-chip .nm { display: none; }
   .hero .me-chip[aria-selected="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
   @media (max-width: 440px) { .hero .me-chip { width: 50px; height: 50px; border-radius: 12px; } }
@@ -935,14 +936,14 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261228d"></script>
-<script src="net.js?v=20261228d"></script>
-<script src="music.js?v=20261228d"></script>
-<script type="module" src="scene3d.js?v=20261228d" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261228d"></script>
-<script type="module" src="portrait.js?v=20261228d"></script>
-<script src="books.js?v=20261228d"></script>
-<script type="module" src="account.js?v=20261228d"></script>
+<script src="scene.js?v=20261228e"></script>
+<script src="net.js?v=20261228e"></script>
+<script src="music.js?v=20261228e"></script>
+<script type="module" src="scene3d.js?v=20261228e" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261228e"></script>
+<script type="module" src="portrait.js?v=20261228e"></script>
+<script src="books.js?v=20261228e"></script>
+<script type="module" src="account.js?v=20261228e"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -2710,11 +2711,15 @@
   }
 
   /* ===== 個人設定（最上面的小角色） ===== */
+  var chipT = 0, chipPlay = null;
   function renderChip() {
     var el = document.getElementById("tab-char");
     // 左上角的 logo 就是個人設定：番茄背景 + 自己的角色
     // 只畫角色本人，不放寵物
-    el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(myLook(), true, "") + '</svg>';
+    var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
+    el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
+    // 先放照片，表情和動作拍好了再換上去
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261228e").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }
