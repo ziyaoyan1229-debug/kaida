@@ -2,8 +2,12 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, makePet, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt, petCelebrate, celebK, petYay, petJoy, petSad } from "./scene3d.js?v=20261228r15"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261228r15";
+import { makeChar, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261228r16"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261228r16";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r16";
+
+// 寵物在家的動作，每 6 秒換一個；在窩裡就睡覺
+const PET_HOME = ["idle", "wag", "look", "idle", "love", "wink"], PET_REST = ["sleep", "sleep", "yawn", "sleep", "sleep", "sleep"];
 
 /* ===== 軟膠玩具風的材質 =====
    家具可以搬，不能先烘光：靠近地板的地方用算的壓暗一點，底下再墊一片柔和的影子；木頭色的零件加上順著長邊的木紋 */
@@ -928,7 +932,7 @@ function person(look) {
   const c = makeChar(look || {}, LIGHT); c.shade = blob(0.34, 0.3); c.root.add(c.shade);
   c.root.rotation.order = "YXZ";
   scene.add(c.root);
-  const pt = look && look.pet ? makePet(look.pet, look.ps, look.pm) : null;
+  const pt = look && look.pet ? makePet(look.pet, look.ps, look.pm, { E: LIGHT }) : null;
   if (pt) { pt.add(blob(0.2, 0.22)); scene.add(pt); }
   return { c, pet: pt, pos: new THREE.Vector3(), path: [], ry: 0, act: "", item: -1, spot: null, idle: 0, petBed: null };
 }
@@ -1195,9 +1199,9 @@ function animPerson(st, dt, s, wander) {
     if (mv) P.rotation.y = Math.atan2(tx - P.position.x, tz - P.position.z); else if (!st.petBed) P.rotation.y = rot;
     // 在家讀完一整輪：寵物跳起來慶祝（在窩裡的也一樣）
     const cel = celebK(0);
-    petJoy(P, cel >= 0); petSad(P, s, cel < 0 && P.userData.pm === "sad");
+    petAct(P, s, dt, cel >= 0 ? "yay" : P.userData.pm === "sad" ? "sad" : mv ? "follow" : (st.petBed ? PET_REST : PET_HOME)[Math.floor(s / 6) % 6]);
     if (cel >= 0) { const r = petYay(P, cel, s); P.position.y = ty + r.y; if (P.userData.celBase == null) P.userData.celBase = P.rotation.y; if (!mv) P.rotation.y = (st.petBed ? P.userData.celBase : rot) + r.spin; P.rotation.x = r.rx; P.rotation.z = r.rz; }
-    else { P.userData.celBase = null; P.rotation.x = 0; P.rotation.z = 0; if (P.userData.burst) P.userData.burst.visible = false; if (P.userData.tail && P.userData.pm !== "sad") P.userData.tail.rotation.z = Math.sin(s * (st.petBed ? 1 : 6)) * (st.petBed ? 0.15 : 0.5); }
+    else { P.userData.celBase = null; P.rotation.x = 0; P.rotation.z = 0; if (P.userData.burst) P.userData.burst.visible = false; }
   }
 }
 // 點地板的漣漪：兩圈往外擴散、慢慢變淡，表示要走到這裡

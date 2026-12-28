@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>寵物預覽</title>
+<style>
+  :root { --paper: #f3ecdf; --ink: #2b2620; --muted: #7a7062; --line: #ddd2bf; }
+  * { box-sizing: border-box; } body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; padding: max(14px, env(safe-area-inset-top)) 16px 40px; }
+  main { max-width: 460px; margin: 0 auto; } h1 { font: 700 24px/1.2 "Noto Serif TC", "Songti TC", serif; margin: 0 0 10px; }
+  .lab { font-size: 13px; color: var(--muted); margin: 18px 0 8px; }
+  .card { background: radial-gradient(circle at 50% 38%, #f8e6c8, #e6cca4); border-radius: 22px; overflow: hidden; } canvas { display: block; width: 100%; }
+  #big { aspect-ratio: 1.15; } #all { aspect-ratio: 1.2; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; } button, a.go { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fffaf1; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; } button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  a.go { display: flex; align-items: center; justify-content: center; margin-top: 22px; text-decoration: none; background: #c8472f; border-color: #c8472f; color: #fff; font-weight: 600; }
+  #wait { text-align: center; color: var(--muted); font-size: 14px; margin: 8px 0 0; } #wait:empty { display: none; }
+</style></head><body><main>
+  <h1>寵物新樣子</h1>
+  <div class="card"><canvas id="big"></canvas></div><p id="wait">正在準備…</p>
+  <p class="lab">點一個表情或動作</p><div class="row" id="acts"></div>
+  <p class="lab">換一隻</p><div class="row" id="kinds"></div>
+  <p class="lab">成長階段</p><div class="row" id="stages"></div>
+  <p class="lab">十一種放在一起看</p><div class="card"><canvas id="all"></canvas></div>
+  <a class="go" href="index.html">進房間看看</a>
+</main>
+<script src="scene.js?v=20261228r16"></script>
+<script type="module">
+import * as THREE from "./vendor/three.module.min.js"; import V7 from "./vinyl.js?v=20261228r16"; import "./scene3d.js?v=20261228r16"; import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r16"; import { blob } from "./home3d.js?v=20261228r16";
+const KINDS = [["cat", "小貓"], ["blackcat", "小黑貓"], ["calico", "三花貓"], ["shiba", "柴犬"], ["corgi", "柯基"], ["poodle", "貴賓"], ["bunny", "小白兔"], ["fox", "狐狸"], ["hamster", "倉鼠"], ["chick", "小雞"], ["panda", "熊貓"]];
+const ACTS = [["", "自動輪流"], ["idle", "平常"], ["glad", "開心"], ["love", "撒嬌"], ["hop", "跳跳"], ["look", "好奇"], ["wow", "嚇一跳"], ["wink", "眨單眼"], ["beg", "討摸摸"], ["yawn", "打哈欠"], ["sleep", "睡覺"], ["sad", "難過"], ["yay", "專注完成的慶祝"]], AUTO = ["idle", "glad", "love", "hop", "look", "wink", "yawn", "sleep", "sad", "yay"];
+const $ = (i) => document.getElementById(i), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.outputColorSpace = THREE.SRGBColorSpace;
+const mk = (r) => { const s = new THREE.Scene(), E = V7.newEnv(); V7.stage(E, R, s, { key: [-0.5, 0.75, 0.75], r }); return { s, E }; }, A = mk(1.6), B = mk(2.2), cam = new THREE.PerspectiveCamera(14, 1, 1, 60);
+let kind = "cat", act = "", ps = 2, one = null, all = [], at = 0, wait = 0;
+const born = (S, k, p) => { const g = makePet(k, p, "", { E: S.E }); g.add(blob(0.2, 0.2)); S.s.add(g); return g; };
+function pick() { if (one) A.s.remove(one); one = born(A, kind, ps); one.userData.seed = 1; mark(); }
+function herd() { all.forEach((g) => B.s.remove(g)); all = KINDS.map(([k], i) => { const g = born(B, k, ps), r = i < 4 ? 0 : i < 8 ? 1 : 2, n = [4, 4, 3][r], c = i - [0, 4, 8][r]; g.userData.seed = i; g.userData.home = [(c - (n - 1) / 2) * 0.46 + (r === 1 ? 0.0 : 0), 0, (r - 1) * 0.74]; g.position.set(...g.userData.home); return g; }); }
+function mark() { document.querySelectorAll("[data-a]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.a === act)); document.querySelectorAll("[data-k]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === kind)); document.querySelectorAll("[data-p]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.p === ps)); }
+function play(P, s, dt, a, yaw) { let y = 0, ry = yaw, rx = 0, rz = 0; if (a === "yay") { const k = celebK(0); if (k >= 0) { const r = petYay(P, k, s); y = r.y; ry += r.spin; rx = r.rx; rz = r.rz; } } else if (P.userData.burst) P.userData.burst.visible = false; if (a === "hop") y = Math.max(0, Math.sin(s * 7)) * 0.12; P.position.y = y; P.rotation.set(rx, ry, rz); petAct(P, s, dt, a); }
+function draw(cv, S, y, h, pitch) { const w = cv.width, n = cv.height; R.setSize(w, n, false); const d = h / 2 / Math.tan(cam.fov * Math.PI / 360); cam.aspect = w / n; cam.position.set(0, y + Math.sin(pitch) * d, Math.cos(pitch) * d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix(); R.render(S.s, cam); const g = cv.getContext("2d"); g.clearRect(0, 0, w, n); g.drawImage(R.domElement, 0, 0); }
+let last = 0, seen = "", odd = 0;
+function step(t) {
+  const s = t / 1000, dt = Math.min(0.1, s - last); last = s; const a = act || AUTO[Math.floor((s - at) / 4.4) % AUTO.length]; if (a !== seen || (a === "yay" && celebK(0) < 0)) { if (a === "yay") petCelebrate(25); seen = a; }
+  play(one, s, dt, a, -0.3); const h = [0.42, 0.52, 0.62][ps] * (a === "yay" ? 1.35 : 1); draw($("big"), A, h * 0.42, h, 0.13);
+  if (++odd % 2) { all.forEach((P) => play(P, s, dt * 2, a, -0.25)); draw($("all"), B, 0.22, 1.66, 0.62); }
+}
+function loop(t) { step(t); if (!window.__hold) requestAnimationFrame(loop); }
+$("acts").innerHTML = ACTS.map(([k, n]) => `<button type="button" data-a="${k}">${n}</button>`).join(""); $("kinds").innerHTML = KINDS.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join(""); $("stages").innerHTML = ["幼年", "少年", "成年"].map((n, i) => `<button type="button" data-p="${i}">${n}</button>`).join("");
+document.addEventListener("click", (e) => { const a = e.target.closest("[data-a]"), k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (a) { act = a.dataset.a; at = last; seen = ""; mark(); } if (k) { kind = k.dataset.k; pick(); } if (p) { ps = +p.dataset.p; pick(); herd(); } });
+[["big", 1.15], ["all", 1.2]].forEach(([i, r]) => { const c = $(i), w = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1)); c.width = w; c.height = Math.round(w / r); });
+pick(); herd(); $("wait").textContent = ""; window.__step = step; window.__set = (o) => { if ("act" in o) { act = o.act; seen = ""; } if (o.kind) kind = o.kind; if ("ps" in o) ps = o.ps; pick(); herd(); }; requestAnimationFrame(loop);
+</script></body></html>

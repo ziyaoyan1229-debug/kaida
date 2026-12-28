@@ -1,9 +1,10 @@
 /* 角色和寵物的大頭照：用同一套 3D 公仔拍成圖片，給商店、個人卡、好友頭像、首頁的小讀者用。
    scene.js 的 KaidaScene.shots 記下畫面上需要哪些照片，這裡一張一張拍好再貼回去；一陣子沒人用就把 3D 畫布收掉省記憶體 */
 import * as THREE from "./vendor/three.module.min.js";
-import V7 from "./vinyl.js?v=20261228r15";
-import { makeChar, makePet } from "./scene3d.js?v=20261228r15";
-import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r15";
+import V7 from "./vinyl.js?v=20261228r16";
+import { makeChar } from "./scene3d.js?v=20261228r16";
+import { makePet } from "./pets.js?v=20261228r16";
+import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r16";
 
 const SHOTS = window.KaidaScene.shots, KEEP = 220, IDLE = 25000;
 let R = null, scene, cam, light, stage, prev = null, busy = false, idleT = 0;
@@ -29,6 +30,8 @@ function borrow(o) {
 function aim(y, h, pitch, w2h) {
   const d = h / 2 / Math.tan(cam.fov * Math.PI / 360); cam.aspect = w2h || 1; cam.position.set(0, y + Math.sin(pitch) * d, Math.cos(pitch) * d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
 }
+/* 拍照用的寵物 */
+function critter(kind, ps, pm) { const p = makePet(kind, ps, pm, { E: light }); p.traverse((o) => { if (o.isMesh) borrow(o); }); p.add(blob(0.2, 0.2)); return p; }
 function person(look, yaw, noShadow) {
   const c = makeChar(Object.assign({}, look, { pet: "" }), light); c.root.rotation.y = yaw; c.root.traverse((o) => { if (o.isMesh) borrow(o); });
   c.arms[0].rotation.z = -0.2; c.arms[1].rotation.z = 0.2; if (!noShadow) c.root.add(blob(0.36, 0.3)); return c;
@@ -36,10 +39,10 @@ function person(look, yaw, noShadow) {
 const POSE = {
   char(g, s) {
     const c = person(s.look, s.yaw || -0.22); g.add(c.root);
-    if (s.look.pet) { const p = makePet(s.look.pet, s.look.ps, s.look.pm); p.position.set(0.52, 0, 0.12); p.rotation.y = -0.35; p.add(blob(0.2, 0.2)); g.add(p); }
+    if (s.look.pet) { const p = critter(s.look.pet, s.look.ps, s.look.pm); p.position.set(0.52, 0, 0.12); p.rotation.y = -0.35; g.add(p); }
     aim(0.84, 2.0, 0.07); return [360, 360];
   },
-  pet(g, s) { const p = makePet(s.kind, s.ps, s.pm); p.rotation.y = -0.4; p.add(blob(0.2, 0.2)); g.add(p); aim(0.24, 0.6, 0.12); return [240, 240]; },
+  pet(g, s) { const p = critter(s.kind, s.ps, s.pm); p.rotation.y = -0.4; g.add(p); aim(0.24, 0.6, 0.12); return [240, 240]; },
   desk(g, s) { deskScene(g, s); aim(0.86, 1.62, 0.13, 112 / 82); return [672, 492]; }
 };
 /* 首頁：一個人坐在書桌前看書、寫字、打電腦或畫畫，桌上左右各放一樣東西 */
@@ -68,7 +71,7 @@ function deskScene(g, s) {
   box(1.5, 0.06, 0.62, "#a5713f", 0, TOP - 0.03, 0.04, g); box(1.36, TOP - 0.06, 0.05, "#8a5a38", 0, (TOP - 0.06) / 2, 0.24, g); [-1, 1].forEach((k) => box(0.07, TOP - 0.06, 0.5, "#8a5a38", k * 0.66, (TOP - 0.06) / 2, 0.02, g));
   at(ACT[s.act], 0, 0.08); at(DECO[s.l], -0.55, 0.06); at(DECO[s.r], 0.55, 0.08);
   const sh = blob(1.4, 0.55); g.add(sh);
-  if (s.pet) { const p = makePet(s.pet, 2); p.position.set(s.side * 0.62, 0, 0.48); p.rotation.y = -s.side * 0.35; p.scale.multiplyScalar(0.92); p.add(blob(0.2, 0.2)); g.add(p); }
+  if (s.pet) { const p = critter(s.pet, 2); p.position.set(s.side * 0.62, 0, 0.48); p.rotation.y = -s.side * 0.35; p.scale.multiplyScalar(0.92); g.add(p); }
 }
 
 function shoot(spec) {
