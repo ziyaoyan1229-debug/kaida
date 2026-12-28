@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228y";
-import { SIGNS } from "./signs.js?v=20261228y";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228y";
-import OUTSIDE from "./outside.js?v=20261228y";
+import V7 from "./vinyl.js?v=20261229a";
+import { SIGNS } from "./signs.js?v=20261229a";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261229a";
+import OUTSIDE from "./outside.js?v=20261229a";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -727,8 +727,9 @@ const LAYOUTS = {
     hide: ["tv", "sofa", "bean", "cafeT", "board", "lamp"],
     poses: { love: "sitmug", arm: "sitmug" },
     seats: [
-      { x: -1.4, z: -1.2, ry: PI }, { x: 0.2, z: -1.2, ry: PI }, { x: 1.8, z: -1.2, ry: PI },
-      { x: -0.6, z: 1.4, ry: PI }, { x: 1.0, z: 1.4, ry: PI }, { x: 2.6, z: 1.4, ry: PI }
+      // 錯落擺放，大家都面向鏡頭
+      { x: -1.6, z: -1.45, ry: 0.3 }, { x: 0.65, z: -1.75, ry: 0.8 }, { x: 2.95, z: -1.05, ry: 0.5 },
+      { x: -0.95, z: 0.95, ry: 0.9 }, { x: 1.45, z: 0.75, ry: 0.4 }, { x: 3.6, z: 1.55, ry: 0.75 }
     ],
     obst: [[4.6, 2.9, 6.2, 3.9]],
     spots: [
@@ -745,13 +746,13 @@ const RICH = {
   cafe: {
     // 大吧檯、三張高腳椅、蛋糕架和盆栽、衣帽架、報紙架
     obst: [[6.25, 0.3, 6.95, 1.7], [-4.6, 4.9, -4.0, 5.5], [-4.75, 5.6, -4.05, 6.3],
-      [4.25, -2.6, 7.5, -1.9], [4.75, -1.8, 5.15, -1.45], [5.65, -1.8, 6.05, -1.45], [6.55, -1.8, 6.95, -1.45], [6.8, 5.0, 7.6, 7.0], [6.2, 6.35, 6.7, 6.85], [-4.75, 4.55, -4.15, 5.15], [0.25, 4.6, 1.75, 6.1], [2.8, 4.8, 4.3, 6.3]],
+      [4.25, -2.6, 7.5, -1.9], [4.75, -1.8, 5.15, -1.45], [5.65, -1.8, 6.05, -1.45], [6.55, -1.8, 6.95, -1.45], [6.8, 5.0, 7.6, 7.0], [6.2, 6.35, 6.7, 6.85], [-4.75, 4.55, -4.15, 5.15], [0.6, 4.95, 1.4, 5.75], [3.15, 5.15, 3.95, 5.95]],
     spots: [{ x: 5.75, z: 1.0, ry: R90, pose: "snack" }, { x: 5.4, z: -1.2, ry: PI, pose: "mug" }, { x: 6.3, z: -1.2, ry: PI, pose: "mug" }, ...cafeChairs(1.0, 5.35), ...cafeChairs(3.55, 5.55)]
   },
   library: {
     // 兩排矮書架、閱讀長桌和兩張椅子、地球儀、還書車、書梯
     obst: [[-4.75, 0.7, -4.15, 1.7], [-4.75, 2.3, -4.25, 2.9], [5.5, 4.1, 6.3, 4.7], [6.5, -3.2, 7.0, -2.7],
-      [0.3, 4.25, 3.4, 4.85], [0.3, 5.75, 3.4, 6.35], [5.0, 5.9, 6.9, 6.8], [5.25, 5.5, 5.75, 5.95], [6.15, 5.5, 6.65, 5.95], [-1.45, 5.6, -0.95, 6.1], [-3.75, 6.05, -2.65, 6.55], [-5, -1.3, -4.5, -0.6]],
+      [0.3, 4.25, 3.4, 4.85], [0.3, 5.75, 3.4, 6.35], [5.05, 5.95, 6.85, 6.75], [-1.45, 5.6, -0.95, 6.1], [-3.75, 6.05, -2.65, 6.55], [-5, -1.3, -4.5, -0.6]],
     spots: [{ x: 5.9, z: 5.1, ry: PI, pose: "book" }, { x: -3.8, z: 1.2, ry: -R90, pose: "book" },
       { x: 1.2, z: 5.3, ry: PI, pose: "book" }, { x: 2.6, z: 5.3, ry: 0, pose: "book" }, { x: 5.5, z: 5.73, ry: 0, pose: "sitbook", seat: 0.5, in: true }, { x: 6.4, z: 5.73, ry: 0, pose: "sitbook", seat: 0.5, in: true }, { x: -1.2, z: 5.2, ry: 0, pose: "gaze" }]
   },
@@ -804,7 +805,7 @@ const RICH = {
   lodge: {
     // 矮桌和兩張單人沙發、滑雪板架、雪橇、靴子墊、柴架
     obst: [[6.3, -1.2, 7.0, 0.2], [-4.3, 4.8, -3.3, 5.8], [6.3, 4.4, 7.0, 5.4], [-4.75, -0.2, -4.2, 0.5],
-      [0.5, 4.95, 1.5, 5.95], [-0.6, 4.6, 0.45, 5.9], [1.55, 4.6, 2.6, 5.9], [7.0, 0.85, 7.6, 2.55], [3.6, 5.8, 4.6, 6.9], [-2.0, 6.2, -1.05, 6.7], [-3.6, 6.2, -2.6, 6.7]],
+      [0.6, 5.0, 1.4, 5.9], [-0.55, 4.75, 0.3, 5.65], [1.7, 4.75, 2.55, 5.65], [7.0, 0.85, 7.6, 2.55], [3.6, 5.8, 4.6, 6.9], [-2.0, 6.2, -1.05, 6.7], [-3.6, 6.2, -2.6, 6.7]],
     spots: [{ x: -3.0, z: 5.3, ry: -1.6, pose: "gaze" }, { x: 5.85, z: -0.5, ry: R90, pose: "stand" },
       { x: -0.1, z: 5.15, ry: 1.2, pose: "sitmug", seat: 0.48, in: true }, { x: 2.1, z: 5.15, ry: -1.2, pose: "sitmug", seat: 0.48, in: true }, { x: 6.45, z: 1.7, ry: R90, pose: "stand" }]
   }
@@ -971,12 +972,12 @@ function nearSpot(tp, from) {
   }
   return { x: tp.x, z: tp.z };
 }
-// 坐下和起身：先走到椅子旁邊（沙發走到前面），轉身背對椅子，坐上去，需要的話再轉正；起身倒過來做
+// 坐下和起身：書桌椅子走到旁邊，休息時坐的沙發和椅子走到正前方，轉身背對椅子，坐上去，需要的話再轉正；起身倒過來做
 const SIT_SET = { sofa: 1, sitmug: 1, sitbook: 1, lounge: 1, tea: 1, zen: 1 };
 function seatRec(o, chair) {
-  const p = o.pose, soft = !chair && (p === "sofa" || o.m === "arm" || o.m === "love" || o.m === "sofa" || o.m === "bean"), low = p === "tea" || p === "zen";
+  const p = o.pose, low = p === "tea" || p === "zen", soft = !chair && !low;   // 沙發、單人沙發、搖椅、躺椅：一律從正前方坐下（前面被擋住才從旁邊）
   const y = chair ? 0.44 : low ? 0.17 : p === "lounge" ? 0.34 : o.seat || 0.45, F = [0, 0.35, -0.35, 0.7, -0.7], D = [Math.PI / 2, -Math.PI / 2, 1.1, -1.1, 2.1, -2.1], B = [Math.PI, 2.6, -2.6];
-  for (const [set, ds] of soft || p === "zen" ? [[F, [0.55, 0.65, 0.78]], [D, [0.6, 0.75]]] : low ? [[B, [0.5, 0.6]], [D, [0.5, 0.65]]] : [[D, [0.46, 0.56, 0.68]], [F, [0.6, 0.8]]])
+  for (const [set, ds] of soft || p === "zen" ? [[F, THEME === "home" ? [0.55, 0.65, 0.78] : [0.45, 0.55, 0.65, 0.78]], [D, [0.6, 0.75]]] : low ? [[B, [0.5, 0.6]], [D, [0.5, 0.65]]] : [[D, [0.46, 0.56, 0.68]], [F, [0.6, 0.8]]])
     for (const d of ds) for (const a of set) { const x = o.x + Math.sin(o.ry + a) * d, z = o.z + Math.cos(o.ry + a) * d; if (free(...cellOf(x, z))) return { S: { x: o.x, z: o.z }, A: { x, z }, fa: low ? o.ry : o.ry + a, ry: o.ry, y, turn: low ? 0 : Math.abs(a) }; }
   return null;
 }
