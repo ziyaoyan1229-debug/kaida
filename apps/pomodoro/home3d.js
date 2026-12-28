@@ -2,8 +2,8 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, makePet, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt, petCelebrate, celebK, petYay, petJoy, petSad } from "./scene3d.js?v=20261228g"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261228g";
+import { makeChar, makePet, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt, petCelebrate, celebK, petYay, petJoy, petSad } from "./scene3d.js?v=20261228h"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261228h";
 
 /* ===== 軟膠玩具風的材質 =====
    家具可以搬，不能先烘光：靠近地板的地方用算的壓暗一點，底下再墊一片柔和的影子；木頭色的零件加上順著長邊的木紋 */

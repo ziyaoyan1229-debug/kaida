@@ -68,6 +68,16 @@
     { id: "blackp", slot: "legs", price: 4, zh: "黑長褲", en: "Black trousers", color: "#2f2d33" },
     { id: "shorts", slot: "legs", price: 3, zh: "短褲", en: "Shorts", color: "#e6d3b3", short: true },
     { id: "skirt", slot: "legs", price: 5, zh: "百褶裙", en: "Pleated skirt", color: "#c8574a", skirt: true },
+    // 鞋子（沒穿的時候女生紅鞋、男生依褲子配色）。3D 公仔換的是鞋子的顏色和質感
+    { id: "sneaker", slot: "feet", price: 3, zh: "白色球鞋", en: "White sneakers", color: "#f3ead8" },
+    { id: "canvas", slot: "feet", price: 3, zh: "藍色帆布鞋", en: "Blue canvas shoes", color: "#5b84c4" },
+    { id: "runner", slot: "feet", price: 4, zh: "綠色運動鞋", en: "Green runners", color: "#5fa06a" },
+    { id: "maryjane", slot: "feet", price: 4, zh: "紅色娃娃鞋", en: "Red Mary Janes", color: "#d2453a" },
+    { id: "loafer", slot: "feet", price: 5, zh: "咖啡皮鞋", en: "Brown loafers", color: "#6e4028" },
+    { id: "oxford", slot: "feet", price: 6, zh: "黑色亮皮鞋", en: "Black dress shoes", color: "#2a2628" },
+    { id: "rainboot", slot: "feet", price: 5, zh: "黃色雨鞋", en: "Yellow rain boots", color: "#f0bf2e" },
+    { id: "slipper", slot: "feet", price: 4, zh: "粉紅毛毛拖鞋", en: "Fuzzy pink slippers", color: "#f4b8c2", pm: [0.95, 0, 0, 1] },
+    { id: "goldshoe", slot: "feet", price: 15, zh: "金色亮片鞋", en: "Gold sparkle shoes", color: "#e8b93a" },
     // 套裝裡的單品（只能買套裝拿到）
     { id: "suit", slot: "top", price: 0, setOnly: true, zh: "西裝外套", en: "Suit jacket", color: "#2f3445", open: "#f8f4ec" },
     { id: "suitp", slot: "legs", price: 0, setOnly: true, zh: "西裝褲", en: "Suit trousers", color: "#2f3445" },
@@ -82,7 +92,7 @@
   ];
   // 商店分類
   var CATS = [
-    { id: "top", slots: ["top"] }, { id: "legs", slots: ["legs"] }, { id: "set", slots: ["set"] }, { id: "style", slots: ["style"] }, { id: "hat", slots: ["hat"] },
+    { id: "top", slots: ["top"] }, { id: "legs", slots: ["legs"] }, { id: "feet", slots: ["feet"] }, { id: "set", slots: ["set"] }, { id: "style", slots: ["style"] }, { id: "hat", slots: ["hat"] },
     { id: "acc", slots: ["face", "neck", "ears", "back"] }, { id: "pet", slots: ["pet"] }
   ];
   // 配飾（臉、脖子、耳朵、背後）可以疊加：同一格用空白分開，例如 "glasses star"；會打架的兩件不能一起戴
@@ -109,7 +119,7 @@
   var BASE = { read: "read", novel: "read", research: "read", homework: "homework", report: "homework", vocab: "homework", journal: "homework", code: "pc", pc: "pc", lesson: "pc", draw: "draw", calligraphy: "draw", music: "music", piano: "piano", sing: "read", craft: "draw" };
 
   /* 預設角色 */
-  function defaultLook() { return { g: "girl", skin: 0, hair: 0, top: "tee-blue", legs: "", style: "", hat: "", face: "", neck: "", ears: "", back: "", pet: "" }; }
+  function defaultLook() { return { g: "girl", skin: 0, hair: 0, top: "tee-blue", legs: "", feet: "", style: "", hat: "", face: "", neck: "", ears: "", back: "", pet: "" }; }
 
   /* ===== 角色 ===== */
   // 以腳底中心為原點，大約 60 高。pose: desk / stand / sofa / mug / snack
@@ -128,7 +138,8 @@
       s += '<rect x="-8" y="-12" width="6.5" height="12" rx="3" fill="' + lc + '"/><rect x="1.5" y="-12" width="6.5" height="12" rx="3" fill="' + lc + '"/>';
       if (pants && pants.short) s += '<rect x="-8.4" y="-13" width="7.3" height="6.5" rx="2" fill="' + pc + '"/><rect x="1.1" y="-13" width="7.3" height="6.5" rx="2" fill="' + pc + '"/>';
       if (pants && pants.skirt) s += '<path d="M-9.5 -15 L-12.5 -5.5 Q0 -3.5 12.5 -5.5 L9.5 -15 Z" fill="' + pc + '"/><path d="M-4 -14 L-5 -5 M0 -14 L0 -4.6 M4 -14 L5 -5" stroke="rgba(0,0,0,.18)" stroke-width=".8"/>';
-      s += '<ellipse cx="-4.8" cy="-0.5" rx="4.5" ry="2.4" fill="#4a3a30"/><ellipse cx="4.8" cy="-0.5" rx="4.5" ry="2.4" fill="#4a3a30"/>';
+      var sh = item(look.feet), sc = sh && sh.slot === "feet" ? sh.color : "#4a3a30";
+      s += '<ellipse cx="-4.8" cy="-0.5" rx="4.5" ry="2.4" fill="' + sc + '"/><ellipse cx="4.8" cy="-0.5" rx="4.5" ry="2.4" fill="' + sc + '"/>';
     }
     var style = look.style || "";
     // 背上的東西（在身體後面）
@@ -696,7 +707,7 @@
   }
   window.addEventListener("kaida3d-fail", function () { shots.fail(); });
   // 只留會影響外觀的欄位，同樣打扮的照片可以共用
-  function pure(look, pet) { var o = {}; ["g", "skin", "hair", "style", "top", "legs", "hat", "face", "neck", "ears", "back"].concat(pet ? ["pet", "ps", "pm"] : []).forEach(function (k) { if (look && look[k] != null && look[k] !== "") o[k] = look[k]; }); return o; }
+  function pure(look, pet) { var o = {}; ["g", "skin", "hair", "style", "top", "legs", "feet", "hat", "face", "neck", "ears", "back"].concat(pet ? ["pet", "ps", "pm"] : []).forEach(function (k) { if (look && look[k] != null && look[k] !== "") o[k] = look[k]; }); return o; }
   function charShot(look, pet, flat, yaw) { return shot(Object.assign({ t: "char", look: pure(look || defaultLook(), pet) }, yaw ? { yaw: yaw } : {}), -43, -79.1, 86, 86, flat); }
 
   function bust(look, still, headPet) {
