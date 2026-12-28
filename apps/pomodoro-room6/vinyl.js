@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228n";
+import GLOW from "./glow.js?v=20261228q";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -29,11 +29,12 @@ const SIZE = { chars: 1.6e6 };
 async function load(progress) { const [f, p] = await Promise.all([grab("chars", progress), grab("pets")]); JC = f.J; RC = f.R; JP = p.J; RP = p.R; }
 /* 換房間：先把新的整間下載、解開，準備好才丟掉舊的，畫面不會空白。同時要了兩間時只留最後一間 */
 let want = "";
-async function enter(theme, classic, progress) {
+async function enter(theme, classic, progress, hold) {   // hold：換上新房間之前再等一下的東西（外景）
   const file = classic ? "home" : theme, name = classic && theme !== "home" ? theme + "+" : theme; want = name; if (room === name) return true;   // 經典佈置：家具位置跟我家書房一樣，只換成主題的顏色
   const f = await grab(file, progress); if (want !== name) return false;
   const b = {}; Object.entries(f.J.img).forEach(([a, m]) => Object.entries(m).forEach(([k, [o, n]]) => { b[a + k] = new Blob([new Uint8Array(f.R.buf, f.R.o + o, n)], { type: "image/jpeg" }); }));
   const t = {}; await Promise.all(Object.keys(b).map(async (k) => { t[k] = await decode(b[k]); })); if (want !== name) { Object.values(t).forEach((x) => x.dispose()); return false; }
+  if (hold) { await hold; if (want !== name) { Object.values(t).forEach((x) => x.dispose()); return false; } }
   drop(); J = f.J; R = f.R; room = name; blobs = b; Object.assign(tex, t); return true;
 }
 function drop() {
