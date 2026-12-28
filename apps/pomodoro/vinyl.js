@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228e";
+import GLOW from "./glow.js?v=20261228sh";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -381,6 +381,8 @@ const TOP = {
   overalls: ["#f6efe2", "ring", "#f6efe2", 4, "#5d86bd", "#f0b83e"], denim: ["#5d84b4", "doll2", "#4d739f", 5, "#ecd9ab"], turtle: ["#45405a", "roll", "#3a364c"], suit: ["#34405e", "doll2", "#2b3550", 6, "#f8f4ec", "#c9382c"], pjtop: ["#b9cbea", "doll2", "#f4f6fb", 1, "#a3b9e2"]
 };
 const LEG = { jeans: "#4f74a8", khaki: "#cdb488", blackp: "#35333c", shorts: "#ead6b2", skirt: "#d8574a", suitp: "#34405e", trackp: "#3f8079", pjp: "#b9cbea" };
+// 鞋子：[顏色, 質感（粗糙度, 亮度, 0, 毛毛）]
+const SHOES = { sneaker: ["#f6efe2"], canvas: ["#5b8ad0"], runner: ["#5fa86a"], maryjane: ["#d2453a", [0.3, 0.4, 0, 0]], loafer: ["#74432a", [0.28, 0.45, 0, 0]], oxford: ["#2c282c", [0.16, 0.65, 0, 0]], rainboot: ["#f2c232", [0.14, 0.55, 0, 0]], slipper: ["#f6bcc6", [0.95, 0, 0, 1]], goldshoe: ["#e8b93a", [0.2, 0.9, 0, 0]] };
 const HATS = { crown: {}, beanie: { 12: "#d8453a", 11: "#fff3e0" }, straw: { 12: "#efca82", 13: "#cf3a2e" }, beret: { 12: "#4f4a6c" }, flower: { 12: "#f08ea2" }, cap: { 12: "#5b90d6", 13: "#3f6fb4" }, bunnyband: { 12: "#fff8f0", 11: "#f3a7b4" }, catband: { 12: "#4a4560" }, bucket: { 12: "#d8c18f", 13: "#a88d5c" } };
 const has = (v, id) => (" " + (v || "") + " ").includes(" " + id + " ");
 const lin = (h) => { const c = C(h); return [Math.sqrt(c.r) * 255, Math.sqrt(c.g) * 255, Math.sqrt(c.b) * 255]; };
@@ -447,8 +449,8 @@ function makeChar(look, E) {
   const mesh = (list, parent) => { const o = new THREE.Mesh(merge(list), M); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
   const root = new THREE.Group(), hips = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group(); hips.position.y = 0.36; root.add(hips); hips.add(torso); head.position.y = 0.72; torso.add(head);
   // 腿、裙子
-  const lc = LEG[look.legs] || "#566a92", shoe = girl ? "#d2453a" : { jeans: "#f3ead8", suitp: "#3a2a24", blackp: "#f3ead8" }[look.legs] || "#8a5636", kind = dress || look.legs === "skirt" ? "leg_bare" : look.legs === "shorts" ? "leg_short" : "leg_long", lcol = c({ 9: shoe, 10: lc });
-  const legs = [-0.085, 0.085].map((x) => { const p = new THREE.Group(); p.position.set(x, 0, 0); hips.add(p); mesh([{ k: kind, c: lcol }], p); return p; });
+  const lc = LEG[look.legs] || "#566a92", shoe = girl ? "#d2453a" : { jeans: "#f3ead8", suitp: "#3a2a24", blackp: "#f3ead8" }[look.legs] || "#8a5636", kind = dress || look.legs === "skirt" ? "leg_bare" : look.legs === "shorts" ? "leg_short" : "leg_long", SH = SHOES[look.feet], lcol = c({ 9: SH ? SH[0] : shoe, 10: lc });
+  const legs = [-0.085, 0.085].map((x) => { const p = new THREE.Group(); p.position.set(x, 0, 0); hips.add(p); mesh([{ k: kind, c: lcol, pm: SH && SH[1] ? { 9: SH[1] } : undefined }], p); return p; });
   if (look.legs === "skirt") mesh([{ k: "skirt", c: lcol, cloth: 1 }], hips); else if (!dress) mesh([{ k: "hip", c: lcol }], hips);
   // 身體、領子、脖子和背上的配件
   const pat = T[3] || 0, tl = [{ cloth: dress ? 1 : 0, k: dress ? "torso_dress" : "torso_shirt", c: c({ 2: T[0] }), pat, pm: look.top === "sweater" || look.top === "cardigan" ? { 2: KNIT } : undefined }];
