@@ -1,7 +1,7 @@
 /* 房間外面的景色：房間像一個放在戶外的模型，外面鋪一大片地面，再依主題擺樹、房子、海或星星，縮小時看得到。
    所有東西併成一個網格、一次畫完；光線跟著真的時間變，晚上路燈、窗戶和營火會亮。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228n";
+import GLOW from "./glow.js?v=20261228p";
 
 const OUT = { home: "garden", school: "garden", cafe: "street", library: "street", study: "street", konbini: "street", rooftop: "city", washitsu: "zen", cabin: "forest", lodge: "snow", beach: "beach", space: "space" };
 const CX = 1.4, CZ = 1.5, Y0 = -0.21, SPAN = 48;   // 房間中心、地面高度、地面貼圖涵蓋幾公尺
