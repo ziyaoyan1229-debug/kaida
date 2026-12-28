@@ -428,6 +428,29 @@ void bendArm(inout vec3 p, inout vec3 n) {
 }
 `;
 function armShadow(u) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { armL: u.armL, armR: u.armR }); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + ARM).replace("#include <begin_vertex>", "#include <begin_vertex>\n{ vec3 n = vec3(0., 1., 0.); bendArm(transformed, n); }"); }; return m; }
+/* 表情用的眼睛：在臉的表面上用橢圓拼出來，u 往右、v 往上、w 往外。平常的眼睛還是原本那一對 */
+function eyeShape(kind, sd, k) {
+  const key = "eye:" + kind + sd + k; if (partP[key]) return key;
+  const P = [], N = [], D = [], I = [], nx = 0.27 * sd, nz = 0.963, X = (u, v, w) => [u * nz + w * nx, v, -u * nx + w * nz], R = 16, S = 30;
+  // 中心、三個半徑、每一點的顏色編號、要不要把形狀推一下
+  const dome = (cu, cv, cw, ru, rv, rw, id, push) => {
+    const b = D.length; ru *= k; rv *= k;
+    for (let i = 0; i <= R; i++) for (let j = 0; j < S; j++) { const a = i / R * 1.75, t = j / S * Math.PI * 2, p = [Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t)], [x, y] = push ? push(...p) : p, z = Math.cos(a), n = X(x / ru, y / rv, z / rw), l = 127 / Math.hypot(...n); P.push(...X(cu * k + x * ru, cv * k + y * rv, cw + z * rw)); N.push(...n.map((q) => Math.round(q * l))); D.push(typeof id === "function" ? id(x, y) : id); }
+    for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = b + i * S + j, c = b + i * S + (j + 1) % S; I.push(a, a + S, c, c, a + S, c + S); }
+  };
+  EYES[kind](dome); partP[key] = { nv: D.length, p: Float32Array.from(P), n: Int8Array.from(N), id: Uint8Array.from(D), ix: Uint16Array.from(I), ao: null }; return key;
+}
+const ring = (x, y) => { const d = Math.hypot(x, y - 0.06), e = Math.hypot(x, y); return e > 0.88 || d < 0.44 ? 0 : Math.max(1, Math.min(9, Math.round((0.75 - y) * 5.6))); };   // 中間瞳孔、外圈深色，下面比較亮
+const soft = (x, y) => { const e = Math.hypot(x, y), q = Math.hypot(x, y - 0.34); return e > 0.93 || q < 0.86 ? 0 : Math.min(9, Math.round((q - 0.86) * 28)); };   // 只有底部一彎柔和的反光
+const cheek = (x, y) => [x, Math.max(y, -0.34 - 0.42 * x * x)];   // 臉頰往上推，眼睛下緣變平
+// big 圓亮大眼、brown 棕色眼珠、smile 笑眼、round 圓圓實心
+const EYES = {
+  big: (dome) => { dome(0, 0, 0, 0.042, 0.041, 0.013, 0); dome(-0.0125, 0.0135, 0.0095, 0.0135, 0.0125, 0.005, 10); dome(0.0145, -0.0155, 0.0088, 0.0066, 0.0058, 0.004, 10); },
+  brown: (dome) => { dome(0, 0, 0, 0.042, 0.041, 0.013, ring); dome(-0.0125, 0.0140, 0.0098, 0.0100, 0.0092, 0.005, 10); },
+  smile: (dome) => { dome(0, 0, 0, 0.043, 0.043, 0.013, 0, cheek); dome(-0.0130, 0.0165, 0.0095, 0.0100, 0.0090, 0.005, 10); },
+  round: (dome) => dome(0, 0, 0, 0.042, 0.042, 0.013, soft)
+};
+const eyeInk = {}, eyePm = {}; { const a = C("#1a1412"), b = C("#a8582a"); for (let i = 0; i < 10; i++) { eyeInk[i] = "#" + a.clone().lerp(b, Math.pow(i / 9, 1.4)).getHexString(); eyePm[i] = PM[4]; } eyeInk[10] = "#ffffff"; eyePm[10] = [0.4, 0, 0, 0]; }   // 顏色編號 0 到 9 由黑到棕，10 是白色亮點
 const NOFIRE = { value: new THREE.Vector3(0, -50, 0) };   // 我的家和頭像沒有讀書房的壁爐
 function charMat(u, E) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.5 });
@@ -494,8 +517,10 @@ function makeChar(look, E) {
   if (has(look.ears, "phones")) hl.push({ k: "ears_phones", c: c({ 12: "#5a7690" }) }); if (has(look.ears, "muffs")) hl.push({ k: "ears_muffs", c: c({ 12: "#f4b8c2" }), pm: { 12: KNIT } });
   mesh(hl, head);
   const HS = 0.305, ec = JC.eye[g + "R"], eyes = [new THREE.Group()]; eyes[0].position.set(0, ec[1] * HS, 0); head.add(eyes[0]);
-  const em = mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })), eyes[0]); em.scale.y = 1; em.castShadow = false;
-  return { root, hips, torso, head, legs, arms, eyes, u, M };
+  const em = mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })).concat(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: { 4: "#ffffff" }, pm: { 4: [0.4, 0, 0, 0] }, s: 0.27, at: [JC.eye[g + s][0] * HS - (girl ? 0.013 : 0.010), girl ? 0.019 : 0.015, JC.eye[g + s][2] * HS + (girl ? 0.0165 : 0.0135)] }))), eyes[0]); em.castShadow = false;
+  // 換表情：第一次用到才做，同一時間只畫一對。沒給名字就是平常的眼睛
+  const pairs = { "": em }, face = (n) => { if (!pairs[n]) { pairs[n] = mesh(["L", "R"].map((s) => ({ k: eyeShape(n, s === "L" ? -1 : 1, girl ? 1.16 : 1), c: eyeInk, pm: eyePm, at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })), eyes[0]); pairs[n].castShadow = false; } Object.keys(pairs).forEach((q) => { pairs[q].visible = q === n; }); };
+  return { root, hips, torso, head, legs, arms, eyes, face, u, M };
 }
 
 /* 寵物的零件：第一次用到才解開，之後同一種寵物共用，不能 dispose。at 是零件的轉軸位置 */

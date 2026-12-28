@@ -2,9 +2,9 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, armPose, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261228r22"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261228r22";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r22";
+import { makeChar, armPose, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261228r23"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261228r23";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r23";
 
 // 寵物在家的動作，每 6 秒換一個；在窩裡就睡覺
 const PET_HOME = ["idle", "wag", "look", "idle", "love", "wink"], PET_REST = ["sleep", "sleep", "yawn", "sleep", "sleep", "sleep"];
@@ -1186,7 +1186,7 @@ function animPerson(st, dt, s, wander) {
   } else {
     c.hips.position.y = 0.36 + Math.sin(s * 2) * 0.005;
   }
-  const blink = lie ? 0.15 : (s % 4.1) < 0.12 ? 0.15 : 1.25; c.eyes.forEach((e) => { e.scale.y = blink; });
+  const blink = lie ? 0.15 : (s % 4.1) < 0.12 ? 0.15 : 1.25; c.eyes.forEach((e) => { e.scale.y = blink; }); { const f = lie || s % 9 > 4 ? "" : { mug: "smile", petbed: "smile", piano: "smile", watch: "big", book: "brown", spin: "smile" }[act] || ""; if (f !== (c.eye || "")) { c.eye = f; c.face(f); } }
   if (st.pet) {
     const P = st.pet;
     let tx, tz, ty = 0, rot = c.root.rotation.y;

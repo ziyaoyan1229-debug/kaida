@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228r22";
-import { SIGNS } from "./signs.js?v=20261228r22";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r22";
-import OUTSIDE from "./outside.js?v=20261228r22";
+import V7 from "./vinyl.js?v=20261228r23";
+import { SIGNS } from "./signs.js?v=20261228r23";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r23";
+import OUTSIDE from "./outside.js?v=20261228r23";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -228,7 +228,7 @@ function findPath(from, to) {
 function has(v, id) { return (" " + (v || "") + " ").indexOf(" " + id + " ") >= 0; }
 function makeChar(look, light) {
   look = look || {};
-  const { root, hips, torso, head, legs, arms, eyes, u, M } = V7.makeChar(look, light); arms.forEach((a) => { a.elb = new THREE.Vector3(); a.len = 1; });
+  const { root, hips, torso, head, legs, arms, eyes, face, u, M } = V7.makeChar(look, light); arms.forEach((a) => { a.elb = new THREE.Vector3(); a.len = 1; });
   // 寵物夥伴
   const cat = look.pet ? makePet(look.pet, look.ps, look.pm, { M }) : null;
   // 手上的小東西：書（翻頁）、杯子、餅乾，依動作顯示
@@ -248,7 +248,7 @@ function makeChar(look, light) {
   cookie.visible = false;
   [book, cup, cookie].forEach((g) => g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }));
   const wide = { straw: 0.66, bucket: 0.55, beanie: 0.49 }[look.hat] || (has(look.ears, "phones") || has(look.ears, "muffs") ? 0.54 : look.style === "twins" ? 0.56 : 0.47);
-  return { root, hips, torso, head, legs, arms, eyes, cat, book, cup, cookie, u, wide, brim: look.hat === "straw" || look.hat === "bucket" };
+  return { root, hips, torso, head, legs, arms, eyes, face, cat, book, cup, cookie, u, wide, brim: look.hat === "straw" || look.hat === "bucket" };
 }
 
 /* ===== 書桌上的東西 ===== */
@@ -1059,6 +1059,19 @@ function finishPose(st, c, key, now) {
   B.forEach((o, i) => P.now[i].copy(o.quaternion)); P.cur[0] = c.arms[0].len; P.cur[1] = c.arms[1].len; P.cy = c.hips.position.y; P.cz = c.hips.position.z;
 }
 const tmpV = new THREE.Vector3();
+/* 表情：做動作時換一對眼睛；平常每隔十幾秒也會換一下，每個人的節奏錯開 */
+const EMO_EYE = { cheer: "smile", clap: "smile", dance: "smile", wave: "smile", thumb: "smile", drink: "smile", coffee: "smile", fist: "big", exercise: "big", book: "brown", nod: "brown", think: "round", hungry: "round" };
+const ACT_EYE = { read: "brown", research: "brown", pc: "brown", code: "brown", lesson: "brown", novel: "big", draw: "smile", craft: "smile", music: "smile", piano: "smile", sing: "smile" };
+const POSE_EYE = { sofa: "big", gaze: "big", float: "big", stand: "big", book: "brown", sitbook: "brown", chalk: "brown", tea: "round", mug: "smile", sitmug: "smile", snack: "smile", pet: "smile", warm: "smile", music: "smile", dance: "smile" };
+function eyeOf(st, pose, emo, s) {
+  if (emo) return EMO_EYE[emo] || ""; if (st.beat == null) { let h = 7; for (const x of st.m.id) h = (h * 31 + x.charCodeAt(0)) % 997; st.beat = h; }
+  return (s + st.beat) % (11 + st.beat % 5) < 2.8 ? (pose === "sit" ? ACT_EYE[st.m.act] || "round" : POSE_EYE[pose]) || "" : "";
+}
+// 眨一下眼，閉著的那一瞬間換；回傳眼睛要張多開
+function setEye(c, want, open, now) {
+  if (c.eye == null) c.eye = ""; if (want !== c.eye && !c.eyeAt) c.eyeAt = now; if (!c.eyeAt) return open;
+  const q = now - c.eyeAt; if (q > 60 && want !== c.eye) { c.eye = want; c.face(want); } if (q > 140) c.eyeAt = 0; return 0.15;
+}
 let walkAll = false;
 function farSpot(st) { for (let k = 0; k < 60; k++) { const c = Math.floor(Math.random() * GRID.cols), r = Math.floor(Math.random() * GRID.rows); if (!free(c, r)) continue; const p = centerOf(c, r); if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > 3) return p; } return SPOTS[0]; }
 function setWalkAll(on) {
@@ -1282,7 +1295,8 @@ function animChar(st, dt, now) {
   }
   finishPose(st, c, pose0 + (emoK < 1 ? st.emo : ""), now);
   const blink = (s % 4.3) < 0.12 ? 0.15 : 1;
-  if (!(emoK < 1 && st.emo === "yawn")) c.eyes.forEach((e) => { e.scale.y = shut ? 0.15 : 1.25 * blink; });
+  const open = setEye(c, shut ? c.eye || "" : eyeOf(st, pose, emoK < 1 ? st.emo : "", s), shut ? 0.15 : 1.25 * blink, now);
+  if (!(emoK < 1 && st.emo === "yawn")) c.eyes.forEach((e) => { e.scale.y = open; });
   // 小貓跟著
   if (c.cat) {
     // 坐著時待在椅子旁邊偏後面，不要鑽到桌腳裡；走路時跟在旁邊
