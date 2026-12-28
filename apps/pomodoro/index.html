@@ -652,7 +652,9 @@
   .a4-time > div { position: relative; z-index: 1; }
   /* 主頁中間：半透明的小人物在認真讀書（每次打開人物和桌上的東西都隨機） */
   .a4-time .reader { position: absolute; z-index: 0; left: 50%; bottom: -2px; width: 160px; max-width: 46%; transform: translateX(-50%); opacity: .55; pointer-events: none; }
-  .a4-time .reader:has(.pt) { opacity: .95; }
+  .a4-time .reader { max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; background: none; }   /* 書櫃的閱讀頁也叫 .reader，它的框不要套過來 */
+  .a4-time .reader canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; } .a4-time .reader svg { position: relative; z-index: 1; }
+  .a4-time .reader.live .pt image { opacity: 0; transition: none; } .a4-time .reader.live:not(.think) .fx .zz { visibility: hidden; }
   .a4-time .side { order: 2; }
   .a4-time > div:not(.reader) { flex: none; }
   .reader svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -961,14 +963,14 @@
 
 <script src="../shared/kaida-app.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261228m"></script>
-<script src="net.js?v=20261228m"></script>
-<script src="music.js?v=20261228m"></script>
-<script type="module" src="scene3d.js?v=20261228m" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261228m"></script>
-<script type="module" src="portrait.js?v=20261228m"></script>
-<script src="books.js?v=20261228m"></script>
-<script type="module" src="account.js?v=20261228m"></script>
+<script src="scene.js?v=20261228n"></script>
+<script src="net.js?v=20261228n"></script>
+<script src="music.js?v=20261228n"></script>
+<script type="module" src="scene3d.js?v=20261228n" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261228n"></script>
+<script type="module" src="portrait.js?v=20261228n"></script>
+<script src="books.js?v=20261228n"></script>
+<script type="module" src="account.js?v=20261228n"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -1959,6 +1961,11 @@
   var THEME_SW = { home: ["#c08a5a", "#f3e3c6"], cafe: ["#6e4a34", "#e8d3b0"], library: ["#7a2a2a", "#c9a45a"], study: ["#9aa6b2", "#eef0f2"], space: ["#1a2440", "#4ad8ff"], school: ["#7d9a86", "#f1e7cf"], konbini: ["#2f9a6a", "#f4f6f7"], washitsu: ["#c9c08a", "#5a4030"], cabin: ["#5a3a26", "#3f6a3a"], beach: ["#7ac4c4", "#f2a65a"], rooftop: ["#2e3236", "#ff6ab0"], lodge: ["#b0302a", "#f2ece0"] };
   var TIME_LABEL = { std: "25/5", deep: "50/10", long: "100/30", test: "1/0.5 TEST" };
   // A4：這一輪的時間放大當主角
+  var readerSpec = null, readerPlay = null;
+  // 照片出來之後再拍會動的版本，拍好直接換上去；主頁重畫時會自己跟過去
+  function readerLive() {
+    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261228n").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
+  }
   var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
     if (readerNow) return readerNow();
@@ -1995,7 +2002,7 @@
         '<ellipse cx="2" cy="4" rx="9" ry="7.5" fill="#d9903e" transform="rotate(-38 2 4)"/><ellipse cx="-3" cy="-1" rx="6.5" ry="5.4" fill="#d9903e" transform="rotate(-38 -3 -1)"/><circle cx="0" cy="1.6" r="2.3" fill="#5a3a26"/><path d="M-2 4 L4 -1" stroke="#f3e3c6" stroke-width=".4"/></g></g>' +
         '<g fill="var(--muted)" font-size="8"><text class="note" x="16" y="-44">♪</text><text class="note n2" x="22" y="-36">♫</text></g>'
     };
-    var act = pick(Object.keys(ACTS_R));
+    var act = pick(Object.keys(ACTS_R)), rt = pick(["mug", "pencils", "tomato", "cactus"]);
     var pets = by("pet"), pet = chance(.6) ? pick(pets) : "";
     var petSide = R(2) ? 1 : -1;
     var flat = function () { return (
@@ -2007,11 +2014,16 @@
       L[spec.l] + Rt[spec.r] +
       (pet ? '<g transform="translate(' + (petSide * 50) + ' 2) scale(' + (pet === "chick" || pet === "hamster" ? ".62" : ".8") + ')">' + S.pet(pet, 0, 0) + '</g>' : "") +
       '<g class="zz" fill="var(--muted)" font-size="7" font-family="var(--f-mono)"><text x="14" y="-62">…</text></g>'); };
-    var spec = { look: look, act: pick(["read", "write", "laptop", "draw"]), book: bookC, l: pick(["lamp", "plant", "books", "clock"]), r: pick(["mug", "pencils", "tomato", "cactus"]), pet: pet, side: petSide };
-    readerNow = function () { return '<svg viewBox="-56 -76 112 82" aria-hidden="true">' + S.reader(spec, flat) + '</svg>'; };
+    var spec = { look: look, act: act, book: bookC, l: pick(["lamp", "plant", "books", "clock"]), r: rt, pet: pet, side: petSide };
+    // 照片上面再加會飄的東西：熱氣、音符、想事情的點點
+    var fx = S.has3d() ? '<g class="fx">' + (rt === "mug" ? '<g transform="translate(28 -20)"><path class="stm" d="M-2 -10 q-2 -3 0 -6" stroke="#b9a48c" stroke-width="1.1" fill="none" stroke-linecap="round"/><path class="stm s2" d="M2 -10 q2 -3 0 -6" stroke="#b9a48c" stroke-width="1.1" fill="none" stroke-linecap="round"/></g>' : "") +
+      (act === "guitar" ? '<g fill="var(--muted)" font-size="8"><text class="note" x="24" y="-48">♪</text><text class="note n2" x="30" y="-40">♫</text></g>' : "") + '<g class="zz" fill="var(--muted)" font-size="9" font-family="var(--f-mono)"><text x="24" y="-62">…</text></g></g>' : "";
+    readerSpec = spec;
+    readerNow = function () { return '<svg viewBox="-56 -76 112 82" aria-hidden="true">' + S.reader(spec, flat) + fx + '</svg>'; };
     return readerNow();
   }
   function bigTime() {
+    setTimeout(readerLive, 0);
     if (data.mode === "rand") return '<div class="reader">' + readerArt() + '</div><div><span class="lab">' + K.esc(t("r.round")) + '</span><b class="big">?</b></div><div class="side"><b>' + K.esc(t("r.rand")) + '</b><span>' + K.esc(t("r.randBig")) + '</span></div>';
     var c = modeCfg();
     return '<div class="reader">' + readerArt() + '</div><div><span class="lab">' + K.esc(t("r.round")) + '</span><b class="big">' + c.focus + '<i>′</i></b></div><div class="side"><b>＋' + c.brk + '′</b><span>' + K.esc(t("r.brkLab")) + '</span></div>';
@@ -2443,7 +2455,7 @@
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261228m").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20261228n").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2794,7 +2806,7 @@
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261228m").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261228n").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }
