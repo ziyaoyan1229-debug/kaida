@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228m";
-import { SIGNS } from "./signs.js?v=20261228m";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228m";
-import OUTSIDE from "./outside.js?v=20261228m";
+import V7 from "./vinyl.js?v=20261228n";
+import { SIGNS } from "./signs.js?v=20261228n";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228n";
+import OUTSIDE from "./outside.js?v=20261228n";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -228,7 +228,7 @@ function findPath(from, to) {
 function has(v, id) { return (" " + (v || "") + " ").indexOf(" " + id + " ") >= 0; }
 function makeChar(look, light) {
   look = look || {};
-  const { root, hips, torso, head, legs, arms, eyes, u, M } = V7.makeChar(look, light);
+  const { root, hips, torso, head, legs, arms, eyes, face, u, M } = V7.makeChar(look, light); arms.forEach((a) => { a.elb = new THREE.Vector3(); a.len = 1; });
   // 寵物夥伴
   const cat = look.pet ? makePet(look.pet, look.ps, look.pm, { M }) : null;
   // 手上的小東西：書（翻頁）、杯子、餅乾，依動作顯示
@@ -248,7 +248,7 @@ function makeChar(look, light) {
   cookie.visible = false;
   [book, cup, cookie].forEach((g) => g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }));
   const wide = { straw: 0.66, bucket: 0.55, beanie: 0.49 }[look.hat] || (has(look.ears, "phones") || has(look.ears, "muffs") ? 0.54 : look.style === "twins" ? 0.56 : 0.47);
-  return { root, hips, torso, head, legs, arms, eyes, cat, book, cup, cookie, u, wide, brim: look.hat === "straw" || look.hat === "bucket" };
+  return { root, hips, torso, head, legs, arms, eyes, face, cat, book, cup, cookie, u, wide, brim: look.hat === "straw" || look.hat === "bucket" };
 }
 
 /* ===== 書桌上的東西 ===== */
@@ -1015,34 +1015,68 @@ function update(members) {
 }
 
 /* ===== 每格動畫 ===== */
-// 手：對準身體座標裡的一個點，手臂可以稍微伸長；f 是要套用幾成
+// 手：對準身體座標裡的一個點，手臂可以稍微伸長；f 是要套用幾成，b 是手肘往哪邊彎（沒給就自然垂一點）
 const ARM_L = 0.29, DOWN = new THREE.Vector3(0, -1, 0), vA = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler();
-function aim(c, i, x, y, z, f) {
+const ELBOW = [new THREE.Vector3(-0.07, -0.07, 0), new THREE.Vector3(0.07, -0.07, 0)];
+function aim(c, i, x, y, z, f, b) {
   const a = c.arms[i]; vA.set(x - (i ? 0.2 : -0.2), y - 0.36, z); const d = Math.max(0.05, vA.length()), k = Math.max(0.75, Math.min(1.75, d / ARM_L)); qA.setFromUnitVectors(DOWN, vA.divideScalar(d));
-  if (f == null || f >= 1) { a.quaternion.copy(qA); a.len = k; } else { a.quaternion.slerp(qA, f); a.len += (k - a.len) * f; }
+  b = b || ELBOW[i];
+  if (f == null || f >= 1) { a.quaternion.copy(qA); a.len = k; a.elb.copy(b); } else { a.quaternion.slerp(qA, f); a.len += (k - a.len) * f; a.elb.lerp(b, f); }
 }
+// 坐在書桌前：手放在桌面上（x 離身體中線、z 離椅子、up 離桌面），手肘往外撐，前臂靠著桌子
+const DESK_EL = [new THREE.Vector3(-0.24, -0.15, -0.05), new THREE.Vector3(0.24, -0.15, -0.05)], STRUM = [new THREE.Vector3(-0.26, -0.10, 0.04), new THREE.Vector3(0.10, -0.16, 0.06)];
+function desk(c, i, x, z, up, top) {
+  const H = c.hips.position, dy = (top || 0.66) + 0.045 + (up || 0) - H.y - c.torso.position.y, dz = z - H.z, k = c.torso.rotation.x, cs = Math.cos(k), sn = Math.sin(k), sx = i ? 0.2 : -0.2, r = 1.107;
+  aim(c, i, sx + (x - sx) * r, 0.36 + (dy * cs + dz * sn - 0.36) * r, (dz * cs - dy * sn) * r, 1, DESK_EL[i]);
+}
+// 把手肘的彎度交給手臂的網格
+function bend(a) { vA.copy(a.elb).applyQuaternion(qA.copy(a.quaternion).invert()); a.bend.set(vA.x, vA.y, vA.z, a.len); }
+// 我的家和照片用：回到垂手，或把手放到桌上、身體前面的某一點
+const armPose = {
+  rest(c) { c.arms.forEach((a) => { a.rotation.set(0, 0, 0); a.len = 1; a.elb.set(0, 0, 0); bend(a); }); },
+  desk(c, i, x, z, up, top) { desk(c, i, x, z, up, top); bend(c.arms[i]); },
+  at(c, i, x, y, z, f, b) { aim(c, i, x, y, z, f, b); bend(c.arms[i]); },   // f 是從現在的姿勢過去幾成
+  strum(c, s) { armPose.at(c, 1, 0.37, 0.45, 0.20, 1, STRUM[1]); armPose.at(c, 0, 0, 0.34 + s * 0.035, 0.27, 1, STRUM[0]); }
+};
 // 端著杯子（或點心），up 是送到嘴邊的程度
 function sip(c, up) { aim(c, 1, 0.16 - up * 0.10, 0.39 + up * 0.18, 0.37 + up * 0.06); c.cup.tilt = c.cookie.tilt = -up * 0.95; c.head.rotation.x = -up * 0.18; }
 // 每個姿勢擺好之後：動作之間平順接起來、手不伸進頭裡、手上的杯子保持直立
 function finishPose(st, c, key, now) {
   const B = [c.legs[0], c.legs[1], c.torso, c.head, c.arms[0], c.arms[1]];
-  if (!st.snap) st.snap = { q: B.map((o) => o.quaternion.clone()), l: [1, 1], y: c.hips.position.y, z: c.hips.position.z, bk: c.book.position.clone(), now: B.map((o) => o.quaternion.clone()), key, t0: -1e9, cur: [1, 1] };
-  const P = st.snap; if (P.key !== key) { P.key = key; P.t0 = now; B.forEach((o, i) => P.q[i].copy(P.now[i])); P.l = P.cur.slice(); P.y = P.cy; P.z = P.cz; }
+  if (!st.snap) st.snap = { q: B.map((o) => o.quaternion.clone()), l: [1, 1], e: c.arms.map(() => new THREE.Vector3()), ce: c.arms.map(() => new THREE.Vector3()), y: c.hips.position.y, z: c.hips.position.z, bk: c.book.position.clone(), now: B.map((o) => o.quaternion.clone()), key, t0: -1e9, cur: [1, 1] };
+  const P = st.snap; if (P.key !== key) { P.key = key; P.t0 = now; B.forEach((o, i) => P.q[i].copy(P.now[i])); P.l = P.cur.slice(); P.e.forEach((v, i) => v.copy(P.ce[i])); P.y = P.cy; P.z = P.cz; }
   const k = smooth((now - P.t0) / 280);
-  if (k < 1) { B.forEach((o, i) => { qB.copy(P.q[i]).slerp(o.quaternion, k); o.quaternion.copy(qB); }); c.arms.forEach((a, i) => { a.len = P.l[i] + (a.len - P.l[i]) * k; }); if (!st.tr && st.mode !== "walk") { c.hips.position.y = P.y + (c.hips.position.y - P.y) * k; c.hips.position.z = P.z + (c.hips.position.z - P.z) * k; } }
+  if (k < 1) { B.forEach((o, i) => { qB.copy(P.q[i]).slerp(o.quaternion, k); o.quaternion.copy(qB); }); c.arms.forEach((a, i) => { a.len = P.l[i] + (a.len - P.l[i]) * k; vA.copy(a.elb); a.elb.copy(P.e[i]).lerp(vA, k); }); if (!st.tr && st.mode !== "walk") { c.hips.position.y = P.y + (c.hips.position.y - P.y) * k; c.hips.position.z = P.z + (c.hips.position.z - P.z) * k; } }
   c.arms.forEach((a, i) => {
     const sx = i ? 0.2 : -0.2; vA.copy(DOWN).multiplyScalar(ARM_L * a.len).applyQuaternion(a.quaternion); let x = vA.x + sx, y = vA.y + 0.36, z = vA.z;
     const W = c.wide, dx = x / W, dy = (y - 0.72) / 0.40, dz = z / 0.41; let hit = false;
     if (dx * dx + dy * dy + dz * dz < 1) { hit = true; if (Math.abs(x) < 0.18 && z > 0.05) z = 0.41 * Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy)); else x = (i ? 1 : -1) * W * Math.sqrt(Math.max(0.2, 1 - dy * dy - dz * dz)); }
     if (c.brim && y > 0.70 && Math.hypot(x, z) < W + 0.05) { hit = true; y = 0.70; }
-    if (hit) aim(c, i, x, y, z);
-    if (a.children[0]) a.children[0].scale.y = a.len;
+    if (hit) aim(c, i, x, y, z, 1, a.elb);
+    P.ce[i].copy(a.elb); bend(a);
   });
   const h = c.arms[1]; qA.copy(h.quaternion).invert();
   [c.cup, c.cookie].forEach((g) => { if (!g.visible) return; g.quaternion.copy(qA).multiply(qB.setFromEuler(eA.set(g.tilt || 0, 0, 0))); g.position.set(0.01, 0.05, 0.05).applyQuaternion(qA); g.position.y -= ARM_L * h.len; });
   B.forEach((o, i) => P.now[i].copy(o.quaternion)); P.cur[0] = c.arms[0].len; P.cur[1] = c.arms[1].len; P.cy = c.hips.position.y; P.cz = c.hips.position.z;
 }
 const tmpV = new THREE.Vector3();
+/* 眼睛看狀況變化，平常是圓圓實心。shine 白色亮點：想到事情；brown 棕色：認真看；big 圓亮：有精神、好奇；smile：開心。
+   做動作和說話的時候一直維持；坐著做事時每隔十幾秒換一下，每個人的節奏錯開 */
+const EMO_EYE = { cheer: "smile", clap: "smile", dance: "smile", wave: "smile", thumb: "smile", drink: "smile", coffee: "smile", fist: "big", exercise: "big", book: "brown", nod: "brown", think: "shine", hungry: "shine" };
+const ACT_EYE = { read: "brown", homework: "brown", research: "brown", report: "brown", pc: "brown", code: "brown", lesson: "brown", calligraphy: "brown", novel: "big", vocab: "shine", draw: "smile", craft: "smile", journal: "smile", music: "smile", piano: "smile", sing: "smile" };
+const POSE_EYE = { sofa: "big", gaze: "big", float: "big", stand: "shine", tea: "shine", book: "brown", sitbook: "brown", chalk: "brown", mug: "smile", sitmug: "smile", snack: "smile", pet: "smile", warm: "smile", music: "smile", dance: "smile" };
+const NOW_EYE = { done: "smile", talk: "big", rest: "smile" };   // 專注完成、說話、休息時間
+function eyeOf(st, pose, emo, s) {
+  if (celebK(0) >= 0) return NOW_EYE.done; if (emo) return EMO_EYE[emo] || ""; if (st.m.bubble) return NOW_EYE.talk;
+  if (st.beat == null) { let h = 7; for (const x of st.m.id) h = (h * 31 + x.charCodeAt(0)) % 997; st.beat = h; }
+  const on = petPlay ? 6 : 3; if ((s + st.beat) % (11 + st.beat % 5) >= on) return "";   // 休息時間笑久一點
+  return pose !== "sit" ? POSE_EYE[pose] || "" : petPlay ? NOW_EYE.rest : ACT_EYE[st.m.act] || "";
+}
+// 眨一下眼，閉著的那一瞬間換；回傳眼睛要張多開
+function setEye(c, want, open, now) {
+  if (c.eye == null) c.eye = ""; if (want !== c.eye && !c.eyeAt) c.eyeAt = now; if (!c.eyeAt) return open;
+  const q = now - c.eyeAt; if (q > 60 && want !== c.eye) { c.eye = want; c.face(want); } if (q > 140) c.eyeAt = 0; return 0.15;
+}
 let walkAll = false;
 function farSpot(st) { for (let k = 0; k < 60; k++) { const c = Math.floor(Math.random() * GRID.cols), r = Math.floor(Math.random() * GRID.rows); if (!free(c, r)) continue; const p = centerOf(c, r); if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > 3) return p; } return SPOTS[0]; }
 function setWalkAll(on) {
@@ -1104,7 +1138,7 @@ function animChar(st, dt, now) {
   let shut = false;
   c.hips.position.y = 0.36; c.hips.position.z = 0; c.torso.rotation.set(0, 0, 0); c.head.rotation.set(0, 0, 0);  // 每一幀都從站直開始，做完動作才不會歪
   c.legs.forEach((l) => l.rotation.set(0, 0, 0));
-  c.arms.forEach((a, i) => { a.rotation.set(0, 0, (i ? 1 : -1) * 0.12); a.len = 1; a.far = null; });
+  c.arms.forEach((a, i) => { a.rotation.set(0, 0, (i ? 1 : -1) * 0.12); a.len = 1; a.elb.set(0, 0, 0); });
   c.cup.tilt = c.cookie.tilt = 0; c.book.position.set(0, 0.35, 0.40);
   const breathe = Math.sin(s * 2) * 0.01;
   c.torso.position.y = breathe;
@@ -1133,16 +1167,16 @@ function animChar(st, dt, now) {
       c.torso.rotation.x = 0.12;
       const typing = act === "pc" || act === "code", writing = WRITE_ACTS.indexOf(act) >= 0;
       c.head.rotation.x = typing || act === "lesson" ? -0.08 : 0.02 + Math.sin(s * 0.8) * 0.03;
-      c.arms[0].rotation.x = -1.15; c.arms[1].rotation.x = -1.15;
-      c.arms[0].rotation.z = 0.35; c.arms[1].rotation.z = -0.35;
-      if (writing) c.arms[1].rotation.x = -1.2 + Math.sin(s * (act === "calligraphy" ? 2.5 : 7)) * 0.08;
-      if (act === "lesson" && Math.sin(s * 0.7) > 0.6) c.arms[0].rotation.x = -1.2 + Math.sin(s * 7) * 0.08;
-      if (typing) { c.arms[0].rotation.x = -1.25 + Math.sin(s * 11) * 0.05; c.arms[1].rotation.x = -1.25 + Math.cos(s * 12) * 0.05; }
-      if ((act === "read" || act === "novel" || act === "research") && Math.sin(s * 0.5) > 0.97) c.arms[1].rotation.x = -1.5;
-      if (act === "music") { c.head.rotation.x = 0.2; c.head.rotation.z = Math.sin(s * 2) * 0.06; c.arms[1].rotation.x = -1.25; c.arms[1].rotation.z = 0.45; c.arms[0].rotation.x = -0.8 + Math.sin(s * 9) * 0.12; c.arms[0].rotation.z = 0.3; }
-      if (act === "piano") { c.head.rotation.x = 0.22; c.head.rotation.z = Math.sin(s * 1.6) * 0.05; c.arms[0].rotation.x = -1.2 + Math.max(0, Math.sin(s * 6)) * 0.12; c.arms[1].rotation.x = -1.2 + Math.max(0, Math.sin(s * 6 + 2)) * 0.12; c.arms[0].rotation.z = 0.25 + Math.sin(s * 0.9) * 0.12; c.arms[1].rotation.z = -0.25 + Math.sin(s * 0.9) * 0.12; }
-      if (act === "sing") { c.head.rotation.x = -0.05 + Math.sin(s * 1.2) * 0.04; c.arms[0].rotation.x = -0.6; c.arms[1].rotation.x = -1.7 + Math.sin(s * 1.5) * 0.15; c.arms[1].rotation.z = -0.5; }
-      if (act === "craft") { c.arms[0].rotation.x = -1.2 + Math.sin(s * 6) * 0.08; c.arms[1].rotation.x = -1.2 - Math.sin(s * 6) * 0.08; c.arms[0].rotation.z = 0.45; c.arms[1].rotation.z = -0.45; }
+      // 平常：兩手扶著桌上的書或紙
+      const wide = act === "read" || act === "research" ? 0.19 : 0.13; desk(c, 0, -wide, 0.45); desk(c, 1, wide, 0.45);
+      if (writing) { const w = act === "calligraphy" ? 2.5 : 7; desk(c, 0, -0.12, 0.45); desk(c, 1, 0.10 + Math.sin(s * w * 0.31) * 0.03, 0.49 + Math.sin(s * w) * 0.012, 0.01 + Math.cos(s * w) * 0.006); }
+      if (act === "lesson" && Math.sin(s * 0.7) > 0.6) desk(c, 0, -0.14 + Math.sin(s * 2.2) * 0.02, 0.47 + Math.sin(s * 7) * 0.012, 0.01);
+      if (typing) [0, 1].forEach((i) => desk(c, i, (i ? 0.10 : -0.10) + Math.sin(s * 1.7 + i * 2) * 0.012, 0.47, 0.025 + Math.max(0, Math.sin(s * 11 + i * 2.4)) * 0.018));
+      if ((act === "read" || act === "novel" || act === "research") && Math.sin(s * 0.5) > 0.9) { const p = smooth((Math.sin(s * 0.5) - 0.9) / 0.1); desk(c, 1, wide - p * 0.20, 0.47, Math.sin(p * Math.PI) * 0.05); }   // 翻頁
+      if (act === "music") { c.head.rotation.x = 0.2; c.head.rotation.z = Math.sin(s * 2) * 0.06; aim(c, 1, 0.37, 0.45, 0.20, 1, STRUM[1]); aim(c, 0, 0.0, 0.34 + Math.sin(s * 9) * 0.035, 0.27, 1, STRUM[0]); }   // 一手按琴頸，一手刷弦
+      if (act === "piano") { c.head.rotation.x = 0.22; c.head.rotation.z = Math.sin(s * 1.6) * 0.05; [0, 1].forEach((i) => desk(c, i, (i ? 0.13 : -0.13) + Math.sin(s * 0.9) * 0.05, 0.53, 0.065 + Math.max(0, Math.sin(s * 6 + i * 2)) * 0.025)); }
+      if (act === "sing") { c.head.rotation.x = -0.05 + Math.sin(s * 1.2) * 0.04; desk(c, 0, -0.20, 0.44); aim(c, 1, 0.30, 0.44 + Math.sin(s * 1.5) * 0.05, 0.36); }
+      if (act === "craft") [0, 1].forEach((i) => desk(c, i, (i ? 0.09 : -0.09) - Math.sin(s * 6) * 0.008, 0.46 + Math.sin(s * 6 + i * 3) * 0.012, 0.03 + Math.sin(s * 6 + i * 3) * 0.012));
     } else {
       c.head.rotation.y = Math.sin(s * 0.4) * 0.4; c.arms.forEach((a) => { a.rotation.x = -0.5; });
     }
@@ -1246,7 +1280,7 @@ function animChar(st, dt, now) {
   const emoK = st.emo ? (now - st.emoT0) / 3000 : 2;
   if (emoK < 1) {
     const e = st.emo, f = Math.sin(Math.min(1, emoK * 6) * Math.PI / 2) * Math.min(1, (1 - emoK) * 6); // 淡入淡出
-    const L = c.arms[0], R = c.arms[1], mix = (o, k, v) => { o[k] = o[k] + (v - o[k]) * f; }, to = (i, x, y, z) => aim(c, i, x, y, z, f), wing = (k) => [0, 1].forEach((i) => to(i, (i ? 1 : -1) * (0.27 + Math.sin(k * Math.PI) * 0.24 + k * 0.27), 0.10 + k * 0.62, 0.02));
+    const L = c.arms[0], R = c.arms[1], mix = (o, k, v) => { o[k] = o[k] + (v - o[k]) * f; }, to = (i, x, y, z, b) => aim(c, i, x, y, z, f, b), loose = () => c.arms.forEach((a) => { a.len += (1 - a.len) * f; a.elb.multiplyScalar(1 - f); mix(a.rotation, "y", 0); }), wing = (k) => [0, 1].forEach((i) => to(i, (i ? 1 : -1) * (0.27 + Math.sin(k * Math.PI) * 0.24 + k * 0.27), 0.10 + k * 0.62, 0.02));
     if (e === "cheer") { to(0, -0.54, 0.68 + Math.sin(s * 9) * 0.05, 0.04); to(1, 0.54, 0.68 + Math.sin(s * 9) * 0.05, 0.04); if (pose !== "sit") c.hips.position.y += Math.abs(Math.sin(s * 9)) * 0.06 * f; }
     else if (e === "fist") { to(1, 0.52, 0.60 + Math.sin(s * 10) * 0.10, 0.08); c.head.rotation.x -= 0.1 * f; }
     else if (e === "wave") { to(1, 0.57 + Math.sin(s * 12) * 0.08, 0.62 - Math.abs(Math.sin(s * 12)) * 0.03, 0.08); c.head.rotation.z = Math.sin(s * 3) * 0.08 * f; }
@@ -1256,17 +1290,18 @@ function animChar(st, dt, now) {
     else if (e === "book") { c.book.position.set(0, 0.35 + 0.10 * f, 0.40 + 0.04 * f); to(0, -0.19, 0.42, 0.42); to(1, 0.19, 0.42, 0.42); c.book.visible = c.book.visible || f > 0.2; c.head.rotation.x -= 0.10 * f; }
     else if (e === "think") { to(0, -0.46, 0.72, 0.14); to(1, 0.46, 0.72, 0.14); c.head.rotation.y = Math.sin(s * 9) * 0.25 * f; }
     else if (e === "thumb") { to(1, 0.24, 0.44, 0.43); c.head.rotation.z = 0.12 * f; }
-    else if (e === "bow") { c.torso.rotation.x += 0.55 * f * Math.max(0, Math.sin(emoK * Math.PI * 2)); mix(L.rotation, "z", -0.05); mix(R.rotation, "z", 0.05); }
+    else if (e === "bow") { c.torso.rotation.x += 0.55 * f * Math.max(0, Math.sin(emoK * Math.PI * 2)); loose(); mix(L.rotation, "z", -0.05); mix(R.rotation, "z", 0.05); }
     else if (e === "exercise") { const k = Math.abs(Math.sin(s * 5)); wing(k); if (pose !== "sit") c.hips.position.y += Math.abs(Math.cos(s * 5)) * 0.06 * f; }
     else if (e === "stretch") { to(0, -0.55, 0.68, 0.06); to(1, 0.55, 0.68, 0.06); c.torso.rotation.z += Math.sin(s * 1.6) * 0.12 * f; c.head.rotation.x -= 0.15 * f; shut = shut || f > 0.5; }
     else if (e === "clap") { const k = (Math.sin(s * 14) + 1) / 2; to(0, -0.15 + k * 0.12, 0.42, 0.41); to(1, 0.15 - k * 0.12, 0.42, 0.41); }
-    else if (e === "dance") { const w = Math.sin(s * 5); mix(L.rotation, "x", 0); mix(R.rotation, "x", 0); mix(L.rotation, "z", -(1.3 + w * 0.8)); mix(R.rotation, "z", 1.3 - w * 0.8); c.torso.rotation.z += w * 0.15 * f; c.head.rotation.z = -w * 0.1 * f; }
-    else if (e === "hungry") { mix(R.rotation, "x", -0.55); mix(R.rotation, "z", 0.55); mix(L.rotation, "x", -0.45); mix(L.rotation, "z", -0.45); c.head.rotation.z = 0.2 * f; c.head.rotation.x += 0.15 * f; c.torso.rotation.x += 0.12 * f; }
+    else if (e === "dance") { const w = Math.sin(s * 5); loose(); mix(L.rotation, "x", 0); mix(R.rotation, "x", 0); mix(L.rotation, "z", -(1.3 + w * 0.8)); mix(R.rotation, "z", 1.3 - w * 0.8); c.torso.rotation.z += w * 0.15 * f; c.head.rotation.z = -w * 0.1 * f; }
+    else if (e === "hungry") { [0, 1].forEach((i) => to(i, (i ? 1 : -1) * 0.07, 0.28 + Math.sin(s * 4) * 0.02, 0.30, DESK_EL[i])); c.head.rotation.z = 0.2 * f; c.head.rotation.x += 0.15 * f; c.torso.rotation.x += 0.12 * f; }
     else if (e === "breathe") { const k = (1 - Math.cos(emoK * Math.PI * 2)) / 2; wing(k); c.head.rotation.x -= 0.10 * k * f; shut = shut || f > 0.5; }
   }
   finishPose(st, c, pose0 + (emoK < 1 ? st.emo : ""), now);
   const blink = (s % 4.3) < 0.12 ? 0.15 : 1;
-  if (!(emoK < 1 && st.emo === "yawn")) c.eyes.forEach((e) => { e.scale.y = shut ? 0.15 : 1.25 * blink; });
+  const open = setEye(c, shut ? c.eye || "" : eyeOf(st, pose, emoK < 1 ? st.emo : "", s), shut ? 0.15 : 1.25 * blink, now);
+  if (!(emoK < 1 && st.emo === "yawn")) c.eyes.forEach((e) => { e.scale.y = open; });
   // 小貓跟著
   if (c.cat) {
     // 坐著時待在椅子旁邊偏後面，不要鑽到桌腳裡；走路時跟在旁邊
@@ -1569,4 +1604,4 @@ function meBusy() { const st = Object.values(chars).find((c) => c.m.me); if (!st
 function meState() { const st = Object.values(chars).find((c) => c.m.me); return st ? { mode: st.mode, spot: st.spot, pose: SPOTS[st.spot] ? SPOTS[st.spot].pose : "", x: +st.pos.x.toFixed(2), z: +st.pos.z.toFixed(2) } : null; }
 window.KaidaScene3D = { walkAll: setWalkAll, viewNow: () => focusZoom, pace: V7.PC, seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), ready: isReady, shown: () => built, setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
 window.dispatchEvent(new Event("kaida3d-ready"));
-export { makeChar, mat, box, cyl, sph, cap, envAt };
+export { makeChar, armPose, mat, box, cyl, sph, cap, envAt };

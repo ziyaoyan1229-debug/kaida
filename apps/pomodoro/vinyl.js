@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228m";
+import GLOW from "./glow.js?v=20261228n";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -389,29 +389,76 @@ const HATS = { crown: {}, beanie: { 12: "#d8453a", 11: "#fff3e0" }, straw: { 12:
 const has = (v, id) => (" " + (v || "") + " ").includes(" " + id + " ");
 const lin = (h) => { const c = C(h); return [Math.sqrt(c.r) * 255, Math.sqrt(c.g) * 255, Math.sqrt(c.b) * 255]; };
 const partP = {}, merged = new Map();
+/* 零件的資料，解開一次就留著 */
+function part(k) {
+  if (partP[k]) return partP[k]; const m = JC.parts[k], q = { nv: m.nv, p: positions(m, RC), n: view(Int8Array, m.n, RC), id: view(Uint8Array, m.id, RC), ix: view(Uint16Array, m.i, RC), ao: JC.ao[k] ? view(Uint8Array, JC.ao[k], RC) : null };
+  return (partP[k] = k === "arm" ? rings(q, 0.02) : q);
+}
+/* 袖子中間原本只有幾圈頂點，彎起來會有稜角：沿著手臂的方向切細一點 */
+function rings(q, max) {
+  const P = Array.from(q.p.subarray(0, q.nv * 3)), N = Array.from(q.n.subarray(0, q.nv * 3)), D = Array.from(q.id.subarray(0, q.nv)), O = q.ao && Array.from(q.ao.subarray(0, q.nv)), mid = new Map(), out = [], todo = []; for (let i = 0; i < q.ix.length; i += 3) todo.push([q.ix[i], q.ix[i + 1], q.ix[i + 2]]);
+  const half = (a, b) => { const k = a < b ? a + "," + b : b + "," + a; let m = mid.get(k); if (m == null) { m = D.length; mid.set(k, m); const n = [0, 1, 2].map((j) => N[a * 3 + j] + N[b * 3 + j]), l = 127 / (Math.hypot(...n) || 1); for (let j = 0; j < 3; j++) { P.push((P[a * 3 + j] + P[b * 3 + j]) / 2); N.push(Math.round(n[j] * l)); } D.push(D[a]); if (O) O.push((O[a] + O[b]) >> 1); } return m; };
+  while (todo.length) { const t = todo.pop(), h = [0, 1, 2].map((j) => Math.abs(P[t[j] * 3 + 1] - P[t[(j + 1) % 3] * 3 + 1])), j = h.indexOf(Math.max(...h)); if (h[j] <= max) { out.push(...t); continue; } const a = t[j], b = t[(j + 1) % 3], c = t[(j + 2) % 3], m = half(a, b); todo.push([a, m, c], [m, b, c]); }
+  return { nv: D.length, p: Float32Array.from(P), n: Int8Array.from(N), id: Uint8Array.from(D), ix: Uint16Array.from(out), ao: O && Uint8Array.from(O) };
+}
 /* 把同一塊會一起動的零件併成一個網格；同樣的打扮重複用 */
 function merge(list) {
   const key = JSON.stringify(list); if (merged.has(key)) return merged.get(key);
-  let nv = 0, ni = 0; list.forEach((l) => { const m = JC.parts[l.k]; nv += m.nv; ni += m.i[1]; });
-  const P = new Float32Array(nv * 3), N = new Int8Array(nv * 3), K = new Uint8Array(nv * 4), M = new Uint8Array(nv * 4), O = new Uint8Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0, mouth = null;
+  let nv = 0, ni = 0; list.forEach((l) => { const m = part(l.k); nv += m.nv; ni += m.ix.length; });
+  const P = new Float32Array(nv * 3), N = new Int8Array(nv * 3), K = new Uint8Array(nv * 4), M = new Uint8Array(nv * 4), O = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0, mouth = null;
   list.forEach((l) => {
-    const m = JC.parts[l.k], p = partP[l.k] || (partP[l.k] = positions(m, RC)), n = view(Int8Array, m.n, RC), id = view(Uint8Array, m.id, RC), ix = view(Uint16Array, m.i, RC), ao = l.ao && JC.ao[l.ao] ? view(Uint8Array, JC.ao[l.ao], RC) : JC.ao[l.k] ? view(Uint8Array, JC.ao[l.k], RC) : null, o = l.at || [0, 0, 0], sc = l.s || 1, col = {}, pm = {}, cr = Math.cos(l.rx || 0), sr = Math.sin(l.rx || 0);
+    const m = part(l.k), { p, n, id, ix } = m, ao = l.ao && JC.ao[l.ao] ? view(Uint8Array, JC.ao[l.ao], RC) : m.ao, o = l.at || [0, 0, 0], sc = l.s || 1, col = {}, pm = {}, cr = Math.cos(l.rx || 0), sr = Math.sin(l.rx || 0);
     for (let i = 0; i < m.nv; i++) {
       const k = id[i], c = col[k] || (col[k] = lin(l.c[k] || "#ffffff")), r = pm[k] || (pm[k] = ((l.pm && l.pm[k]) || PM[k]).map((x) => x * 255));
       for (let j = 0; j < 3; j++) { const y = p[i * 3 + 1], z = p[i * 3 + 2], ny = n[i * 3 + 1], nz = n[i * 3 + 2]; P[(v + i) * 3 + j] = (j === 0 ? p[i * 3] : j === 1 ? y * cr - z * sr : y * sr + z * cr) * sc + o[j]; N[(v + i) * 3 + j] = j === 0 ? n[i * 3] : j === 1 ? ny * cr - nz * sr : ny * sr + nz * cr; K[(v + i) * 4 + j] = c[j]; }
-      K[(v + i) * 4 + 3] = (l.pat && k === 2 ? l.pat : 0) * 20 + (l.cloth ? 130 : 0); for (let j = 0; j < 4; j++) M[(v + i) * 4 + j] = r[j]; O[v + i] = ao ? ao[i] : 255;
+      K[(v + i) * 4 + 3] = (l.pat && k === 2 ? l.pat : 0) * 20 + (l.cloth ? 130 : 0); for (let j = 0; j < 4; j++) M[(v + i) * 4 + j] = r[j]; O[(v + i) * 4] = ao ? ao[i] : 255; if (l.arm) O[(v + i) * 4 + l.arm] = 255;
     }
     for (let i = 0; i < ix.length; i++) I[q + i] = ix[i] + v; if (l.k.startsWith("head_")) { let a = -1, b = -1; for (let i = 0; i < ix.length; i += 3) if (id[ix[i]] === 5) { if (a < 0) a = i; b = i + 3; } mouth = [q + a, q + b]; } v += m.nv; q += ix.length;   // 記下嘴巴在哪，換表情時可以拿掉
   });
-  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position")); A("position", P, 3); A("normal", pad4(N, 3), 4); A("cc", K, 4); A("mm", M, 4); A("ao", pad4(O, 1), 4); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.userData.mouth = mouth; merged.set(key, g); if (merged.size > 320) merged.delete(merged.keys().next().value); return g;   // 只留最近的打扮；不能 dispose，可能還有人穿著
+  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position")); A("position", P, 3); A("normal", pad4(N, 3), 4); A("cc", K, 4); A("mm", M, 4); A("ao", O, 4); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); if (list[0].arm) g.boundingSphere.radius = 0.6; g.userData.mouth = mouth; merged.set(key, g); if (merged.size > 320) merged.delete(merged.keys().next().value); return g;   // 只留最近的打扮；不能 dispose，可能還有人穿著
 }
+/* 會彎的手臂：頂點沿著一條弧線排，從肩膀經過手肘到手腕，手掌保持原樣。arm.xyz 是手肘往哪邊凸，arm.w 是手伸多長；沒有彎就跟直的一樣 */
+const ARM = `uniform vec4 armL; uniform vec4 armR; attribute vec4 ao;
+void bendArm(inout vec3 p, inout vec3 n) {
+  if (ao.y + ao.z < .5) return; vec4 b = ao.y > .5 ? armL : armR;
+  vec3 H = vec3(0., -.262 * b.w, 0.), Q = vec3(0., .031 - .131 * b.w, 0.) + b.xyz, W = H - .062 * normalize(H - Q), T; float t = clamp(p.y / -.2, 0., 1.);
+  vec3 m = 2. * t * (1. - t) * Q + t * t * W; T = normalize((1. - t) * Q + t * (W - Q)); m -= T * (p.y + .2 * t);
+  vec3 v = vec3(-T.z, 0., T.x), q = vec3(p.x, 0., p.z); float c = -T.y, k = 1. / (1. + max(c, -.9));
+  p = m + q * c + cross(v, q) + v * dot(v, q) * k; n = n * c + cross(v, n) + v * dot(v, n) * k;
+}
+`;
+function armShadow(u) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { armL: u.armL, armR: u.armR }); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + ARM).replace("#include <begin_vertex>", "#include <begin_vertex>\n{ vec3 n = vec3(0., 1., 0.); bendArm(transformed, n); }"); }; return m; }
+/* 表情用的眼睛：在臉的表面上用橢圓拼出來，u 往右、v 往上、w 往外。平常是 round（圓圓實心），其他看狀況換 */
+function eyeShape(kind, sd, k) {
+  const key = "eye:" + kind + sd + k; if (partP[key]) return key;
+  const P = [], N = [], D = [], I = [], nx = 0.27 * sd, nz = 0.963, X = (u, v, w) => [u * nz + w * nx, v, -u * nx + w * nz], R = 16, S = 30;
+  // 中心、三個半徑、每一點的顏色編號、要不要把形狀推一下
+  const dome = (cu, cv, cw, ru, rv, rw, id, push) => {
+    const b = D.length; ru *= k; rv *= k;
+    for (let i = 0; i <= R; i++) for (let j = 0; j < S; j++) { const a = i / R * 1.75, t = j / S * Math.PI * 2, p = [Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t)], [x, y] = push ? push(...p) : p, z = Math.cos(a), n = X(x / ru, y / rv, z / rw), l = 127 / Math.hypot(...n); P.push(...X(cu * k + x * ru, cv * k + y * rv, cw + z * rw)); N.push(...n.map((q) => Math.round(q * l))); D.push(typeof id === "function" ? id(x, y) : id); }
+    for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = b + i * S + j, c = b + i * S + (j + 1) % S; I.push(a, a + S, c, c, a + S, c + S); }
+  };
+  EYES[kind](dome); partP[key] = { nv: D.length, p: Float32Array.from(P), n: Int8Array.from(N), id: Uint8Array.from(D), ix: Uint16Array.from(I), ao: null }; return key;
+}
+const ring = (x, y) => { const d = Math.hypot(x, y - 0.06), e = Math.hypot(x, y); return e > 0.88 || d < 0.44 ? 0 : Math.max(1, Math.min(9, Math.round((0.75 - y) * 5.6))); };   // 中間瞳孔、外圈深色，下面比較亮
+const soft = (x, y) => { const e = Math.hypot(x, y), q = Math.hypot(x, y - 0.34); return e > 0.93 || q < 0.86 ? 0 : Math.min(9, Math.round((q - 0.86) * 28)); };   // 只有底部一彎柔和的反光
+const cheek = (x, y) => [x, Math.max(y, -0.34 - 0.42 * x * x)];   // 臉頰往上推，眼睛下緣變平
+// round 圓圓實心（平常）、big 圓亮大眼、brown 棕色眼珠、smile 笑眼；shine 是最早那一對，有一點白色亮點
+const EYES = {
+  big: (dome) => { dome(0, 0, 0, 0.042, 0.041, 0.013, 0); dome(-0.0125, 0.0135, 0.0095, 0.0135, 0.0125, 0.005, 10); dome(0.0145, -0.0155, 0.0088, 0.0066, 0.0058, 0.004, 10); },
+  brown: (dome) => { dome(0, 0, 0, 0.042, 0.041, 0.013, ring); dome(-0.0125, 0.0140, 0.0098, 0.0100, 0.0092, 0.005, 10); },
+  smile: (dome) => { dome(0, 0, 0, 0.043, 0.043, 0.013, 0, cheek); dome(-0.0130, 0.0165, 0.0095, 0.0100, 0.0090, 0.005, 10); },
+  round: (dome) => dome(0, 0, 0, 0.042, 0.042, 0.013, soft)
+};
+const eyeInk = {}, eyePm = {}; { const a = C("#1a1412"), b = C("#a8582a"); for (let i = 0; i < 10; i++) { eyeInk[i] = "#" + a.clone().lerp(b, Math.pow(i / 9, 1.4)).getHexString(); eyePm[i] = PM[4]; } eyeInk[10] = "#ffffff"; eyePm[10] = [0.4, 0, 0, 0]; }   // 顏色編號 0 到 9 由黑到棕，10 是白色亮點
 const NOFIRE = { value: new THREE.Vector3(0, -50, 0) };   // 我的家和頭像沒有讀書房的壁爐
 function charMat(u, E) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.5 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { fireP: E ? NOFIRE : U.fireP, flick: U.flick, tf: U.tf }, E || ENV);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float sit; attribute vec4 cc; attribute vec4 mm; attribute float ao; varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvC = cc.rgb * cc.rgb; vPt = cc.a * 12.75; if (vPt > 6.25) { vPt -= 6.5; float q = max(0., .035 - position.y); transformed.y += q * .86 * sit; transformed.x *= 1. + .5 * q * sit; transformed.z += (transformed.z > 0. ? .55 : -.05) * q * sit; } vM = mm; vAO = ao; vP = position; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vNW = normalize(mat3(modelMatrix) * normal);");
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float sit; attribute vec4 cc; attribute vec4 mm; varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW;\n" + ARM)
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvec3 armP = position; bendArm(armP, objectNormal);")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed = armP; vC = cc.rgb * cc.rgb; vPt = cc.a * 12.75; if (vPt > 6.25) { vPt -= 6.5; float q = max(0., .035 - position.y); transformed.y += q * .86 * sit; transformed.x *= 1. + .5 * q * sit; transformed.z += (transformed.z > 0. ? .55 : -.05) * q * sit; } vM = mm; vAO = ao.x; vP = position; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vNW = normalize(mat3(modelMatrix) * objectNormal);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying float vAO; varying float vPt; varying vec3 vP; varying vec3 vC; varying vec4 vM; varying vec3 vW; varying vec3 vNW; uniform vec3 lampP; uniform vec3 fireP; uniform vec3 tf; uniform float flick; uniform vec3 lit; uniform vec3 pa; uniform vec3 pb; uniform samplerCube cube; uniform vec3 shE[9]; uniform vec3 rimD; uniform vec3 rimC; uniform float envF;
 ${SHE}float h1(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z)-.5; }
@@ -461,7 +508,7 @@ function makeChar(look, E) {
   if (has(look.neck, "scarf")) tl.push({ k: "neck_scarf", c: c({ 12: "#d8453a" }), pm: { 12: KNIT } }); if (has(look.neck, "bowtie")) tl.push({ k: "neck_bowtie", c: c({ 12: "#c9382c" }) }); if (has(look.neck, "pearls")) tl.push({ k: "neck_pearls", c: c({ 11: "#fffaf2" }), pm: { 11: [0.2, 0.7, 0, 0] } }); if (has(look.neck, "tie")) tl.push({ k: "neck_tie", c: c({ 12: "#3f66a6" }) });
   if (has(look.back, "backpack")) tl.push({ k: "back_backpack", c: c({ 12: "#ecae3e", 13: "#b98228" }) }); if (has(look.back, "wings")) tl.push({ k: "back_wings", c: c({ 11: "#fffaf4" }), pm: { 11: [0.7, 0, 0, 0] } }); if (has(look.back, "cape")) tl.push({ k: "back_cape", c: c({ 12: "#c2352c" }), pm: { 12: CLOTH } });
   mesh(tl, torso);
-  const arms = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(0.2 * s, 0.36, 0); p.rotation.z = 0.12 * s; torso.add(p); mesh([{ k: "arm", c: c({ 2: T[0] }), pat: pat === 1 || pat === 2 ? pat : 0, pm: tl[0].pm }], p); return p; });
+  const dm = armShadow(u), arms = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(0.2 * s, 0.36, 0); p.rotation.z = 0.12 * s; torso.add(p); const o = mesh([{ arm: s < 0 ? 1 : 2, k: "arm", c: c({ 2: T[0] }), pat: pat === 1 || pat === 2 ? pat : 0, pm: tl[0].pm }], p); o.customDepthMaterial = dm; p.bend = s < 0 ? u.armL.value : u.armR.value; return p; });
   // 頭、髮型、帽子、臉和耳朵的配件
   const hl = [{ k: "head_" + g, c: c({}), ao: "head_" + g + ">hair_" + hs }, { k: "hair_" + hs, c: c({}), ao: "hair_" + hs + ">hair_" + hs }];
   if (alias === "girl" && !hat) hl.push({ k: "x_pin", c: c({ 12: "#f08ea2" }) }); if (alias === "pony") hl.push({ k: "x_tie1", c: c({ 12: "#f08ea2" }) }); if (alias === "twins") hl.push({ k: "x_ties", c: c({ 12: "#e0483c" }) }); if (alias === "buns" && !covers) hl.push({ k: "x_ribbons", c: c({ 12: "#e0483c" }) });
@@ -470,8 +517,11 @@ function makeChar(look, E) {
   if (has(look.ears, "phones")) hl.push({ k: "ears_phones", c: c({ 12: "#5a7690" }) }); if (has(look.ears, "muffs")) hl.push({ k: "ears_muffs", c: c({ 12: "#f4b8c2" }), pm: { 12: KNIT } });
   mesh(hl, head);
   const HS = 0.305, ec = JC.eye[g + "R"], eyes = [new THREE.Group()]; eyes[0].position.set(0, ec[1] * HS, 0); head.add(eyes[0]);
-  const em = mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })).concat(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: { 4: "#ffffff" }, pm: { 4: [0.4, 0, 0, 0] }, s: 0.27, at: [JC.eye[g + s][0] * HS - (girl ? 0.013 : 0.010), girl ? 0.019 : 0.015, JC.eye[g + s][2] * HS + (girl ? 0.0165 : 0.0135)] }))), eyes[0]); em.scale.y = 1; em.castShadow = false;
-  return { root, hips, torso, head, legs, arms, eyes, u, M };
+  const shine = () => mesh(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: c({}), at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })).concat(["L", "R"].map((s) => ({ k: "eye_" + g + s, c: { 4: "#ffffff" }, pm: { 4: [0.4, 0, 0, 0] }, s: 0.27, at: [JC.eye[g + s][0] * HS - (girl ? 0.013 : 0.010), girl ? 0.019 : 0.015, JC.eye[g + s][2] * HS + (girl ? 0.0165 : 0.0135)] }))), eyes[0]);
+  const eyePair = (n) => { const m = n === "shine" ? shine() : mesh(["L", "R"].map((s) => ({ k: eyeShape(n, s === "L" ? -1 : 1, girl ? 1.16 : 1), c: eyeInk, pm: eyePm, at: [JC.eye[g + s][0] * HS, 0, JC.eye[g + s][2] * HS] })), eyes[0]); m.castShadow = false; return m; }, em = eyePair("round");
+  // 換表情：第一次用到才做，同一時間只畫一對。沒給名字就是平常的眼睛
+  const pairs = { "": em }, face = (n) => { if (!pairs[n]) pairs[n] = eyePair(n); Object.keys(pairs).forEach((q) => { pairs[q].visible = q === n; }); };
+  return { root, hips, torso, head, legs, arms, eyes, face, u, M };
 }
 
 /* 寵物的零件：第一次用到才解開，之後同一種寵物共用，不能 dispose。at 是零件的轉軸位置 */
@@ -485,7 +535,7 @@ function pet(kind) {
   });
   return (petGeos[kind] = out);
 }
-const uniforms = (a, b) => ({ sit: { value: 0 }, lit: { value: new THREE.Vector3(1, 1, 1) }, lampP: { value: new THREE.Vector3(0, -50, 0) }, pa: { value: C(a || "#fff") }, pb: { value: C(b || "#fff") } });
+const uniforms = (a, b) => ({ armL: { value: new THREE.Vector4(0, 0, 0, 1) }, armR: { value: new THREE.Vector4(0, 0, 0, 1) }, sit: { value: 0 }, lit: { value: new THREE.Vector3(1, 1, 1) }, lampP: { value: new THREE.Vector3(0, -50, 0) }, pa: { value: C(a || "#fff") }, pb: { value: C(b || "#fff") } });
 const skin = (E) => charMat(uniforms(), E);
 
 /* 量每秒幾格；手機太吃力時降一點解析度。換解析度一定在畫圖之前做，同一格就重畫，畫面不會空白 */

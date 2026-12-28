@@ -2,9 +2,9 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261228m"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261228m";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228m";
+import { makeChar, armPose, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261228n"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261228n";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228n";
 
 // 寵物在家的動作，每 6 秒換一個；在窩裡就睡覺
 const PET_HOME = ["idle", "wag", "look", "idle", "love", "wink"], PET_REST = ["sleep", "sleep", "yawn", "sleep", "sleep", "sleep"];
@@ -1099,6 +1099,8 @@ function climbStep(st, dt) {
   }
 }
 // 床上的姿勢：u = 0 坐在床邊（背對床）、u = 1 躺平（頭朝床頭）
+// 兩手放在書桌上寫字，手肘往外彎
+function writeAt(c, s) { armPose.desk(c, 0, -0.12, 0.40, 0, 0.505); armPose.desk(c, 1, 0.10 + Math.sin(s * 2.2) * 0.03, 0.43 + Math.sin(s * 7) * 0.012, 0.01, 0.505); }
 function bedPose(c, it, u, edge, outRy) {
   const w = worldOf(it), fa = frontAngle(it), s = dims(it), len = (it.r % 2 ? s.w : s.d) * T;
   const e = u * u * (3 - 2 * u), lx = w.x + Math.sin(fa) * (len / 2 - 0.12), lz = w.z + Math.cos(fa) * (len / 2 - 0.12);
@@ -1129,7 +1131,7 @@ function animPerson(st, dt, s, wander) {
   const c = st.c, act = walking ? "" : st.act, lie = act === "sleep";
   // 每一幀先站直，再擺姿勢
   c.hips.position.set(0, 0.36, 0); c.torso.rotation.set(0, 0, 0); c.head.rotation.set(0, 0, 0);
-  c.legs.forEach((l) => l.rotation.set(0, 0, 0)); c.arms.forEach((a) => a.rotation.set(0, 0, 0));
+  c.legs.forEach((l) => l.rotation.set(0, 0, 0)); armPose.rest(c);
   c.book.visible = act === "book"; c.cup.visible = act === "mug"; c.cookie.visible = false;
   let dr = st.ry - c.root.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.root.rotation.y += dr * Math.min(1, dt * 8);
   if (st.hop) c.root.position.lerpVectors(st.hop.from, st.hop.to, st.hop.t / 0.4); else c.root.position.copy(st.pos);
@@ -1152,14 +1154,14 @@ function animPerson(st, dt, s, wander) {
     if (it) bedPose(c, it, kk < 0.6 ? 0 : Math.min(1, (kk - 0.6) / 0.8), st.pos, st.ry);
     c.torso.position.y = Math.sin(s * 1.2) * 0.008;
   } else if (act === "book") {
-    c.arms.forEach((a, i) => { a.rotation.x = -1.25; a.rotation.z = (i ? -1 : 1) * 0.55; }); c.head.rotation.x = 0.38;
+    [0, 1].forEach((i) => armPose.at(c, i, i ? 0.17 : -0.17, 0.27, 0.32)); c.head.rotation.x = 0.38;
     const ph = (s % 3.2) / 0.7; c.book.userData.page.rotation.z = ph < 1 ? Math.PI * (1 - Math.cos(ph * Math.PI)) / 2 : 0;
   } else if (act === "sitwrite") {
     // 坐在書桌前的椅子上寫字
     c.hips.position.y = SEAT_H.chair; c.legs.forEach((l) => { l.rotation.x = -1.45; });
-    c.torso.rotation.x = 0.22; c.head.rotation.x = 0.42; c.arms[0].rotation.x = -1.05; c.arms[1].rotation.x = -1.1 + Math.sin(s * 7) * 0.08;
+    c.torso.rotation.x = 0.22; c.head.rotation.x = 0.42; writeAt(c, s);
   } else if (act === "write") {
-    c.torso.rotation.x = 0.25; c.head.rotation.x = 0.4; c.arms[0].rotation.x = -1.0; c.arms[1].rotation.x = -1.05 + Math.sin(s * 7) * 0.08;
+    c.torso.rotation.x = 0.25; c.head.rotation.x = 0.4; writeAt(c, s);
   } else if (act === "mug") {
     const cyc = s % 4, up = cyc < 1.2 ? Math.sin(cyc / 1.2 * Math.PI) : 0;
     c.arms[1].rotation.x = -0.75 - up * 1.55; c.arms[1].rotation.z = -0.15 - up * 0.45; c.head.rotation.x = -up * 0.25;
@@ -1184,7 +1186,7 @@ function animPerson(st, dt, s, wander) {
   } else {
     c.hips.position.y = 0.36 + Math.sin(s * 2) * 0.005;
   }
-  const blink = lie ? 0.15 : (s % 4.1) < 0.12 ? 0.15 : 1.25; c.eyes.forEach((e) => { e.scale.y = blink; });
+  const blink = lie ? 0.15 : (s % 4.1) < 0.12 ? 0.15 : 1.25; c.eyes.forEach((e) => { e.scale.y = blink; }); { const f = lie || s % 9 > 4 ? "" : { mug: "smile", petbed: "smile", piano: "smile", watch: "big", book: "brown", spin: "smile" }[act] || ""; if (f !== (c.eye || "")) { c.eye = f; c.face(f); } }
   if (st.pet) {
     const P = st.pet;
     let tx, tz, ty = 0, rot = c.root.rotation.y;
