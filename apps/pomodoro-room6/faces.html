@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>眼睛表情模擬</title>
+<style>
+  :root { --paper: #f3ecdf; --ink: #2b2620; --muted: #7a7062; --line: #ddd2bf; --red: #c8472f; }
+  * { box-sizing: border-box; } body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; padding: max(14px, env(safe-area-inset-top)) 16px 40px; }
+  main { max-width: 520px; margin: 0 auto; } h1 { font: 700 24px/1.2 "Noto Serif TC", "Songti TC", serif; margin: 0 0 10px; } .lab { font-size: 13px; color: var(--muted); margin: 16px 0 6px; } p { margin: 0; }
+  .stage { position: sticky; top: 8px; z-index: 3; border-radius: 20px; overflow: hidden; background: #3b2115; box-shadow: 0 6px 18px rgba(60, 30, 10, .22); }
+  #view { width: 100%; aspect-ratio: 1.42; } #view .k3-canvas { display: block; width: 100% !important; height: 100% !important; } #view .k3-overlay { display: none; }
+  #cover { position: absolute; inset: 0; touch-action: pan-y; cursor: grab; } #cover::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--paper); }
+  .now { position: absolute; bottom: 8px; padding: 2px 10px; border-radius: 99px; background: rgba(255, 250, 241, .92); font-size: 13px; transform: translateX(-50%); white-space: nowrap; } .now.a { left: 25%; } .now.b { left: 75%; }
+  .say { position: absolute; top: 10px; padding: 3px 12px; border-radius: 14px; background: #fffaf1; font-size: 14px; transform: translateX(-50%); } .say.a { left: 25%; } .say.b { left: 75%; }
+  #wait { position: absolute; inset: 0; display: grid; place-items: center; color: #f3ecdf; font-size: 15px; background: #3b2115; } [hidden] { display: none !important; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; } button, a.go { min-height: 44px; padding: 0 13px; border: 1px solid var(--line); border-radius: 12px; background: #fffaf1; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; } button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .eyes { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: #fbf5ea; } .eyes .lab { margin: 0 0 8px; color: var(--ink); font-size: 15px; } .eyes b { font-weight: 700; } .eyes button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+  #diff { font-size: 14px; margin-top: 10px; } #diff .row { margin-top: 8px; }
+  a.go { display: flex; align-items: center; justify-content: center; margin-top: 24px; text-decoration: none; background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+</style></head><body><main>
+  <h1>眼睛表情模擬</h1>
+  <div class="stage"><div id="view"></div><div id="cover"></div><span class="now a" id="na" hidden></span><span class="now b" id="nb" hidden></span><span class="say a" hidden>一起加油！</span><span class="say b" hidden>好！</span><div id="wait">正在準備房間…</div></div>
+  <div class="eyes"><p class="lab"><b id="what">平常</b>的時候用哪一種眼睛</p><div class="row" id="eyes"></div><div id="diff" hidden><span></span><div class="row"><button type="button" id="copy">複製我的選擇</button><button type="button" id="reset">全部還原</button></div></div></div>
+  <div class="row" style="margin-top:14px"><button type="button" id="auto" aria-pressed="false">自動播一輪</button><button type="button" id="swap">換兩個人</button></div>
+  <div id="list"></div>
+  <a class="go" href="index.html">進 App 看主頁和房間</a>
+</main>
+<script src="scene.js?v=20261228r24"></script>
+<script type="module">
+import "./scene3d.js?v=20261228r24";
+const $ = (i) => document.getElementById(i), K3 = window.KaidaScene3D, T = K3._t, KEY = "kaida-room6:faces", store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 無痕模式 */ } } };
+const EYES = [["", "圓圓實心"], ["shine", "白色亮點"], ["big", "圓亮大眼"], ["brown", "棕色眼珠"], ["smile", "笑眼"]], NAME = Object.fromEntries(EYES);
+const LIST = [["坐在書桌前", [["base", "", "平常"], ["act", "read", "看書"], ["act", "homework", "寫作業"], ["act", "pc", "打電腦"], ["act", "lesson", "上課"], ["act", "vocab", "背單字"], ["act", "novel", "看小說"], ["act", "draw", "畫圖"], ["act", "music", "練音樂"]]],
+  ["做動作", [["emo", "think", "想事情"], ["emo", "fist", "加油"], ["emo", "cheer", "歡呼"], ["emo", "wave", "揮手"], ["emo", "clap", "拍手"], ["emo", "thumb", "比讚"], ["emo", "nod", "點頭"], ["emo", "drink", "喝咖啡"], ["emo", "dance", "跳舞"], ["emo", "exercise", "運動"], ["emo", "hungry", "肚子餓"]]],
+  ["其他狀況", [["now", "talk", "說話"], ["now", "rest", "休息時間"], ["now", "done", "專注完成"]]]], ALL = LIST.flatMap((g) => g[1]);
+const LOOKS = [[{ g: "girl", skin: 0, hair: 4, style: "bob", top: "tee-blue", hat: "crown" }, { g: "boy", skin: 0, hair: 1, style: "", top: "hoodie", legs: "jeans" }], [{ g: "girl", skin: 0, hair: 5, style: "twins", top: "tee-pink" }, { g: "boy", skin: 3, hair: 3, style: "spiky", top: "stripe", legs: "khaki" }], [{ g: "girl", skin: 3, hair: 6, style: "long", top: "sweater", hat: "beret", legs: "skirt" }, { g: "boy", skin: 1, hair: 0, top: "tee-blue", hat: "beanie", legs: "blackp" }], [{ g: "girl", skin: 1, hair: 2, style: "bob", top: "overalls", hat: "flower" }, { g: "boy", skin: 6, hair: 7, top: "turtle", face: "glasses", legs: "suitp" }]];
+const BASE = { "": "" }, MAP = { base: BASE, act: T.EYE.ACT, emo: T.EYE.EMO, now: T.EYE.NOW }, WAS = {}; ALL.forEach(([m, k]) => { WAS[m + ":" + k] = MAP[m][k] || ""; });
+let cur = ALL[0], pair = 0, yaw = 0, auto = 0, next = 0, fresh = false; const saved = store.get(); Object.entries(saved).forEach(([k, v]) => { const [m, n] = k.split(":"); if (k in WAS && v in NAME) MAP[m][n] = v; });
+const people = () => [0, 1].map((i) => ({ id: "face" + i, name: "", joined: 1, seat: SEAT[i], look: LOOKS[pair][i], act: cur[0] === "act" ? cur[1] : "homework", up: false, bubble: cur[1] === "talk" ? "好" : "" })), SEAT = [0, 1];
+const who = () => [T.chars().face0, T.chars().face1].filter(Boolean);
+// 平常的眼睛也可以換：把「平常」對到選的那一種
+function wrap() { who().forEach(({ c }) => { if (c._face) return; c._face = c.face; c.face = (n) => c._face(n || BASE[""]); c.face(c.eye || ""); }); }
+// 換眼睛的節奏原本是十幾秒一次，這裡把它往前撥，left 是再過幾秒會換
+function cue(st, left) { const s = st.t; let best = 0, d = 99; for (let k = 0; k < 11; k++) { const g = Math.abs((s + k * 5) % 11 - (11 - left)); if (g < d) { d = g; best = k * 5; } } st.beat = best; }
+function pick(it, keep) { cur = it; fresh = true; next = 0; if (!keep) stop(); K3.setBreak(it[1] === "rest"); T.update(people()); wrap(); document.querySelectorAll(".say").forEach((e) => { e.hidden = it[1] !== "talk"; }); mark(); }
+function drive(now) {
+  if (now < next) return; const k = cur[1]; who().forEach((st, i) => { st.emo = null; if (cur[0] === "emo") { st.emo = k; st.emoT0 = now + 100; } cue(st, cur[0] === "act" || k === "rest" ? (fresh ? 1 : 3) + i * 0.4 : 6.5); });
+  if (k === "done") K3.celebrate(25); next = now + (cur[0] === "emo" ? 4200 : k === "done" ? 7500 : k === "rest" ? 9500 : cur[0] === "act" ? (fresh ? 4600 : 7000) : 5000); fresh = false;
+}
+function mark() {
+  document.querySelectorAll("[data-k]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === cur[0] + ":" + cur[1])); $("what").textContent = cur[2]; const e = MAP[cur[0]][cur[1]] || ""; document.querySelectorAll("[data-e]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.e === e)); $("auto").setAttribute("aria-pressed", !!auto); $("auto").textContent = auto ? "停止播放" : "自動播一輪";
+  const d = diff(); $("diff").hidden = !d.length; $("diff").firstElementChild.textContent = "你改過的：" + d.join("、"); $("copy").textContent = "複製我的選擇";
+}
+const diff = () => ALL.filter(([m, k]) => (MAP[m][k] || "") !== WAS[m + ":" + k]).map(([m, k, n]) => n + "用" + NAME[MAP[m][k] || ""]);
+function keep() { const o = {}; ALL.forEach(([m, k]) => { const v = MAP[m][k] || ""; if (v !== WAS[m + ":" + k]) o[m + ":" + k] = v; }); store.set(o); }
+function stop() { clearInterval(auto); auto = 0; }
+$("list").innerHTML = LIST.map(([h, l]) => `<p class="lab">${h}</p><div class="row">` + l.map(([m, k, n]) => `<button type="button" data-k="${m}:${k}">${n}</button>`).join("") + "</div>").join(""); $("eyes").innerHTML = EYES.map(([k, n]) => `<button type="button" data-e="${k}">${n}</button>`).join("");
+document.addEventListener("click", (e) => {
+  const k = e.target.closest("[data-k]"), y = e.target.closest("[data-e]"); if (k) pick(ALL.find((a) => a[0] + ":" + a[1] === k.dataset.k));
+  if (y) { stop(); MAP[cur[0]][cur[1]] = y.dataset.e; keep(); if (cur[0] === "base") who().forEach(({ c }) => c.face(c.eye || "")); fresh = true; next = 0; mark(); }
+});
+$("auto").onclick = () => { if (auto) { stop(); mark(); return; } let i = 0; const go = () => pick(ALL[i++ % ALL.length], true); auto = setInterval(go, 4600); go(); };
+$("swap").onclick = () => { pair = (pair + 1) % LOOKS.length; pick(cur, !!auto); };
+$("reset").onclick = () => { ALL.forEach(([m, k]) => { MAP[m][k] = WAS[m + ":" + k]; }); keep(); pick(cur); who().forEach(({ c }) => c.face(c.eye || "")); };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText("眼睛表情：" + diff().join("、")); $("copy").textContent = "複製好了"; } catch (e) { $("copy").textContent = "請用截圖"; } };
+let held = null; const cv = $("cover"); cv.addEventListener("pointerdown", (e) => { held = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 舊瀏覽器 */ } }); cv.addEventListener("pointermove", (e) => { if (held == null) return; yaw = Math.max(-1.1, Math.min(1.1, yaw - (e.clientX - held) / 160)); held = e.clientX; }); ["pointerup", "pointercancel"].forEach((n) => cv.addEventListener(n, () => { held = null; }));
+/* 房間照正式版的程式跑，只是鏡頭換成左右兩格特寫 */
+function start() {
+  K3.setTheme("library"); if (!K3.mount($("view"))) { $("wait").textContent = "這台裝置不支援 3D"; return; } K3.setHour(14); T.update(people()); const R = T.renderer(), real = R.render.bind(R), main = T.camera(), V3 = main.position.constructor, cam = new main.constructor(28, 1, 0.05, 60), at = new V3();
+  R.render = (sc, c) => {
+    if (c !== main) return real(sc, c); wrap(); drive(performance.now()); const W = $("view").clientWidth, H = $("view").clientHeight, w = W / 2; R.setScissorTest(true);
+    who().forEach((st, i) => { sc.updateMatrixWorld(); const e = st.c.root.matrixWorld.elements, f = Math.atan2(e[8], e[10]), h = 1.36, q = f + (i ? 0.10 : -0.16) + yaw, up = 0.12, d = h / 2 / Math.tan(14 * Math.PI / 180); at.set(e[12] + Math.sin(f) * 0.12, e[13] + 1.10, e[14] + Math.cos(f) * 0.12); cam.aspect = w / H; cam.position.set(at.x + Math.sin(q) * Math.cos(up) * d, at.y + Math.sin(up) * d, at.z + Math.cos(q) * Math.cos(up) * d); cam.lookAt(at); cam.updateProjectionMatrix(); R.setViewport(i * w, 0, w, H); R.setScissor(i * w, 0, w, H); real(sc, cam); $(i ? "nb" : "na").textContent = NAME[st.c.eye || BASE[""]]; });
+    R.setScissorTest(false); R.setViewport(0, 0, W, H);
+  };
+  const t = setInterval(() => { if (!K3.ready()) return; clearInterval(t); T.update(people()); wrap(); next = 0; setTimeout(() => { $("wait").hidden = true; $("na").hidden = $("nb").hidden = false; }, 700); }, 200);
+}
+mark(); start(); window.__faces = { pick: (k) => pick(ALL.find((a) => a[0] + ":" + a[1] === k)), ALL, who, yaw: (v) => { yaw = v; } };
+</script></body></html>

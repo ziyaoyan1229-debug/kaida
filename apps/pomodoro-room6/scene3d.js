@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228r23";
-import { SIGNS } from "./signs.js?v=20261228r23";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r23";
-import OUTSIDE from "./outside.js?v=20261228r23";
+import V7 from "./vinyl.js?v=20261228r24";
+import { SIGNS } from "./signs.js?v=20261228r24";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r24";
+import OUTSIDE from "./outside.js?v=20261228r24";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -1035,7 +1035,8 @@ function bend(a) { vA.copy(a.elb).applyQuaternion(qA.copy(a.quaternion).invert()
 const armPose = {
   rest(c) { c.arms.forEach((a) => { a.rotation.set(0, 0, 0); a.len = 1; a.elb.set(0, 0, 0); bend(a); }); },
   desk(c, i, x, z, up, top) { desk(c, i, x, z, up, top); bend(c.arms[i]); },
-  at(c, i, x, y, z) { aim(c, i, x, y, z); bend(c.arms[i]); }
+  at(c, i, x, y, z, f, b) { aim(c, i, x, y, z, f, b); bend(c.arms[i]); },   // f 是從現在的姿勢過去幾成
+  strum(c, s) { armPose.at(c, 1, 0.37, 0.45, 0.20, 1, STRUM[1]); armPose.at(c, 0, 0, 0.34 + s * 0.035, 0.27, 1, STRUM[0]); }
 };
 // 端著杯子（或點心），up 是送到嘴邊的程度
 function sip(c, up) { aim(c, 1, 0.16 - up * 0.10, 0.39 + up * 0.18, 0.37 + up * 0.06); c.cup.tilt = c.cookie.tilt = -up * 0.95; c.head.rotation.x = -up * 0.18; }
@@ -1059,13 +1060,17 @@ function finishPose(st, c, key, now) {
   B.forEach((o, i) => P.now[i].copy(o.quaternion)); P.cur[0] = c.arms[0].len; P.cur[1] = c.arms[1].len; P.cy = c.hips.position.y; P.cz = c.hips.position.z;
 }
 const tmpV = new THREE.Vector3();
-/* 表情：做動作時換一對眼睛；平常每隔十幾秒也會換一下，每個人的節奏錯開 */
-const EMO_EYE = { cheer: "smile", clap: "smile", dance: "smile", wave: "smile", thumb: "smile", drink: "smile", coffee: "smile", fist: "big", exercise: "big", book: "brown", nod: "brown", think: "round", hungry: "round" };
-const ACT_EYE = { read: "brown", research: "brown", pc: "brown", code: "brown", lesson: "brown", novel: "big", draw: "smile", craft: "smile", music: "smile", piano: "smile", sing: "smile" };
-const POSE_EYE = { sofa: "big", gaze: "big", float: "big", stand: "big", book: "brown", sitbook: "brown", chalk: "brown", tea: "round", mug: "smile", sitmug: "smile", snack: "smile", pet: "smile", warm: "smile", music: "smile", dance: "smile" };
+/* 眼睛看狀況變化，平常是圓圓實心。shine 白色亮點：想到事情；brown 棕色：認真看；big 圓亮：有精神、好奇；smile：開心。
+   做動作和說話的時候一直維持；坐著做事時每隔十幾秒換一下，每個人的節奏錯開 */
+const EMO_EYE = { cheer: "smile", clap: "smile", dance: "smile", wave: "smile", thumb: "smile", drink: "smile", coffee: "smile", fist: "big", exercise: "big", book: "brown", nod: "brown", think: "shine", hungry: "shine" };
+const ACT_EYE = { read: "brown", homework: "brown", research: "brown", report: "brown", pc: "brown", code: "brown", lesson: "brown", calligraphy: "brown", novel: "big", vocab: "shine", draw: "smile", craft: "smile", journal: "smile", music: "smile", piano: "smile", sing: "smile" };
+const POSE_EYE = { sofa: "big", gaze: "big", float: "big", stand: "shine", tea: "shine", book: "brown", sitbook: "brown", chalk: "brown", mug: "smile", sitmug: "smile", snack: "smile", pet: "smile", warm: "smile", music: "smile", dance: "smile" };
+const NOW_EYE = { done: "smile", talk: "big", rest: "smile" };   // 專注完成、說話、休息時間
 function eyeOf(st, pose, emo, s) {
-  if (emo) return EMO_EYE[emo] || ""; if (st.beat == null) { let h = 7; for (const x of st.m.id) h = (h * 31 + x.charCodeAt(0)) % 997; st.beat = h; }
-  return (s + st.beat) % (11 + st.beat % 5) < 2.8 ? (pose === "sit" ? ACT_EYE[st.m.act] || "round" : POSE_EYE[pose]) || "" : "";
+  if (celebK(0) >= 0) return NOW_EYE.done; if (emo) return EMO_EYE[emo] || ""; if (st.m.bubble) return NOW_EYE.talk;
+  if (st.beat == null) { let h = 7; for (const x of st.m.id) h = (h * 31 + x.charCodeAt(0)) % 997; st.beat = h; }
+  const on = petPlay ? 6 : 3; if ((s + st.beat) % (11 + st.beat % 5) >= on) return "";   // 休息時間笑久一點
+  return pose !== "sit" ? POSE_EYE[pose] || "" : petPlay ? NOW_EYE.rest : ACT_EYE[st.m.act] || "";
 }
 // 眨一下眼，閉著的那一瞬間換；回傳眼睛要張多開
 function setEye(c, want, open, now) {
@@ -1597,6 +1602,6 @@ function proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r
 // 自己的角色正在走動、離開座位或做動作（對話、喝咖啡…）：座位專注時間先暫停
 function meBusy() { const st = Object.values(chars).find((c) => c.m.me); if (!st) return false; return st.mode !== "sit" || !!(st.emo && performance.now() - st.emoT0 < 3000); }
 function meState() { const st = Object.values(chars).find((c) => c.m.me); return st ? { mode: st.mode, spot: st.spot, pose: SPOTS[st.spot] ? SPOTS[st.spot].pose : "", x: +st.pos.x.toFixed(2), z: +st.pos.z.toFixed(2) } : null; }
-window.KaidaScene3D = { walkAll: setWalkAll, viewNow: () => focusZoom, pace: V7.PC, seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), ready: isReady, shown: () => built, setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
+window.KaidaScene3D = { _t: { chars: () => chars, SPOTS, SEATS, update: (m) => update(m), scene: () => scene, renderer: () => renderer, camera: () => camera, V7, animChar, seatRec, walkTo, findPath, free, cellOf, EYE: { ACT: ACT_EYE, EMO: EMO_EYE, NOW: NOW_EYE } }, walkAll: setWalkAll, viewNow: () => focusZoom, pace: V7.PC, seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), ready: isReady, shown: () => built, setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
 window.dispatchEvent(new Event("kaida3d-ready"));
 export { makeChar, armPose, mat, box, cyl, sph, cap, envAt };

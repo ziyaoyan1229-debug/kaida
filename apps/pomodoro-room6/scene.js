@@ -723,7 +723,7 @@
       '<g transform="scale(1.35)">' + charShot(look, true, function () { return character(look, "stand", { smile: true, petX: 24 }); }, yaw) + '</g>';
   }
   /* 首頁的小讀者 */
-  function reader(spec, flat) { return shot(Object.assign({ t: "desk" }, spec, { look: pure(spec.look) }), -56, -76, 112, 82, flat); }
+  function reader(spec, flat) { return shot(Object.assign({ t: "desk" }, spec, { look: pure(spec.look) }), -56, -90, 112, 96, flat); }
 
   window.KaidaScene = { flag: flag, has3d: has3d, shots: shots, reader: reader, pet: petArt, render: render, move: move, preview: preview, bust: bust, ITEMS: ITEMS, CATS: CATS, item: item, growth: growth, has: has, toggle: toggle, STACK: STACK, SKINS: SKINS, HAIRS: HAIRS, ACTS: ACTS, defaultLook: defaultLook, W: W, H: H };
 })();

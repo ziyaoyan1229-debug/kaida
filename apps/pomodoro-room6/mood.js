@@ -1,8 +1,9 @@
 /* 主頁左上角的自己：會眨眼、笑、眨單眼、嚇一跳、揮手、點頭。
    一次把每一格拍成一大張圖，之後只在小畫布上換格子，不佔 3D 資源，手機也不會熱 */
 import * as THREE from "./vendor/three.module.min.js";
-import { film, actor } from "./portrait.js?v=20261228r23";
-import { mat } from "./home3d.js?v=20261228r23";
+import { film, filmDesk, deskWork, actor } from "./portrait.js?v=20261228r24";
+import { mat } from "./home3d.js?v=20261228r24";
+import { armPose } from "./scene3d.js?v=20261228r24";
 
 /* 五官的點，貼著頭的表面（公尺，原點是頭的中心）：arc 笑瞇的眼睛、open 張嘴笑、o 嚇一跳的嘴、smile 微笑 */
 const F = {arcL:[[-0.1714,0.0083,0.2571],[-0.1622,0.0215,0.261],[-0.1529,0.0318,0.2643],[-0.1436,0.0392,0.2673],[-0.1344,0.0436,0.27],[-0.1251,0.0451,0.2725],[-0.1158,0.0436,0.275],[-0.1066,0.0392,0.2774],[-0.0973,0.0318,0.2796],[-0.0881,0.0215,0.2815],[-0.0789,0.0083,0.2831]],arcR:[[0.0789,0.0083,0.2831],[0.0881,0.0215,0.2815],[0.0973,0.0318,0.2796],[0.1066,0.0392,0.2774],[0.1158,0.0436,0.275],[0.1251,0.0451,0.2725],[0.1344,0.0436,0.27],[0.1436,0.0392,0.2673],[0.1529,0.0318,0.2643],[0.1622,0.0215,0.261],[0.1714,0.0083,0.2571]],open:[[0.0089,-0.092,0.2863],[-0.0539,-0.0596,0.2881],[-0.0442,-0.0622,0.2886],[-0.0346,-0.0644,0.2889],[-0.0249,-0.0662,0.2891],[-0.0152,-0.0675,0.2892],[-0.0056,-0.0684,0.2892],[0.004,-0.0688,0.2892],[0.0137,-0.0688,0.2891],[0.0233,-0.0684,0.289],[0.033,-0.0675,0.2888],[0.0427,-0.0662,0.2885],[0.0523,-0.0644,0.288],[0.062,-0.0622,0.2873],[0.0717,-0.0596,0.2864],[0.0699,-0.0842,0.2844],[0.0645,-0.1014,0.2819],[0.0559,-0.1152,0.2793],[0.0445,-0.1257,0.2768],[0.0311,-0.1328,0.2749],[0.0164,-0.1364,0.2738],[0.0013,-0.1364,0.2739],[-0.0134,-0.1328,0.2753],[-0.0268,-0.1257,0.2776],[-0.0381,-0.1152,0.2804],[-0.0467,-0.1014,0.2834],[-0.0521,-0.0842,0.286]],tongue:[[0.0089,-0.1188,0.282],[0.0411,-0.1188,0.2811],[0.0387,-0.1126,0.283],[0.0317,-0.1074,0.2846],[0.0212,-0.1038,0.2857],[0.0089,-0.1026,0.2861],[-0.0034,-0.1038,0.2859],[-0.0139,-0.1074,0.285],[-0.0208,-0.1126,0.2836],[-0.0233,-0.1188,0.2818],[-0.0208,-0.125,0.2799],[-0.0139,-0.1303,0.2781],[-0.0034,-0.1338,0.2769],[0.0089,-0.135,0.2764],[0.0212,-0.1338,0.2767],[0.0317,-0.1303,0.2777],[0.0387,-0.125,0.2793]],o:[[0.0089,-0.0874,0.2871],[0.0309,-0.0874,0.2867],[0.0296,-0.0777,0.288],[0.0257,-0.0691,0.2889],[0.0199,-0.0628,0.2894],[0.0127,-0.0594,0.2897],[0.005,-0.0594,0.2897],[-0.0021,-0.0628,0.2896],[-0.008,-0.0691,0.2892],[-0.0118,-0.0777,0.2883],[-0.0131,-0.0874,0.2871],[-0.0118,-0.0971,0.2854],[-0.008,-0.1057,0.2836],[-0.0021,-0.112,0.282],[0.005,-0.1154,0.2811],[0.0127,-0.1154,0.281],[0.0199,-0.112,0.2819],[0.0257,-0.1057,0.2833],[0.0296,-0.0971,0.285]],smile:[[-0.0309,-0.075,0.2876],[-0.0229,-0.0811,0.2872],[-0.015,-0.0858,0.2866],[-0.007,-0.0892,0.2862],[0.0009,-0.0912,0.2859],[0.0089,-0.0919,0.2857],[0.0168,-0.0912,0.2858],[0.0248,-0.0892,0.286],[0.0327,-0.0858,0.2862],[0.0407,-0.0811,0.2865],[0.0487,-0.075,0.2868]]};
@@ -19,7 +20,7 @@ function faces(c) {
   const ink = mat("#1a1412");
   const head = c.head.children.find((o) => o.isMesh), [m0, m1] = head.geometry.userData.mouth, plain = part(head, (i) => i < m0 || i >= m1), eye = c.eyes[0], both = eye.children.find((o) => o.isMesh), px = both.geometry.attributes.position, one = part(both, (i, a) => px.getX(a[i]) < 0);
   const add = (...a) => { const g = new THREE.Group(); a.forEach((o) => { o.userData.own = 1; g.add(o); }); c.head.add(g); return g; }, arcL = add(line(F.arcL, 0.0085, ink)), arcR = add(line(F.arcR, 0.0085, ink)), open = add(fan(F.open, lip), fan(F.tongue, tongue)), oh = add(fan(F.o, lip)), smile = add(line(F.smile, 0.0075, mat("#4e2417")));
-  // eyes：dot 平常、arc 笑瞇、wink 眨單眼，或 big、brown、smile、round（換一對眼睛）；mouth：平常、open、o、smile；k 是眼睛張多開
+  // eyes：dot 平常（圓圓實心）、arc 笑瞇、wink 眨單眼，或 big、brown、smile、shine（換一對眼睛）；mouth：平常、open、o、smile；k 是眼睛張多開
   return (eyes, mouth, k) => {
     const line = eyes === "arc" || eyes === "wink"; c.face(line || eyes === "dot" ? "" : eyes); if (line) both.visible = false; one.visible = eyes === "wink"; arcL.visible = eyes === "arc"; arcR.visible = line; eye.scale.set(k > 1 ? 1.12 : 1, 1.25 * k, 1);
     head.visible = !mouth; plain.visible = !!mouth; open.visible = mouth === "open"; oh.visible = mouth === "o"; smile.visible = mouth === "smile";
@@ -46,7 +47,7 @@ const CLIPS = {
 Object.assign(CLIPS, {
   beam: [16, (c, f, p) => { const k = UP(p); f(k > 0.35 ? "smile" : "dot", k > 0.35 ? "open" : "", 1); c.head.rotation.z = 0.16 * S(p * Math.PI * 2) * k; c.root.position.y = Math.abs(S(p * Math.PI * 2)) * 0.02 * k; }],
   stare: [16, (c, f, p) => { const k = UP(p); f(k > 0.35 ? "brown" : "dot", "", 1); c.torso.rotation.x = 0.10 * k; c.head.rotation.x = 0.05 * k; c.head.rotation.y = 0.10 * S(p * Math.PI * 2) * k; }],
-  daze: [16, (c, f, p) => { const k = UP(p); f(k > 0.35 ? "round" : "dot", "", 1); c.head.rotation.z = -0.17 * k; c.head.rotation.x = -0.07 * k; }]
+  daze: [16, (c, f, p) => { const k = UP(p); f(k > 0.35 ? "shine" : "dot", "", 1); c.head.rotation.z = -0.17 * k; c.head.rotation.x = -0.07 * k; }]
 });
 const NAMES = Object.keys(CLIPS), COLS = 12, FPS = 15, ACTS = ["wave", "look", "wink", "laugh", "wow", "cheer", "beam", "stare", "daze"], from = {}; let TOTAL = 0; NAMES.forEach((n) => { from[n] = TOTAL; TOTAL += CLIPS[n][0]; });
 
@@ -80,6 +81,35 @@ function play(cv, look, only, cell) {
   p.then((s) => { S0 = s; clip = next(); }).catch((e) => console.warn(e)); requestAnimationFrame(tick);
   return { stop: () => { alive = false; }, act: (a) => { clip = a; t0 = 0; }, ready: p };
 }
+/* 主頁中間的小讀者：坐在書桌前做事，偶爾做個表情或動作。一樣先拍成一大張，之後只換格子。
+   每個 [幾格, 第 i 格的樣子]，o 是整張桌子，p 是 0 到 1；底下先擺好做事的樣子再加上去 */
+const R12 = 12, LOOP = 20, DESK = {
+  think: [24, (o, f, p) => { const k = ease(p * 5) * ease((1 - p) * 5), c = o.c; f(k > 0.4 ? "shine" : "dot", "", 1); armPose.at(c, 1, 0.19, 0.46, 0.40, k); c.head.rotation.z = -0.13 * k; c.head.rotation.x -= 0.20 * k; }],
+  beam: [18, (o, f, p) => { const k = UP(p), c = o.c; f(k > 0.35 ? "smile" : "dot", k > 0.35 ? "open" : "", 1); c.head.rotation.x -= 0.14 * k; c.head.rotation.z = S(p * Math.PI * 4) * 0.10 * k; }],
+  hello: [22, (o, f, p) => { const k = UP(p), c = o.c; f(k > 0.4 ? "arc" : "dot", k > 0.4 ? "open" : "", 1); armPose.at(c, 1, 0.50 + S(p * Math.PI * 8) * 0.07 * k, 0.62, 0.20, k); c.head.rotation.x -= 0.14 * k; c.head.rotation.z = 0.10 * k; }],
+  stretch: [24, (o, f, p) => { const k = UP(p), c = o.c; f(k > 0.35 ? "arc" : "dot", k > 0.35 ? "o" : "", 1); [0, 1].forEach((i) => armPose.at(c, i, (i ? 1 : -1) * 0.52, 0.70, 0.08, k)); c.head.rotation.x -= 0.22 * k; c.torso.rotation.z = S(p * Math.PI * 2) * 0.06 * k; }],
+  look: [22, (o, f, p) => { const k = UP(p), c = o.c; f(k > 0.35 ? "brown" : "dot", "", 1); c.head.rotation.x -= 0.14 * k; c.head.rotation.y = S(p * Math.PI * 2) * 0.5 * k; }],
+  wow: [18, (o, f, p) => { const k = UP(p), c = o.c; f(k > 0.35 ? "big" : "dot", k > 0.35 ? "o" : "", 1 + 0.08 * k); c.head.rotation.x -= 0.18 * k; c.root.position.y = 0.12 + Math.max(0, S(p * Math.PI * 2.6)) * (p < 0.4 ? 0.035 : 0); [0, 1].forEach((i) => armPose.at(c, i, (i ? 1 : -1) * 0.34, 0.42, 0.36, k * 0.9)); }],
+  flip: [16, (o, f, p) => { const k = UP(p), t = ease((p - 0.2) / 0.6); f("dot", "", 1); o.page.visible = p > 0.2 && p < 0.8; o.page.rotation.z = Math.PI * t; armPose.at(o.c, 1, 0.20 - 0.32 * t, 0.36, 0.42, k * 0.8); }]
+};
+// spec 是抽到的人和桌子，host() 回傳現在要放在哪一格裡（主頁重畫時會換）
+function desk(spec, host) {
+  const W = 280, H = 240, cv = document.createElement("canvas"), x = cv.getContext("2d"), acts = ["beam", "hello", "stretch", "look", "wow"].sort(() => Math.random() - 0.5).slice(0, 3).concat("think", spec.act === "read" ? "flip" : []), at = {}, list = [];
+  cv.width = W; cv.height = H; ["work", "blink"].concat(acts).forEach((n) => { at[n] = list.length; for (let i = 0; i < (n === "work" ? LOOP : n === "blink" ? 3 : DESK[n][0]); i++) list.push([n, i]); });
+  const big = document.createElement("canvas"); big.width = 10 * W; big.height = Math.ceil(list.length / 10) * H; const b = big.getContext("2d"); let set = null, ok = false, clip = "work", t0 = 0, n = 0, last = -1, bag = [], alive = true;
+  const ready = filmDesk(spec, list.length, W, H, (o, j) => {
+    set = set || faces(o.c); const [q, i] = list[j]; o.c.root.position.y = 0.12; deskWork(o, q === "work" ? i / LOOP : q === "blink" ? (i + 8) / LOOP : i / LOOP);
+    if (q === "work") set("dot", "", 1); else if (q === "blink") set("dot", "", i === 1 ? 0.12 : 0.5); else DESK[q][1](o, set, i / (DESK[q][0] - 1));
+  }, (src, j) => b.drawImage(src, (j % 10) * W, Math.floor(j / 10) * H)).then(() => { ok = true; }).catch(() => {});
+  const next = () => { n++; if (n % 3) return n % 3 === 1 ? "blink" : "work"; if (!bag.length) bag = acts.slice().sort(() => Math.random() - 0.5); return bag.pop(); };   // 做兩圈事，再來一個表情
+  const tick = (now) => {
+    if (!alive) return; requestAnimationFrame(tick); if (!ok || document.hidden) return; const h = host(); if (!h) return; if (cv.parentNode !== h) { h.append(cv); h.classList.add("live"); } if (!cv.offsetParent) return;
+    if (!t0) t0 = now; const len = clip === "work" || clip === "blink" ? LOOP : DESK[clip][0]; let i = Math.floor((now - t0) / 1000 * R12); if (i >= len) { clip = next(); t0 = now; i = 0; h.classList.toggle("think", clip === "think"); }
+    const j = clip === "work" ? i : clip === "blink" ? (i > 7 && i < 11 ? at.blink + i - 8 : i) : at[clip] + i; if (j === last || calm()) { if (last >= 0) return; } last = j;
+    x.clearRect(0, 0, W, H); x.drawImage(big, (j % 10) * W, Math.floor(j / 10) * H, W, H, 0, 0, W, H);
+  };
+  requestAnimationFrame(tick); return { ready, stop: () => { alive = false; }, act: (a) => { clip = a; t0 = 0; }, big, at, acts };
+}
 /* 個人頁的公仔：一直在動，左右拖著轉，點一下做個動作，放著幾秒會轉回正面 */
 const FRONT = -0.22, TURN = Math.PI * 2, calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 function live(cv, look) {
@@ -103,5 +133,5 @@ function live(cv, look) {
   wear(look); requestAnimationFrame(tick);
   return { wear, stop() { alive = false; on.forEach(([k, f]) => cv.removeEventListener(k, f)); if (A) A.free(); }, act(a) { clip = a; t0 = 0; }, yaw: () => yaw };
 }
-window.KaidaMood = { live, play, sheet, ACTS, from, CLIPS };
-export { play, live, sheet, ACTS };
+window.KaidaMood = { live, play, desk, sheet, ACTS, from, CLIPS };
+export { play, live, desk, sheet, ACTS };
