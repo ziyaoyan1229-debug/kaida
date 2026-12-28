@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228k";
-import { SIGNS } from "./signs.js?v=20261228k";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228k";
-import OUTSIDE from "./outside.js?v=20261228k";
+import V7 from "./vinyl.js?v=20261228l";
+import { SIGNS } from "./signs.js?v=20261228l";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228l";
+import OUTSIDE from "./outside.js?v=20261228l";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -831,9 +831,9 @@ function addChar(m, seat) {
   return st;
 }
 /* ===== 專注彩蛋：書桌時間累積到一個程度，人物身邊會多一點特效 =====
-   1 小時：身邊繞著飛的光點　2 小時：再加腳下一圈暖暖的光　4 小時：再加星星繞著轉、一閃一閃
+   1 小時：身邊繞著飛的光點　2 小時：再加腳下一圈淡淡的暖光　3 小時：再加 logo 那種金色四角星，一閃一閃　5 小時：星星變彩色
    特效都是自己發光（不吃房間燈光），每個人只有幾個小網格，手機也跑得動 */
-const AURA_MIN = [60, 120, 240];
+const AURA_MIN = [60, 120, 180, 300];
 function auraTier(min) { let k = 0; while (k < AURA_MIN.length && min >= AURA_MIN[k]) k++; return k; }
 let _auraTex = null;
 function auraTex() {
@@ -842,10 +842,13 @@ function auraTex() {
   _auraTex = {
     ring: mk((g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,0)"); r.addColorStop(0.5, "rgba(255,255,255,.12)"); r.addColorStop(0.78, "rgba(255,255,255,.85)"); r.addColorStop(0.86, "rgba(255,255,255,.5)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }),
     dot: mk((g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.25, "rgba(255,255,255,.7)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }),
+    // 跟 App 圖示背景一樣的四角閃光星：四個尖角往內彎，中間一團暖光
     star: mk((g) => {
-      const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,.55)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-      g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 17 : 40; g.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr); } g.closePath();
-      g.fillStyle = "#fff"; g.shadowColor = "#fff"; g.shadowBlur = 10; g.lineJoin = "round"; g.strokeStyle = "#fff"; g.lineWidth = 7; g.stroke(); g.fill();
+      const r = g.createRadialGradient(64, 64, 0, 64, 64, 46); r.addColorStop(0, "rgba(255,255,255,.6)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+      const R = 56, k = 7;
+      g.beginPath(); const P = [[0, -R], [R, 0], [0, R], [-R, 0]]; g.moveTo(64 + P[0][0], 64 + P[0][1]);
+      for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4]; g.quadraticCurveTo(64 + (a[0] + b[0]) * k / R, 64 + (a[1] + b[1]) * k / R, 64 + b[0], 64 + b[1]); }
+      g.closePath(); g.fillStyle = "#fff"; g.shadowColor = "#fff"; g.shadowBlur = 8; g.fill();
     })
   };
   return _auraTex;
@@ -863,13 +866,13 @@ function setAura(st, tier) {
   const up = tier > (st.aura ? st.aura.tier : 0);
   clearAura(st); if (!tier) return;
   const X = auraTex(), g = new THREE.Group(), a = { tier, g, born: up ? performance.now() : 0, flies: [], stars: [], ring: null };
-  const gold = tier >= 3 ? 0xffe9a8 : 0xffc870;
-  if (tier >= 2) { a.ring = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), auraMat(X.ring, gold, 0.7)); a.ring.rotation.x = -Math.PI / 2; a.ring.position.y = 0.03; a.ring.renderOrder = 4; a.ring.raycast = () => {}; g.add(a.ring); }
+  const gold = 0xffc870;
+  if (tier >= 2) { a.ring = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), auraMat(X.ring, gold, 0.35)); a.ring.rotation.x = -Math.PI / 2; a.ring.position.y = 0.03; a.ring.renderOrder = 4; a.ring.raycast = () => {}; g.add(a.ring); }
   for (let i = 0; i < 6; i++) { const f = auraSprite(X.dot, i % 2 ? 0xfff0a0 : 0xd8ff9a, 0.17); f.userData = { ph: i * 1.047 + Math.random(), sp: 0.5 + Math.random() * 0.4, h: 0.5 + Math.random() * 0.9, r: 0.5 + Math.random() * 0.2 }; f.renderOrder = 5; g.add(f); a.flies.push(f); }
   if (tier >= 3) {
-    const cols = [0xfff2a6, 0xffc2e0, 0xa8e6ff, 0xfff2a6, 0xc9b8ff];
+    const cols = tier >= 4 ? [0xffb020, 0xff5fa8, 0x3fb8ff, 0x5fe070, 0xa070ff] : [0xffd47a, 0xffc85a, 0xffe08a, 0xffcf6a, 0xffdc94];   // 3 小時金色、5 小時彩色
     for (let i = 0; i < 5; i++) { const s = auraSprite(X.star, cols[i], 0.2); s.userData = { ph: i * Math.PI * 2 / 5, tw: Math.random() * 6 }; s.renderOrder = 6; g.add(s); a.stars.push(s); }
-    for (let i = 0; i < 4; i++) { const s = auraSprite(X.star, 0xffffff, 0.09); s.userData = { fall: Math.random(), x: (Math.random() - 0.5) * 0.9, z: (Math.random() - 0.5) * 0.9 }; s.renderOrder = 6; g.add(s); a.stars.push(s); }
+    for (let i = 0; i < 4; i++) { const s = auraSprite(X.star, tier >= 4 ? cols[i] : 0xffe6a8, 0.09); s.userData = { fall: Math.random(), x: (Math.random() - 0.5) * 0.9, z: (Math.random() - 0.5) * 0.9 }; s.renderOrder = 6; g.add(s); a.stars.push(s); }
   }
   scene.add(g); st.aura = a;
 }
@@ -879,13 +882,13 @@ function tickAura(st, t, now, headY) {
   a.g.position.set(st.pos.x, 0, st.pos.z);
   const pop = a.born ? Math.min(1, (now - a.born) / 900) : 1, ps = pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.45 : 1;   // 剛升級時彈一下
   const br = 0.5 + Math.sin(t * 1.6 + st.t) * 0.5;
-  if (a.ring) { a.ring.scale.setScalar((0.95 + br * 0.08) * ps); a.ring.material.opacity = 0.62 + br * 0.25; }
+  if (a.ring) { a.ring.scale.setScalar((0.95 + br * 0.08) * ps); a.ring.material.opacity = 0.28 + br * 0.12; }
   a.flies.forEach((f) => { const u = f.userData, k = t * u.sp + u.ph; f.position.set(Math.cos(k) * u.r, u.h + Math.sin(k * 1.7) * 0.18, Math.sin(k) * u.r); f.material.opacity = 0.45 + 0.55 * Math.max(0, Math.sin(t * 3 + u.ph * 2)); f.scale.setScalar(0.17 * ps); });
   a.stars.forEach((s) => {
     const u = s.userData;
     if (u.fall != null) { u.fall = (u.fall + 0.006) % 1; s.position.set(u.x, headY + 0.1 - u.fall * (headY + 0.1), u.z); s.material.opacity = Math.sin(u.fall * Math.PI) * 0.9; return; }
     const k = t * 0.7 + u.ph; s.position.set(Math.cos(k) * 0.55, headY - 0.45 + Math.sin(k * 2) * 0.12, Math.sin(k) * 0.55);
-    const tw = 0.6 + 0.4 * Math.sin(t * 4 + u.tw); s.material.opacity = tw; s.scale.setScalar((0.16 + tw * 0.07) * ps); s.material.rotation = t * 0.8 + u.ph;
+    const tw = 0.6 + 0.4 * Math.sin(t * 4 + u.tw); s.material.opacity = tw; s.scale.setScalar((0.13 + tw * 0.12) * ps);
   });
 }
 function removeChar(id) {
