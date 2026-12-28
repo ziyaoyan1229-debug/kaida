@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>專注彩蛋模擬</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2a1a12; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #fff6ec; }
+  body { display: flex; flex-direction: column; }
+  iframe { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; border: 0; display: block; background: #2a1a12; }
+  .pn { flex: none; max-width: 480px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: #3a2418; border-top: 1px solid rgba(255,246,236,.15); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .t { font-size: 13px; opacity: .8; }
+  .v { font: 600 20px ui-monospace, Menlo, monospace; min-width: 64px; text-align: right; }
+  .lv { font-size: 14px; margin: 4px 0 8px; min-height: 20px; color: #ffd47a; }
+  input[type=range] { flex: 1; accent-color: #ffb59e; }
+  .bs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,246,236,.3); background: rgba(255,246,236,.08); color: inherit; cursor: pointer; }
+  button.on { background: #ffb59e; color: #3a2418; border-color: #ffb59e; }
+</style>
+</head>
+<body>
+<iframe id="f" src="../pomodoro-room6/index.html"></iframe>
+<div class="pn">
+  <div class="row"><span class="t">每個人的專注時間</span><input id="r" type="range" min="0" max="360" step="5" value="60"><span class="v" id="v">1:00</span></div>
+  <div class="lv" id="lv"></div>
+  <div class="bs">
+    <button data-m="0">0</button><button data-m="60">1 小時</button><button data-m="120">2 小時</button><button data-m="180">3 小時</button><button data-m="300">5 小時</button>
+    <button data-m="mix">每個人不一樣</button><button id="auto">自動播一輪</button>
+  </div>
+</div>
+<script>
+  // 把房間裡每個人名牌下的書桌時間換成這裡選的時間，特效就會跟著變
+  var f = document.getElementById("f"), r = document.getElementById("r"), v = document.getElementById("v"), lv = document.getElementById("lv");
+  var MIX = [0, 60, 120, 180, 300, 30], mode = 60, timer = 0;
+  function clock(m) { return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); }
+  function level(m) { return m >= 300 ? "5 小時：底盤＋彩色星星＋光點" : m >= 180 ? "3 小時：底盤＋金色星星＋光點" : m >= 120 ? "2 小時：底盤＋光點" : m >= 60 ? "1 小時：光點" : "還沒有特效（1 小時開始）"; }
+  function show() {
+    document.querySelectorAll("[data-m]").forEach(function (b) { b.classList.toggle("on", String(mode) === b.dataset.m); });
+    if (mode === "mix") { v.textContent = "—"; lv.textContent = "六個人分別是 0、1、2、3、5 小時、30 分"; }
+    else { r.value = mode; v.textContent = clock(mode); lv.textContent = level(mode); }
+  }
+  function hook() {
+    var w = f.contentWindow, S = w && w.KaidaScene3D;
+    if (!S || !S.times) return setTimeout(hook, 300);
+    if (S.times.__sim) return;
+    var orig = S.times;
+    S.times = function (map) {
+      var o = {}, ids = Object.keys(map);
+      ids.forEach(function (id, i) { o[id] = clock(mode === "mix" ? MIX[i % MIX.length] : +mode); });
+      return orig(o);
+    };
+    S.times.__sim = true;
+  }
+  f.addEventListener("load", hook); hook();
+  r.addEventListener("input", function () { stop(); mode = +r.value; show(); });
+  document.querySelectorAll("[data-m]").forEach(function (b) { b.addEventListener("click", function () { stop(); mode = b.dataset.m === "mix" ? "mix" : +b.dataset.m; show(); }); });
+  function stop() { clearInterval(timer); timer = 0; document.getElementById("auto").classList.remove("on"); }
+  document.getElementById("auto").addEventListener("click", function () {
+    if (timer) return stop();
+    var seq = [0, 60, 120, 180, 300], k = 0; mode = seq[0]; show(); this.classList.add("on");
+    timer = setInterval(function () { k = (k + 1) % seq.length; mode = seq[k]; show(); }, 5000);
+  });
+  show();
+</script>
+</body>
+</html>
