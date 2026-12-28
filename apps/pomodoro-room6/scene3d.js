@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228r26";
-import { SIGNS } from "./signs.js?v=20261228r26";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r26";
-import OUTSIDE from "./outside.js?v=20261228r26";
+import V7 from "./vinyl.js?v=20261228r27";
+import { SIGNS } from "./signs.js?v=20261228r27";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r27";
+import OUTSIDE from "./outside.js?v=20261228r27";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -633,7 +633,7 @@ const LAYOUTS = {
       { x: -1.05, z: 1.6, ry: -R90, pose: "snack" }, { x: -4.2, z: 1.6, ry: R90, pose: "book" }
     ]
   },
-  // 和室：書桌靠著牆和窗，中間是喝茶的矮桌，角落有打坐的坐墊和盆景
+  // 和室：書桌靠著障子門和窗，中間是暖桌，旁邊有圍爐裏、打坐的坐墊、盆景，前面是緣廊
   washitsu: {
     hide: ["fire", "tv", "sofa", "arm", "love", "bean", "cafeT", "board", "lamp", "books", "snack"],
     seats: [
@@ -641,10 +641,12 @@ const LAYOUTS = {
       { x: -3.9, z: -0.8, ry: -R90 }, { x: -3.9, z: 0.9, ry: -R90 }, { x: -3.9, z: 2.6, ry: -R90 },
       { x: 5.0, z: 0.6, ry: R90 }
     ],
-    obst: [[0.75, 0.95, 2.05, 2.25], [6.15, 1.75, 6.65, 2.25]],
+    obst: [[0.75, 0.95, 2.05, 2.25], [6.15, 1.75, 6.65, 2.25], [2.35, 3.85, 3.55, 5.05]],
     spots: [
       { x: 1.4, z: 0.75, ry: 0, pose: "tea", in: true }, { x: 1.4, z: 2.45, ry: PI, pose: "tea", in: true }, { x: 0.55, z: 1.6, ry: R90, pose: "tea", in: true }, { x: 2.25, z: 1.6, ry: -R90, pose: "tea", in: true },
-      { x: 4.6, z: 3.6, ry: 0.6, pose: "zen" }, { x: 5.8, z: 4.4, ry: 0.6, pose: "zen" }, { x: 6.4, z: 2.6, ry: PI, pose: "gaze" }
+      { x: 4.6, z: 3.6, ry: 0.6, pose: "zen" }, { x: 5.8, z: 4.4, ry: 0.6, pose: "zen" }, { x: 6.4, z: 2.6, ry: PI, pose: "gaze" },
+      { x: 2.02, z: 4.45, ry: R90, pose: "tea", in: true }, { x: 3.88, z: 4.45, ry: -R90, pose: "tea", in: true },
+      { x: 2.75, z: 6.12, ry: 0, pose: "tea", in: true }, { x: 4.35, z: 6.12, ry: 0, pose: "tea", in: true }
     ]
   },
   // 森林木屋：留著火爐和沙發，書桌斜斜散開，有瑜伽墊和戶外伸展
@@ -732,7 +734,8 @@ const RICH = {
     spots: [{ x: 5.85, z: -1.2, ry: R90, pose: "stand" }, { x: 6.3, z: 3.0, ry: PI, pose: "snack" }]
   },
   washitsu: {
-    obst: [[6.3, -1.4, 7.0, -0.2], [-4.1, 4.5, -3.5, 5.1], [6.2, -3.3, 7.0, -2.6], [-1.6, 5.6, 0.0, 6.2]],
+    // 屏風、床之間、階梯櫃、坪庭、三盞行燈、緣廊上的木盤和蚊香豬
+    obst: [[6.3, -1.5, 7.0, -0.1], [-5.0, 3.8, -3.95, 7.0], [5.1, -4.0, 7.8, -3.4], [-2.95, 5.5, 0.1, 6.75], [-4.7, 3.25, -4.35, 3.6], [4.77, -3.8, 5.1, -3.45], [6.45, 3.4, 6.8, 3.7], [3.3, 5.9, 3.8, 6.4], [5.15, 6.1, 5.5, 6.5]],
     spots: [{ x: -3.25, z: 4.8, ry: -R90, pose: "gaze" }]
   },
   cabin: {
@@ -777,7 +780,8 @@ function buildRoom() {
   });
   embers = makeParticles(40, THEME === "space" ? 0x7ae4ff : 0xffa040, 0.06, () => new THREE.Vector3(-4.3 + Math.random() * 0.15, 0.45 + Math.random() * 0.4, -1.6 + (Math.random() - 0.5) * 0.5));
   dust = makeParticles(50, 0xfff1d0, 0.03, () => new THREE.Vector3(-0.8 + Math.random() * 2.4, 0.2 + Math.random() * 2.4, -3.6 + Math.random() * 2.6));
-  steam = makeParticles(14, 0xffffff, 0.1, () => new THREE.Vector3(2.2 + (Math.random() - 0.5) * 0.06, 1.62, -3.6));
+  const sp = !CLASSIC && THEME === "washitsu" ? [2.25, 1.38, -3.7] : [2.2, 1.62, -3.6];   // 咖啡機，和室是鐵瓶的壺嘴
+  steam = makeParticles(14, 0xffffff, 0.1, () => new THREE.Vector3(sp[0] + (Math.random() - 0.5) * 0.06, sp[1], sp[2]));
   [embers, dust, steam].forEach((p) => { p.pts.raycast = () => {}; }); embers.pts.visible = has3("fire");
 }
 function makeParticles(n, color, size, spawn) {

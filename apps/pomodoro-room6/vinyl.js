@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261228q";
+import GLOW from "./glow.js?v=20261228t";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -14,7 +14,7 @@ let geos = {};
 let blobs = {};
 /* 檔案格式：目錄長度（4 位元組）、目錄（JSON）、後面是網格和貼圖 */
 /* 房間檔自己的版本：重新打包 vinyl/ 裡的檔案才改。只改程式時不用動，使用者就不必重新下載每間房間 */
-const PACKS = "20261227a", PETS = "20261228a";
+const PACKS = "20261228b", PETS = "20261228a";
 async function grab(name, progress) {
   const r = await fetch("vinyl/" + name + ".bin?v=" + (name === "pets" ? PETS : PACKS)); if (!r.ok && r.status) throw new Error(name + " " + r.status);
   const total = +r.headers.get("content-length") || SIZE[name] || 8e6; let buf;
@@ -214,7 +214,7 @@ function bulbs() { const P = [], run = (ax, az, bx, bz, n) => { for (let k = 0; 
 function lamps(sc) {
   const lk = look(), warm = "#ffdcae", halo = "#ffb866", P = bulbs(), hang = J.spr || [], desk = J.dl0, L = [], H = [], move = (p, x, y, z) => p.clone().add(new THREE.Vector3(x, y, z));
   J.lamps.map(V).forEach((p, i) => {
-    if (i < 3) { L.push([p, warm, 0.5, 0.35]); H.push([p, halo, 0.62, 0.34, 0.6]); }   // 吧台上的吊燈
+    if (i < Math.min(3, desk)) { L.push([p, warm, 0.5, 0.35]); H.push([p, halo, 0.62, 0.34, 0.6]); }   // 吧台上的吊燈
     else if (i < desk) { L.push([move(p, 0, -0.1, 0), warm, 2.3, 0.4]); H.push([p, halo, 1.7, 0.24, 0.5], [p, "#ffe2b0", 0.55, 0.2, 0.42]); }   // 落地燈
     else { L.push([p, warm, 0.6, 0.4]); H.push([p, halo, 0.95, 0.26, 0.56]); }   // 桌上的檯燈
   });
