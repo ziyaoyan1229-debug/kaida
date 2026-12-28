@@ -1,10 +1,10 @@
 /* 角色和寵物的大頭照：用同一套 3D 公仔拍成圖片，給商店、個人卡、好友頭像、首頁的小讀者用。
    scene.js 的 KaidaScene.shots 記下畫面上需要哪些照片，這裡一張一張拍好再貼回去；一陣子沒人用就把 3D 畫布收掉省記憶體 */
 import * as THREE from "./vendor/three.module.min.js";
-import V7 from "./vinyl.js?v=20261228r20";
-import { makeChar } from "./scene3d.js?v=20261228r20";
-import { makePet } from "./pets.js?v=20261228r20";
-import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r20";
+import V7 from "./vinyl.js?v=20261228r21";
+import { makeChar, armPose } from "./scene3d.js?v=20261228r21";
+import { makePet } from "./pets.js?v=20261228r21";
+import { mat, box, cyl, sph, puff, blob } from "./home3d.js?v=20261228r21";
 
 const SHOTS = window.KaidaScene.shots, KEEP = 220, IDLE = 25000;
 let R = null, scene, cam, light, prev = null, busy = false, idleT = 0, lives = 0;
@@ -69,7 +69,7 @@ function pen(g, c) { const p = cyl(0.01, 0.01, 0.2, c, 0.13, 0.09, 0.02, g); p.r
 function deskScene(g, s) {
   const at = (f, x, z) => { const o = new THREE.Group(); o.position.set(x, TOP, z); f(o, s); g.add(o); };
   const c = person(s.look, 0, true); c.root.position.set(0, 0.12, -0.34); c.torso.rotation.x = 0.06; c.head.rotation.x = 0.16;
-  c.arms.forEach((a, i) => { a.rotation.set(s.act === "laptop" ? -1.05 : -1.12, 0, (i ? -1 : 1) * 0.22); }); g.add(c.root);
+  [0, 1].forEach((i) => armPose.desk(c, i, (i ? 1 : -1) * (s.act === "laptop" ? 0.1 : s.act === "read" ? 0.18 : 0.12), 0.33, s.act === "laptop" ? 0.025 : 0, TOP - 0.12)); g.add(c.root);
   box(1.5, 0.06, 0.62, "#a5713f", 0, TOP - 0.03, 0.04, g); box(1.36, TOP - 0.06, 0.05, "#8a5a38", 0, (TOP - 0.06) / 2, 0.24, g); [-1, 1].forEach((k) => box(0.07, TOP - 0.06, 0.5, "#8a5a38", k * 0.66, (TOP - 0.06) / 2, 0.02, g));
   at(ACT[s.act], 0, 0.08); at(DECO[s.l], -0.55, 0.06); at(DECO[s.r], 0.55, 0.08);
   const sh = blob(1.4, 0.55); g.add(sh);
