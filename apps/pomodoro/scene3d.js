@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228w";
-import { SIGNS } from "./signs.js?v=20261228w";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228w";
-import OUTSIDE from "./outside.js?v=20261228w";
+import V7 from "./vinyl.js?v=20261228x";
+import { SIGNS } from "./signs.js?v=20261228x";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228x";
+import OUTSIDE from "./outside.js?v=20261228x";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -419,6 +419,7 @@ function envAt(h) {
 let env = envAt(hourNow()), skyCanvas = null, skyTex = null;
 function drawSky(e) {
   const c = skyCanvas, g = c.getContext("2d"), W = 256, H = 192, h = e.h;
+  const live = viewOn();   // 窗戶看得到真正的外景時，這裡只畫天空（太陽、月亮、星星、雲），地面那層由外景補上；太空的地球和月亮照畫，當作遠方的背景
   if (T().sky === "space") {
     // 太空艙窗外：星空、慢慢轉的地球和月亮
     g.fillStyle = "#03050d"; g.fillRect(0, 0, W, H);
@@ -444,13 +445,14 @@ function drawSky(e) {
     g.globalAlpha = Math.min(1, e.dark * 1.3); g.fillStyle = "#fff4d2"; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill();
     g.fillStyle = e.top; g.beginPath(); g.arc(x + 7, y - 5, 13, 0, 7); g.fill(); g.globalAlpha = 1;
   }
-  if (T().rain) { g.fillStyle = "rgba(60,70,88,.5)"; g.fillRect(0, 0, W, H); }
+  if (T().rain && !live) { g.fillStyle = "rgba(60,70,88,.5)"; g.fillRect(0, 0, W, H); }
   g.globalAlpha = 0.8 * (1 - e.dark * 0.8); g.fillStyle = lerpC("#ffffff", e.bot, 0.35);
   const drift = (h * 18) % 300;
   [[40, 90], [150, 60], [210, 100]].forEach(([x, y]) => { x = ((x + drift) % 300) - 30; g.beginPath(); g.ellipse(x, y, 26, 9, 0, 0, 7); g.ellipse(x + 14, y - 6, 16, 9, 0, 0, 7); g.fill(); });
   g.globalAlpha = 1;
   const land = LAND[T().sky];
-  if (land) land(g, e, W, H, performance.now() / 1000);
+  if (live) {}
+  else if (land) land(g, e, W, H, performance.now() / 1000);
   else {
   // 遠山與樹
   g.fillStyle = lerpC("#9cbf8a", "#1c2a44", e.dark);
@@ -536,6 +538,37 @@ const LAND = {
   }
 };
 function applyEnv(e) { V7.applyEnv(e, renderer); OUTSIDE.light(e, scene, V7.dimNow()); drawSky(e); }
+
+/* ===== 窗外：從窗戶往外看到的就是房間外面那片景（同一個 3D 世界），所以景色和大小都對得上 =====
+   像站在窗前 VIEW_D 公尺往外看。只畫外景那一層，畫在一張小圖上，再跟畫好的天空疊在一起 */
+const VIEW_D = 3, VIEW_MS = 150;
+let viewRT = null, viewCam = null, viewMat = null, viewNext = 0, viewLive = false;
+const viewCC = new THREE.Color();
+function viewOn() { return viewLive && OUTSIDE.ok(); }
+function viewSetup() {
+  const o = V7.win(); viewLive = false; if (!o || !o.geometry.parameters) return;
+  const { width: w, height: h } = o.geometry.parameters, H = Math.round(512 * h / w);
+  if (!viewRT) {
+    viewCam = new THREE.PerspectiveCamera(30, 1, 1, 150); viewCam.layers.set(1);
+    viewMat = new THREE.ShaderMaterial({ uniforms: { sky: { value: null }, view: { value: null }, on: { value: 0 } },
+      vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: "uniform sampler2D sky; uniform sampler2D view; uniform float on; varying vec2 vU; void main() { vec3 s = texture2D(sky, vU).rgb; vec4 v = texture2D(view, vU) * on; gl_FragColor = vec4(s * (1. - v.a) + v.rgb, 1.);\n#include <colorspace_fragment>\n}" });
+  }
+  if (!viewRT || viewRT.height !== H) { if (viewRT) viewRT.dispose(); viewRT = new THREE.WebGLRenderTarget(512, H, { samples: 4 }); }
+  viewMat.uniforms.sky.value = skyTex; viewMat.uniforms.view.value = viewRT.texture; viewMat.uniforms.on.value = 0;
+  if (o.material !== viewMat) { o.material.dispose(); o.material = viewMat; }
+  const p = o.position; viewCam.fov = 2 * Math.atan(h / 2 / VIEW_D) * 180 / Math.PI; viewCam.aspect = w / h; viewCam.near = VIEW_D + 0.02; viewCam.far = 150;
+  viewCam.position.set(p.x, p.y, p.z + VIEW_D); viewCam.lookAt(p.x, p.y, p.z - 10); viewCam.updateProjectionMatrix(); viewCam.updateMatrixWorld();
+  viewLive = true; viewNext = 0;
+}
+function renderView(now) {
+  if (!viewMat || !viewLive || now < viewNext) return; viewNext = now + VIEW_MS;
+  if (!OUTSIDE.ok()) { viewMat.uniforms.on.value = 0; return; }
+  const bg = scene.background, rt = renderer.getRenderTarget(), ca = renderer.getClearAlpha(), sh = renderer.shadowMap.needsUpdate; renderer.getClearColor(viewCC);
+  scene.background = null; renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(viewRT); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, viewCam);
+  renderer.setRenderTarget(rt); renderer.setClearColor(viewCC, ca); scene.background = bg; renderer.shadowMap.needsUpdate = sh;
+  if (!viewMat.uniforms.on.value) { viewMat.uniforms.on.value = 1; drawSky(env); }
+}
 
 /* ===== 房間主題 =====
    房間本身（牆、地板、家具、擺設）在 vinyl/<主題>.bin，這裡只有座位、走道和窗外 */
@@ -787,6 +820,7 @@ function buildRoom() {
   skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace; skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
   const tc = document.createElement("canvas"); tc.width = 128; tc.height = 96; tvTex = new THREE.CanvasTexture(tc); tvTex.colorSpace = THREE.SRGBColorSpace; tvTex.userData = { c: tc };
   V7.buildRoom(scene, skyTex, tvTex, renderer, env);
+  viewSetup();
   record = V7.recordMesh(); scene.add(record); V7.signs(CLASSIC ? [] : SIGNS[THEME] ? SIGNS[THEME]() : []);
   const noteTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.font = "bold 48px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("♪", 32, 34); return new THREE.CanvasTexture(c); })();
   if (has3("tv")) for (let i = 0; i < 4; i++) { const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color: [0xff8a6a, 0x9cc8ff, 0xffd27a, 0xb8e08a][i], transparent: true, depthWrite: false })); n.scale.setScalar(0.24); n.userData = { ph: i / 4 }; n.raycast = () => {}; scene.add(n); notes.push(n); }
@@ -1441,6 +1475,7 @@ function step() {
   if (now > tvNext) { drawTV(t); tvNext = now + 120; }
   record.rotation.y -= dt * 3.5;
   notes.forEach((n) => { const l = (t * 0.25 + n.userData.ph) % 1; n.position.set(-4.5 + l * 0.5 + Math.sin(l * 9 + n.userData.ph * 6) * 0.12, 1.15 + l * 1.3, 1.45 - n.userData.ph * 0.3); n.material.opacity = Math.sin(l * Math.PI) * 0.9; });
+  renderView(now);
   if (now > envNext) { env = envAt(hourNow()); applyEnv(env); envNext = now + 20000; }
   else if (T().skyAnim && now > skyNext) { drawSky(env); skyNext = now + 80; }
   Object.values(chars).forEach((st) => animChar(st, dt, now));
