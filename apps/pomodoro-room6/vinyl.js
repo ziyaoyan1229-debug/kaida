@@ -389,7 +389,7 @@ const partP = {}, merged = new Map();
 function merge(list) {
   const key = JSON.stringify(list); if (merged.has(key)) return merged.get(key);
   let nv = 0, ni = 0; list.forEach((l) => { const m = JC.parts[l.k]; nv += m.nv; ni += m.i[1]; });
-  const P = new Float32Array(nv * 3), N = new Int8Array(nv * 3), K = new Uint8Array(nv * 4), M = new Uint8Array(nv * 4), O = new Uint8Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
+  const P = new Float32Array(nv * 3), N = new Int8Array(nv * 3), K = new Uint8Array(nv * 4), M = new Uint8Array(nv * 4), O = new Uint8Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0, mouth = null;
   list.forEach((l) => {
     const m = JC.parts[l.k], p = partP[l.k] || (partP[l.k] = positions(m, RC)), n = view(Int8Array, m.n, RC), id = view(Uint8Array, m.id, RC), ix = view(Uint16Array, m.i, RC), ao = l.ao && JC.ao[l.ao] ? view(Uint8Array, JC.ao[l.ao], RC) : JC.ao[l.k] ? view(Uint8Array, JC.ao[l.k], RC) : null, o = l.at || [0, 0, 0], sc = l.s || 1, col = {}, pm = {}, cr = Math.cos(l.rx || 0), sr = Math.sin(l.rx || 0);
     for (let i = 0; i < m.nv; i++) {
@@ -397,9 +397,9 @@ function merge(list) {
       for (let j = 0; j < 3; j++) { const y = p[i * 3 + 1], z = p[i * 3 + 2], ny = n[i * 3 + 1], nz = n[i * 3 + 2]; P[(v + i) * 3 + j] = (j === 0 ? p[i * 3] : j === 1 ? y * cr - z * sr : y * sr + z * cr) * sc + o[j]; N[(v + i) * 3 + j] = j === 0 ? n[i * 3] : j === 1 ? ny * cr - nz * sr : ny * sr + nz * cr; K[(v + i) * 4 + j] = c[j]; }
       K[(v + i) * 4 + 3] = (l.pat && k === 2 ? l.pat : 0) * 20 + (l.cloth ? 130 : 0); for (let j = 0; j < 4; j++) M[(v + i) * 4 + j] = r[j]; O[v + i] = ao ? ao[i] : 255;
     }
-    for (let i = 0; i < ix.length; i++) I[q + i] = ix[i] + v; v += m.nv; q += ix.length;
+    for (let i = 0; i < ix.length; i++) I[q + i] = ix[i] + v; if (l.k.startsWith("head_")) { let a = -1, b = -1; for (let i = 0; i < ix.length; i += 3) if (id[ix[i]] === 5) { if (a < 0) a = i; b = i + 3; } mouth = [q + a, q + b]; } v += m.nv; q += ix.length;   // 記下嘴巴在哪，換表情時可以拿掉
   });
-  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position")); A("position", P, 3); A("normal", pad4(N, 3), 4); A("cc", K, 4); A("mm", M, 4); A("ao", pad4(O, 1), 4); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); merged.set(key, g); if (merged.size > 320) merged.delete(merged.keys().next().value); return g;   // 只留最近的打扮；不能 dispose，可能還有人穿著
+  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, n !== "position")); A("position", P, 3); A("normal", pad4(N, 3), 4); A("cc", K, 4); A("mm", M, 4); A("ao", pad4(O, 1), 4); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.userData.mouth = mouth; merged.set(key, g); if (merged.size > 320) merged.delete(merged.keys().next().value); return g;   // 只留最近的打扮；不能 dispose，可能還有人穿著
 }
 const NOFIRE = { value: new THREE.Vector3(0, -50, 0) };   // 我的家和頭像沒有讀書房的壁爐
 function charMat(u, E) {
