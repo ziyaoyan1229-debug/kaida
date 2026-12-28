@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261228r25";
-import { SIGNS } from "./signs.js?v=20261228r25";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r25";
-import OUTSIDE from "./outside.js?v=20261228r25";
+import V7 from "./vinyl.js?v=20261228r26";
+import { SIGNS } from "./signs.js?v=20261228r26";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261228r26";
+import OUTSIDE from "./outside.js?v=20261228r26";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -789,7 +789,7 @@ function makeParticles(n, color, size, spawn) {
   return { pts, pos, life, spawn, n };
 }
 
-function lighting() { V7.lighting(scene, renderer); scene.fog = null; OUTSIDE.build(scene, THEME, V7.softBox); applyEnv(env); }
+function lighting() { V7.lighting(scene, renderer); scene.fog = null; OUTSIDE.build(scene, THEME); applyEnv(env); }
 
 /* ===== 角色狀態 ===== */
 function seatPos(i) { const s = SEATS[i]; return { x: s.x, z: s.z }; }
@@ -1571,19 +1571,27 @@ async function enterRoom() {
   if (isReady()) { busyKey = ""; return; }
   busyKey = key; tell("load");
   try {
-    const ok = await V7.enter(want.theme, want.classic, (k) => { if (busyKey === key) tell("load", k); });
+    const outside = OUTSIDE.load(want.theme);   // 外面的景色一起下載
+    const slow = new Promise((r) => setTimeout(r, 5000));   // 外景太慢就先進房間，好了再補上
+    const ok = await V7.enter(want.theme, want.classic, (k) => { if (busyKey === key) tell("load", k); }, Promise.race([outside, slow]));
     if (!ok || busyKey !== key) return;
     THEME = want.theme; CLASSIC = want.classic; built = true; rebuild(); rsW = 0; resize(null, true); step(); tries = 0; busyKey = ""; tell("ready");   // 先把每個人擺到位子上再畫第一格
+    lateOutside(outside, 0);
   } catch (e) {
     if (busyKey !== key) return;
     console.warn(e); busyKey = "";
     if (++tries < 4) retryT = setTimeout(enterRoom, tries * 1500); else { tries = 0; retryT = setTimeout(enterRoom, 20000); tell("fail"); }
   }
 }
-window.addEventListener("online", () => { if (!isReady()) enterRoom(); });
+/* 進房間時外景還沒下載好：先看到單色的地面，下載好再換上；失敗就隔一段時間再試 */
+async function lateOutside(p, n) {
+  if (OUTSIDE.ok()) return; const theme = THEME, ok = await p; if (THEME !== theme || OUTSIDE.ok()) return;
+  if (ok) { OUTSIDE.build(scene, THEME); applyEnv(env); } else if (n < 6) setTimeout(() => { if (THEME === theme) lateOutside(OUTSIDE.load(theme), n + 1); }, 3000 * (n + 1));
+}
+window.addEventListener("online", () => { if (!isReady()) enterRoom(); else if (!OUTSIDE.ok()) lateOutside(OUTSIDE.load(THEME), 0); });
 function rebuild() {
   Object.keys(chars).forEach((id) => removeChar(id)); chars = {}; reserved = {};
-  scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material && o.material.map; if (m && m.isCanvasTexture) m.dispose(); });   // 舊房間的網格和招牌貼圖還給手機；人已經先移走了，公仔的網格是共用的不能清
+  scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material && o.material.map; if (m && m.isCanvasTexture) m.dispose(); if (o.shadow) o.shadow.dispose(); });   // 舊房間的網格、招牌貼圖和影子貼圖還給手機；人已經先移走了，公仔的網格是共用的不能清
   while (scene.children.length) scene.remove(scene.children[0]);
   notes = []; seatProps = [];
   applyLayout(); buildRoom(); lighting(); envNext = 0; focusMe = true;
