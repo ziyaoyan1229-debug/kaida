@@ -8,31 +8,80 @@
   function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function safeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
-  var lang = safeGet("kaida-lang") === "en" ? "en" : "zh";
-  document.documentElement.lang = lang === "en" ? "en" : "zh-Hant-TW";
+  /* 語言：zh 繁體中文、sc 簡體中文、ja 日本語、ko 한국어、en English。
+     zh/en 的字串寫在各 App 裡；其他語言放在 App 的 lang/<代碼>.js，用到才載入（K.langSrc 給路徑） */
+  var LANGS = ["zh", "sc", "ja", "ko", "en"];
+  var HTML_LANG = { zh: "zh-Hant-TW", sc: "zh-Hans-CN", ja: "ja", ko: "ko", en: "en" };
+  var LOCALE = { zh: "zh-TW", sc: "zh-CN", ja: "ja-JP", ko: "ko-KR", en: "en" };
+  var FALLBACK = { zh: ["zh"], sc: ["sc", "zh"], ja: ["ja", "en", "zh"], ko: ["ko", "en", "zh"], en: ["en", "zh"] };
+  var stored = safeGet("kaida-lang");
+  var lang = LANGS.indexOf(stored) >= 0 ? stored : "zh";
+  document.documentElement.lang = HTML_LANG[lang];
 
-  var dict = { zh: {}, en: {} };
+  var dict = { zh: {}, sc: {}, ja: {}, ko: {}, en: {} };
+  var names = { sc: {}, ja: {}, ko: {}, en: {} };
+  var loaded = { zh: true, en: true };
   var listeners = [];
 
   var K = {
     MARK: MARK,
+    LANGS: LANGS,
+    LANG_NAMES: { zh: "繁體中文", sc: "简体中文", ja: "日本語", ko: "한국어", en: "English" },
     lang: function () { return lang; },
+    /* 有沒有存過語言（第一次打開 App 要先問） */
+    langChosen: function () { return LANGS.indexOf(safeGet("kaida-lang")) >= 0; },
+    /* 給 Intl / toLocaleString 用的地區代碼 */
+    locale: function () { return LOCALE[lang]; },
+    /* 依手機語言猜一個預設 */
+    guessLang: function () {
+      var n = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+      if (/^zh-(cn|sg|hans)/.test(n) || n === "zh") return n === "zh" ? "zh" : "sc";
+      if (/^zh/.test(n)) return "zh";
+      if (/^ja/.test(n)) return "ja";
+      if (/^ko/.test(n)) return "ko";
+      if (/^en/.test(n)) return "en";
+      return "zh";
+    },
     addStrings: function (d) {
-      Object.keys(d.zh || {}).forEach(function (k) { dict.zh[k] = d.zh[k]; });
-      Object.keys(d.en || {}).forEach(function (k) { dict.en[k] = d.en[k]; });
+      Object.keys(d).forEach(function (l) {
+        if (!dict[l]) return;
+        Object.keys(d[l]).forEach(function (k) { dict[l][k] = d[l][k]; });
+        if (l !== "zh" && l !== "en") loaded[l] = true;
+      });
+    },
+    /* 物品、家具、名言這類資料本身只有 zh/en；其他語言用「繁中原文 → 譯名」對照 */
+    addNames: function (d) {
+      Object.keys(d).forEach(function (l) { if (names[l]) Object.keys(d[l]).forEach(function (k) { names[l][k] = d[l][k]; }); });
+    },
+    /* 拿資料物件的名稱：o.zh / o.en，其他語言查對照，查不到用英文（簡中查不到用繁中） */
+    nm: function (zh, en) {
+      if (lang === "zh") return zh;
+      if (lang === "en") return en != null ? en : (names.en[zh] != null ? names.en[zh] : zh);
+      var v = names[lang] && names[lang][zh];
+      if (v != null) return v;
+      return lang === "sc" ? zh : (en != null ? en : zh);
     },
     t: function (key, vars) {
-      var s = (dict[lang][key] != null ? dict[lang][key] : dict.zh[key]);
+      var s = null, fb = FALLBACK[lang];
+      for (var i = 0; i < fb.length && s == null; i++) s = dict[fb[i]][key];
       if (s == null) return key;
       if (vars) s = s.replace(/\{(\w+)\}/g, function (_, v) { return vars[v] != null ? vars[v] : ""; });
       return s;
     },
     onLang: function (fn) { listeners.push(fn); },
     setLang: function (l) {
-      lang = l; safeSet("kaida-lang", l);
-      document.documentElement.lang = l === "en" ? "en" : "zh-Hant-TW";
-      K.applyStatic();
-      listeners.forEach(function (fn) { fn(); });
+      if (LANGS.indexOf(l) < 0) l = "zh";
+      var go = function () {
+        lang = l; safeSet("kaida-lang", l);
+        document.documentElement.lang = HTML_LANG[l];
+        K.applyStatic();
+        listeners.forEach(function (fn) { try { fn(); } catch (e) { setTimeout(function () { throw e; }); } });
+      };
+      if (loaded[l] || !K.langSrc) return go();
+      var sc = document.createElement("script");
+      sc.src = K.langSrc(l);
+      sc.onload = sc.onerror = function () { loaded[l] = true; go(); };
+      document.head.appendChild(sc);
     },
     /* data-i18n="key" 換文字；data-i18n-ph 換 placeholder；data-i18n-aria 換 aria-label */
     applyStatic: function (root) {
@@ -42,7 +91,7 @@
       root.querySelectorAll("[data-i18n-aria]").forEach(function (el) { el.setAttribute("aria-label", K.t(el.getAttribute("data-i18n-aria"))); });
       var tt = document.querySelector("title[data-i18n-title]");
       if (tt) document.title = K.t(tt.getAttribute("data-i18n-title"));
-      var lb = document.getElementById("k-lang"); if (lb) lb.textContent = lang === "en" ? "中文" : "EN";
+      var lb = document.getElementById("k-lang"); if (lb && lb.tagName === "BUTTON") lb.textContent = lang === "en" ? "中文" : "EN";
     },
     mountTopbar: function (el) {
       el.innerHTML =

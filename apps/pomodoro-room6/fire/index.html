@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>爐火樣式選擇</title>
+<style>body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#2a1d16;color:#fbeedd}main{max-width:760px;margin:auto;padding:16px}h1{font-size:20px;margin:6px 0 2px}p.s{opacity:.75;font-size:14px;margin:0 0 14px}
+.c{background:#3a2a20;border-radius:14px;margin:0 0 16px;overflow:hidden}.c video{display:block;width:100%;aspect-ratio:2/1;background:#000}.c div{padding:10px 14px 12px}.c b{font-size:17px}.c span{display:block;font-size:14px;opacity:.8;margin-top:3px}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.tabs button{font:inherit;font-size:15px;border:0;border-radius:999px;padding:7px 14px;background:#4a3628;color:#fbeedd}.tabs button.on{background:#f0904a;color:#2a1d16;font-weight:600}</style></head>
+<body><main><h1>整間房的氛圍</h1><p class="s">選房間和火的樣式，看配起來的感覺（晚上 8 點）。</p>
+<div class="tabs" id="rooms"></div><div class="tabs" id="styles"></div>
+<section class="c"><video id="rv" style="aspect-ratio:4/3" autoplay loop muted playsinline></video><div><b id="rt"></b><span id="rs"></span></div></section>
+<h1 style="margin-top:26px">近看每一種</h1><p class="s">左邊近看，右邊是平常看到的大小。</p>
+
+<section class="c"><video src="now.mp4" autoplay loop muted playsinline></video><div><b>0　現在上線的版本</b><span>三根尖尖的火舌、白芯，底下有炭火。</span></div></section>
+<section class="c"><video src="round.mp4" autoplay loop muted playsinline></video><div><b>1　圓潤卡通</b><span>胖胖圓圓的火舌，外圈有一道深橘描邊，最像軟膠玩具。</span></div></section>
+<section class="c"><video src="soft.mp4" autoplay loop muted playsinline></video><div><b>2　柔光寫實</b><span>沒有硬邊，顏色從紅漸層到白，比較像真的火。</span></div></section>
+<section class="c"><video src="paper.mp4" autoplay loop muted playsinline></video><div><b>3　剪紙分層</b><span>四層顏色、邊很俐落，動作一格一格像定格動畫。</span></div></section>
+<section class="c"><video src="low.mp4" autoplay loop muted playsinline></video><div><b>4　小火苗</b><span>一排矮矮的小火苗沿著木頭跳，炭火比較亮，安靜溫暖。</span></div></section>
+</main>
+<script>
+var R=[["home","我家書房"],["library","圖書館"],["cabin","森林小屋"],["lodge","雪山小屋"],["rooftop","頂樓"]],S=[["now","0 現在的版本","三根尖尖的火舌、白芯"],["round","1 圓潤卡通","胖胖圓圓、有深橘描邊"],["soft","2 柔光寫實","沒有硬邊、紅到白的漸層"],["paper","3 剪紙分層","四層色塊、定格動作"],["low","4 小火苗","矮矮一排、炭火比較亮"]],r=0,k=1;
+function tabs(id,L,f){var e=document.getElementById(id);L.forEach(function(x,i){var b=document.createElement("button");b.textContent=x[1];b.onclick=function(){f(i)};e.appendChild(b)})}
+function show(){var v=document.getElementById("rv");v.src="room/"+R[r][0]+"_"+S[k][0]+".mp4";v.play&&v.play().catch(function(){});document.getElementById("rt").textContent=R[r][1]+" × "+S[k][1];document.getElementById("rs").textContent=S[k][2];
+[["rooms",r],["styles",k]].forEach(function(p){[].forEach.call(document.getElementById(p[0]).children,function(b,i){b.className=i===p[1]?"on":""})})}
+tabs("rooms",R,function(i){r=i;show()});tabs("styles",S,function(i){k=i;show()});show();
+</script></body></html>

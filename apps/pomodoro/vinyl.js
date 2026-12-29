@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261229q";
+import GLOW from "./glow.js?v=20261229t";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -193,12 +193,58 @@ const PAINT = {
   lodge: { walls: ["#8a5230", 0.4], floor: ["#94603c", 0.5], soft: ["#b0302a", 0.4] }
 }, PAINT_L = { walls: 0.129, floor: 0.18, props: 0.111, furn: 0.173, soft: 0.366 };   // 每張貼圖平均多亮
 
-let flameU = null, flame = null, bulbsI = null, hands = [], wallHands = [], pend = null, scene = null, bulbCol = [], envKey = "", keyLight = null, dirs = [], shadeU = null;
+let flameU = null, flame = null, flameTex = null, bulbsI = null, hands = [], wallHands = [], pend = null, scene = null, bulbCol = [], envKey = "", keyLight = null, dirs = [], shadeU = null;
 const cv = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 /* 爐火：三層火舌（外橘、中黃、白芯）用雜訊一直往上飄，邊緣柔柔的像軟膠；底下一床會呼吸的炭火 */
 const FIRE_NOISE = `float fh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(fh(i), fh(i + vec2(1., 0.)), f.x), mix(fh(i + vec2(0., 1.)), fh(i + vec2(1., 1.)), f.x), f.y); }
 float fbm(vec2 p){ return .55 * fn(p) + .3 * fn(p * 2.03 + 1.7) + .15 * fn(p * 4.01 + 4.1); }`;
+function flameTexture() {
+  return cv(480, 540, (g) => {
+    g.scale(2, 2); g.translate(-225, -170);
+    const path = (p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 6) g.bezierCurveTo(...p.slice(i, i + 6)); g.closePath(); };
+    const layer = (p, top, bot, y0, y1, glow, blur) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, top); f.addColorStop(1, bot); g.fillStyle = f; g.shadowColor = glow; g.shadowBlur = blur; path(p); g.fill(); };
+    layer([345, 428, 298, 428, 262, 400, 266, 356, 268, 330, 291, 318, 287, 286, 304, 298, 308, 312, 311, 330, 332, 304, 316, 266, 348, 226, 350, 264, 386, 284, 383, 324, 393, 314, 399, 302, 399, 282, 414, 308, 429, 328, 426, 362, 424, 402, 392, 428, 345, 428], "#ee7c26", "#ff9a30", 226, 428, "rgba(255,120,30,.9)", 26);
+    layer([345, 427, 310, 427, 288, 404, 293, 374, 296, 354, 312, 350, 310, 326, 324, 338, 324, 346, 327, 354, 338, 336, 332, 306, 349, 280, 351, 308, 371, 322, 368, 352, 376, 344, 379, 336, 379, 324, 390, 344, 402, 356, 399, 378, 396, 404, 380, 427, 345, 427], "#ffab37", "#ffc44c", 280, 427, "rgba(255,180,60,.9)", 14);
+    layer([346, 426, 318, 426, 303, 406, 308, 386, 311, 374, 322, 370, 321, 354, 331, 362, 332, 368, 334, 374, 342, 360, 338, 340, 348, 320, 350, 340, 364, 352, 361, 374, 367, 368, 369, 362, 369, 354, 378, 368, 387, 376, 384, 392, 381, 410, 370, 426, 346, 426], "#ffdf6e", "#fff3b4", 320, 420, "rgba(255,240,160,1)", 16);
+  });
+}
+/* 每間房的爐火樣式（2026-12-29 Jonathan 選的）：我家書房現在這版、圖書館圓潤卡通、雪山小屋小火苗、森林小屋舊版、頂樓柔光寫實 */
+const FIRE_BY = { home: "now", library: "round", lodge: "low", cabin: "old", rooftop: "soft" };
+const FIRE_TONGUE = `float tongue(float x, float h, float top, float r, float sw, float n, float k, float e){ float y = h / top; if (y > 1.) return 9.;
+  float w = y < .24 ? r * sqrt(max(0., 1. - pow((.24 - y) / .26, 2.))) : r * pow((1. - y) / .76, e);
+  return abs(x - sw) / max(w, .001) + (n - .5) * k * y; }`;
+const FIRE_HEAD = `varying vec2 u; uniform float t; ${FIRE_NOISE}\n${FIRE_TONGUE}\n`;
+const FIRE_FS = {
+  round: (SWZ) => FIRE_HEAD + `void main(){ float x = (u.x - .5) * 2., h = (u.y - .05) / .93;
+    float sw = .07 * h * h * sin(t * 2.1 + h * 3.), n = fbm(vec2(x * 1.3, h * 1.8 - t * 1.6));
+    float p = 1. + .07 * sin(t * 5.) + .04 * sin(t * 11.3);
+    float dO = min(tongue(x, h, .74 * p, .5, sw, n, .55, .55), min(tongue(x + .36, h, .5 + .06 * sin(t * 3.3), .32, sw * .6 - .04 * h, n, .5, .55), tongue(x - .36, h, .54 + .06 * sin(t * 3.9 + 2.), .32, sw * .6 + .04 * h, n, .5, .55)));
+    float dM = tongue(x, h, .54 * p, .36, sw * .8, n, .45, .6), dC = tongue(x, h, .34 + .03 * sin(t * 6.), .22, sw * .6, n, .35, .65);
+    float mO = 1. - smoothstep(.93, 1.0, dO), mM = 1. - smoothstep(.9, .98, dM), mC = 1. - smoothstep(.86, .96, dC), rim = smoothstep(.76, .86, dO);
+    vec3 col = mix(vec3(1., .56, .16), vec3(.93, .36, .1), rim); col = mix(col, vec3(1., .8, .3), mM); col = mix(col, vec3(1., .97, .78), mC);
+    float halo = .25 * exp(-2.4 * max(0., dO - 1.)) * (1. - smoothstep(.2, 1., h));
+    vec4 c = vec4(pow(mix(vec3(1., .6, .25), col, mO), vec3(2.2)), max(mO, halo));c.a *= smoothstep(0., .05, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y))); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}`,
+  soft: (SWZ) => FIRE_HEAD + `float lobe(float x, float h, float top, float r){ float y = h / top; return y > 1. || y < -.1 ? 9. : abs(x) / max(r * pow(max(0., 1. - y), .65) * smoothstep(-.08, .16, y), .001); }
+  void main(){ float x = (u.x - .5) * 2., h = (u.y - .04) / .94;
+    vec2 q = vec2(x * 2.2, h * 3. - t * 2.6); float n = fbm(q + vec2(fbm(q * 1.4 + t * .3), 0.) * .9);
+    float sw = .07 * h * sin(t * 2.5 + h * 4.);
+    float d0 = lobe(x - sw, h, .86 + .05 * sin(t * 6.), .52), d1 = lobe(x - .3 - sw * .6, h, .58 + .06 * sin(t * 3.4), .32), d2 = lobe(x + .31 - sw * .6, h, .62 + .06 * sin(t * 4.1 + 2.), .32), d = min(d0, min(d1, d2));
+    float I = (max(0., 1. - d0) + .75 * max(0., 1. - d1) + .75 * max(0., 1. - d2)) * 1.15 - h * .35 - (n - .45) * 1.3 * (.3 + h);
+    vec3 col = I < .4 ? mix(vec3(.75, .16, .04), vec3(1., .45, .1), I / .4) : I < .85 ? mix(vec3(1., .45, .1), vec3(1., .78, .28), (I - .4) / .45) : mix(vec3(1., .78, .28), vec3(1., .97, .86), clamp((I - .85) / .5, 0., 1.));
+    float a = smoothstep(.02, .3, I), halo = .25 * exp(-2. * max(0., d - 1.)) * (1. - smoothstep(.1, .9, h));
+    vec4 c = vec4(pow(col, vec3(2.2)), max(a, halo));c.a *= smoothstep(0., .05, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y))); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}`,
+  low: (SWZ) => FIRE_HEAD + `void main(){ float x = (u.x - .5) * 2., h = (u.y - .05) / .93, dO = 9., dC = 9.;
+    float n = fbm(vec2(x * 2., h * 3. - t * 2.2));
+    float CX[5]; CX[0] = -.5; CX[1] = -.25; CX[2] = .02; CX[3] = .27; CX[4] = .5;
+    for (int i = 0; i < 5; i++){ float f = float(i), cx = CX[i], r = .23 + .04 * sin(f * 2.7), tp = .3 + .12 * (1. - abs(f - 2.) / 2.) + .07 * sin(t * (3. + f * .7) + f * 2.1) + .03 * sin(t * 9. + f);
+      float sw = .06 * h * sin(t * 4. + f * 1.7); dO = min(dO, tongue(x - cx, h, tp, r, sw, n, 1., .65)); dC = min(dC, tongue(x - cx, h, tp * .55, r * .5, sw, n, .6, .65)); }
+    float mO = 1. - smoothstep(.85, 1., dO), mC = 1. - smoothstep(.75, .95, dC);
+    vec3 col = mix(mix(vec3(1., .55, .15), vec3(.92, .3, .08), smoothstep(.1, .4, h)), vec3(1., .9, .55), mC);
+    float halo = .3 * exp(-2.5 * max(0., dO - 1.)) * (1. - smoothstep(.0, .5, h));
+    vec4 c = vec4(pow(mix(vec3(1., .55, .2), col, mO), vec3(2.2)), max(mO, halo));c.a *= smoothstep(0., .05, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y))); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}`,
+};
+const FIRE_BED = { now: 1, round: 1, soft: 1.1, low: 1.9 };
 const basis = (m, s) => { const x = V(m[0]).normalize(), y = V(m[1]).normalize(), z = V(m[2]).normalize(); return new THREE.Matrix4().makeBasis(x, y, z).scale(new THREE.Vector3(s, s, s)).setPosition(V(m[3])); };
 const handGeo = (l, w) => { const g = new THREE.CapsuleGeometry(w, l, 3, 8); g.translate(0, l / 2, 0); g.scale(1, 1, 0.5); return g; };
 
@@ -239,14 +285,18 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
   // 窗外的天空和電視畫面沿用正式版畫的內容
   { const [x, y, w, h] = J.win, o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: skyTex })); o.position.set(x, y, -3.972); scene.add(o); winO = o; }
   if (J.tv) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.455, 0.335), new THREE.MeshBasicMaterial({ map: tvTex })); o.rotation.y = Math.PI / 2; o.position.copy(V(J.tv)); scene.add(o); }
-  if (J.brd) { const g = J.brd, t = cv(384, 490, (c) => { c.textAlign = "center"; c.fillStyle = "#fff6e6"; c.font = "bold 62px sans-serif"; c.fillText("CAFÉ", 192, 92); c.strokeStyle = "#f3a9ac"; c.lineWidth = 5; c.beginPath(); c.moveTo(70, 122); c.lineTo(314, 122); c.stroke(); c.font = "44px sans-serif"; ["拿鐵", "可可", "鬆餅"].forEach((s, i) => c.fillText(s, 192, 196 + i * 70)); c.fillStyle = "#ffe08a"; c.font = "bold 42px sans-serif"; c.fillText("今天也加油", 192, 440); });
+  if (J.brd) { const g = J.brd, t = cv(384, 490, (c) => { c.textAlign = "center"; c.fillStyle = "#fff6e6"; c.font = "bold 62px sans-serif"; c.fillText("CAFÉ", 192, 92); c.strokeStyle = "#f3a9ac"; c.lineWidth = 5; c.beginPath(); c.moveTo(70, 122); c.lineTo(314, 122); c.stroke(); c.font = "44px sans-serif"; ["拿鐵", "可可", "鬆餅"].forEach((s, i) => c.fillText(window.Kaida ? window.Kaida.nm(s) : s, 192, 196 + i * 70, 360)); c.fillStyle = "#ffe08a"; c.font = "bold 42px sans-serif"; c.fillText(window.Kaida ? window.Kaida.nm("今天也加油") : "今天也加油", 192, 440, 360); });
     const o = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.57), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 })); o.applyMatrix4(basis(g, 1)); scene.add(o); }
   // 爐火
   flame = null; if (J.fire) { const fp = V(J.fire); U.fireP.value.copy(fp).add(new THREE.Vector3(0.15, 0.35, 0));
-  flameU = { t: { value: 0 } }; const SWZ = look().tf ? "c.bgra" : "c";
-  flame = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.95), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: flameU,
-    vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader: `varying vec2 u; uniform float t; ${FIRE_NOISE}
+  flameU = { t: { value: 0 } }; const SWZ = look().tf ? "c.bgra" : "c", fk = FIRE_BY[room.replace("+", "")] || "now", old = fk === "old", st = { bed: FIRE_BED[fk] || 1 };
+  if (old) flameU.m = { value: flameTex || (flameTex = flameTexture()) };
+  const fs = old ? `varying vec2 u; uniform float t; uniform sampler2D m;
+    void main(){ float y=max(0.,u.y-.06), k=y*y; vec2 q=u;
+      q.x+=k*(.075*sin(t*3.0-u.y*6.)+.035*sin(t*6.1-u.y*11.+u.x*5.)); q.y=.045+(u.y-.045)*(1.+.055*sin(t*4.3+u.x*7.)+.03*sin(t*8.3+u.x*13.));
+      vec4 c=texture2D(m,clamp(q,0.,1.)); c.a*=smoothstep(0.,.04,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));
+      for(int i=0;i<4;i++){ float f=float(i), z=fract(t*(.2+.05*f)+f*.27+.45); vec2 e=vec2(.22+.17*f+.03*sin(t*2.+f*2.),.52+.44*z)-u; float a=smoothstep(.022,.010,abs(e.x)*1.7+abs(e.y)*.85)*sin(z*3.1416); c=mix(c,vec4(1.,.36,.06,1.),a); }
+      gl_FragColor=${SWZ};\n#include <colorspace_fragment>\n}` : FIRE_FS[fk] ? FIRE_FS[fk](SWZ) : `varying vec2 u; uniform float t; ${FIRE_NOISE}
     float tongue(float x, float h, float top, float r, float sw, float n, float k){ float y = h / top; if (y > 1.) return 9.;
       float w = y < .24 ? r * sqrt(max(0., 1. - pow((.24 - y) / .26, 2.))) : r * pow((1. - y) / .76, .8);
       return abs(x - sw) / max(w, .001) + (n - .5) * k * y; }
@@ -265,17 +315,20 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
       float halo = .3 * exp(-2.6 * max(0., dO - 1.)) * (1. - smoothstep(.2, 1., h)) * step(0., h + .05);
       float a = max(mO, halo); vec4 c = vec4(pow(mix(vec3(1., .55, .2), col, mO), vec3(2.2)), a);
       c.a *= smoothstep(0., .05, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)));
-      gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}` }));
-  flame.position.copy(fp).add(new THREE.Vector3(0.22, 0.47, 0)); flame.rotation.order = "YXZ"; flame.raycast = () => {}; flame.renderOrder = 4; flame.name = "flame"; scene.add(flame);
-  // 炭火：平放在爐底，紅橘色慢慢明滅，木頭會擋住它
+      gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}`;
+  flame = new THREE.Mesh(old ? new THREE.PlaneGeometry(0.72, 0.81) : new THREE.PlaneGeometry(0.84, 0.95), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: flameU,
+    vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: fs }));
+  flame.position.copy(fp).add(new THREE.Vector3(0.22, old ? 0.40 : 0.47, 0)); flame.rotation.order = "YXZ"; flame.raycast = () => {}; flame.renderOrder = 4; flame.name = "flame"; scene.add(flame);
+  if (!old) {
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: flameU,
     vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader: `varying vec2 u; uniform float t; ${FIRE_NOISE}
     void main(){ vec2 q = (u - .5) * 2.; float r = length(q * vec2(1., 1.15)), n = fbm(u * 7. + vec2(t * .25, -t * .18)), m = 1. - smoothstep(.45, 1., r);
       float g = smoothstep(.35, .85, n) * (.75 + .25 * sin(t * 1.7 + n * 9.));
       vec3 col = mix(vec3(.55, .1, .03), vec3(1., .5, .14), g) + vec3(1., .78, .35) * pow(g, 3.) * .8;
-      vec4 c = vec4(pow(col, vec3(2.2)) * m * (.7 + .5 * g) * 1.4, 1.); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}` }));
+      vec4 c = vec4(pow(col, vec3(2.2)) * m * (.7 + .5 * g) * 1.4 * ${st.bed}, 1.); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}` }));
   bed.rotation.x = -Math.PI / 2; bed.position.copy(fp).add(new THREE.Vector3(0.26, 0.012, 0)); bed.raycast = () => {}; bed.renderOrder = 3; scene.add(bed);
+  }
   } else U.fireP.value.set(0, -50, 0);
   // 牆上的燈串
   { const P = bulbs(), line = [], run = (ax, az, bx, bz, n) => { for (let k = 0; k < n; k++) for (let j = 0; j <= 8; j++) { const t = (k + j / 8) / n, u = j / 8, p = new THREE.Vector3(ax + (bx - ax) * t, 3.10 - 0.24 * 4 * u * (1 - u), az + (bz - az) * t); line.push(p); } };
@@ -291,10 +344,13 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
   if (J.wclk) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), hm); o.applyMatrix4(basis(J.wclk, 1)); scene.add(o); }
   setClock();
 }
-/* 牆上的招牌：signs.js 的清單 */
+/* 牆上的招牌：signs.js 的清單；換語言時重畫上面的字 */
+let signTex = [];
+if (window.Kaida && window.Kaida.onLang) window.Kaida.onLang(() => signTex.forEach(([t, p]) => { const g = t.image.getContext("2d"); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, p.w, p.h); p.draw(g, p.w, p.h); t.needsUpdate = true; }));
 function signs(list) {
+  signTex = [];
   list.forEach(([p, w, h, x, y, z, side, lit, round]) => {
-    const t = cv(p.w * 2, p.h * 2, (g) => { g.scale(2, 2); p.draw(g, p.w, p.h); }), m = new THREE.MeshBasicMaterial({ map: t, transparent: !round && !lit, color: lit ? "#ffffff" : "#ebe4da" });
+    const t = cv(p.w * 2, p.h * 2, (g) => { g.scale(2, 2); p.draw(g, p.w, p.h); }); signTex.push([t, p]); const m = new THREE.MeshBasicMaterial({ map: t, transparent: !round && !lit, color: lit ? "#ffffff" : "#ebe4da" });
     t.anisotropy = 4; const o = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 40) : new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = side === "left" ? Math.PI / 2 : +side || 0; o.raycast = () => {}; scene.add(o);
   });
 }
