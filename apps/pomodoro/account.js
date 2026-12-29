@@ -53,7 +53,7 @@ let fb = null, auth = null, db = null, user = null, busy = false, state = "idle"
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261229zf");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261229zg");
   const app = fb.initializeApp(CONFIG);
   // iPhone App 裡 getAuth 會去載 Google 的登入 iframe 而卡住，改用 initializeAuth、只用 IndexedDB 存登入狀態
   auth = NATIVE && fb.initializeAuth ? fb.initializeAuth(app, { persistence: fb.indexedDBLocalPersistence }) : fb.getAuth(app); db = fb.getDatabase(app);
@@ -161,7 +161,7 @@ function fail(e) {
 // 沒登入就用登入畫面蓋住整個 app
 const root = document.documentElement;
 function gated() { return root.classList.contains("need-login"); }
-function gate(on) { root.classList.toggle("need-login", on); if (on) waiting(false); }
+function gate(on) { const was = gated(); root.classList.toggle("need-login", on); if (on) waiting(false); else if (was && window.pomoIntro) window.pomoIntro(); }
 function waiting(on, which) {
   const g = document.getElementById("lg-go"), a = document.getElementById("lg-apple"); if (!g) return;
   if (on && which) waiting.which = which;
