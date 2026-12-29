@@ -239,7 +239,7 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
   // 窗外的天空和電視畫面沿用正式版畫的內容
   { const [x, y, w, h] = J.win, o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: skyTex })); o.position.set(x, y, -3.972); scene.add(o); winO = o; }
   if (J.tv) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.455, 0.335), new THREE.MeshBasicMaterial({ map: tvTex })); o.rotation.y = Math.PI / 2; o.position.copy(V(J.tv)); scene.add(o); }
-  if (J.brd) { const g = J.brd, t = cv(384, 490, (c) => { c.textAlign = "center"; c.fillStyle = "#fff6e6"; c.font = "bold 62px sans-serif"; c.fillText("CAFÉ", 192, 92); c.strokeStyle = "#f3a9ac"; c.lineWidth = 5; c.beginPath(); c.moveTo(70, 122); c.lineTo(314, 122); c.stroke(); c.font = "44px sans-serif"; ["拿鐵", "可可", "鬆餅"].forEach((s, i) => c.fillText(s, 192, 196 + i * 70)); c.fillStyle = "#ffe08a"; c.font = "bold 42px sans-serif"; c.fillText("今天也加油", 192, 440); });
+  if (J.brd) { const g = J.brd, t = cv(384, 490, (c) => { c.textAlign = "center"; c.fillStyle = "#fff6e6"; c.font = "bold 62px sans-serif"; c.fillText("CAFÉ", 192, 92); c.strokeStyle = "#f3a9ac"; c.lineWidth = 5; c.beginPath(); c.moveTo(70, 122); c.lineTo(314, 122); c.stroke(); c.font = "44px sans-serif"; ["拿鐵", "可可", "鬆餅"].forEach((s, i) => c.fillText(window.Kaida ? window.Kaida.nm(s) : s, 192, 196 + i * 70, 360)); c.fillStyle = "#ffe08a"; c.font = "bold 42px sans-serif"; c.fillText(window.Kaida ? window.Kaida.nm("今天也加油") : "今天也加油", 192, 440, 360); });
     const o = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.57), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 })); o.applyMatrix4(basis(g, 1)); scene.add(o); }
   // 爐火
   flame = null; if (J.fire) { const fp = V(J.fire); U.fireP.value.copy(fp).add(new THREE.Vector3(0.15, 0.35, 0));
@@ -291,10 +291,13 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
   if (J.wclk) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), hm); o.applyMatrix4(basis(J.wclk, 1)); scene.add(o); }
   setClock();
 }
-/* 牆上的招牌：signs.js 的清單 */
+/* 牆上的招牌：signs.js 的清單；換語言時重畫上面的字 */
+let signTex = [];
+if (window.Kaida && window.Kaida.onLang) window.Kaida.onLang(() => signTex.forEach(([t, p]) => { const g = t.image.getContext("2d"); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, p.w, p.h); p.draw(g, p.w, p.h); t.needsUpdate = true; }));
 function signs(list) {
+  signTex = [];
   list.forEach(([p, w, h, x, y, z, side, lit, round]) => {
-    const t = cv(p.w * 2, p.h * 2, (g) => { g.scale(2, 2); p.draw(g, p.w, p.h); }), m = new THREE.MeshBasicMaterial({ map: t, transparent: !round && !lit, color: lit ? "#ffffff" : "#ebe4da" });
+    const t = cv(p.w * 2, p.h * 2, (g) => { g.scale(2, 2); p.draw(g, p.w, p.h); }); signTex.push([t, p]); const m = new THREE.MeshBasicMaterial({ map: t, transparent: !round && !lit, color: lit ? "#ffffff" : "#ebe4da" });
     t.anisotropy = 4; const o = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 40) : new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = side === "left" ? Math.PI / 2 : +side || 0; o.raycast = () => {}; scene.add(o);
   });
 }

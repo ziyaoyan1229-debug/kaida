@@ -285,8 +285,8 @@ function render() {
 render();
 document.getElementById("lg-go").onclick = signIn;
 document.getElementById("lg-apple").onclick = signInApple;
-document.getElementById("lg-lang").onclick = () => K.setLang(K.lang() === "en" ? "zh" : "en");
-function langBtn() { document.getElementById("lg-lang").textContent = K.lang() === "en" ? "中文" : "English"; }
+document.getElementById("lg-lang").onclick = () => window.KaidaLangPick && window.KaidaLangPick();
+function langBtn() { document.getElementById("lg-lang").textContent = "🌐 " + K.LANG_NAMES[K.lang()]; }
 langBtn(); K.onLang(langBtn);
 boot().catch(fail);
 if (IAB) document.getElementById("lg-err").textContent = t("lg.iab0");
