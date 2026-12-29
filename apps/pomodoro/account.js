@@ -1,7 +1,9 @@
 /* 番茄讀書會：Google 帳號登入 + 雲端備份（Firebase Auth + Realtime Database）
    存檔整份放在 users/{uid}：{ d: 存檔 JSON 字串, ts: 存檔時間, dev: 哪台裝置 }
-   本機記錄在 localStorage "kaida-acct"：{ uid, email, name, photo, at: 上次同步的雲端時間, dirty: 本機有沒同步的改動 } */
-const STORE = "kaida-pomodoro-v1", OWNER = "kaida-owner", ACCT = "kaida-acct", DEV = "kaida-dev", GUEST = "kaida-guest";
+   本機記錄在 localStorage "kaida-acct"：{ uid, email, name, photo }（登入中的帳號，登出就清掉）
+   和 "kaida-own"：{ uid: 這台存檔是哪個帳號的, at: 上次同步的雲端時間, dirty: 有沒有還沒上傳的改動 }（登出也留著）
+   規則（2026-12-29）：一律以登入帳號的雲端存檔為準，不再問要用本機還是雲端；別的帳號的本機進度絕不上傳 */
+const STORE = "kaida-pomodoro-v1", OWN = "kaida-own", OWNER0 = "kaida-owner", ACCT = "kaida-acct", DEV = "kaida-dev", GUEST = "kaida-guest";
 const CONFIG = {
   apiKey: "AIzaSyAw6IfcnDFUzvV_I7qQpFckQW_I8zn3JUU",
   authDomain: "kaida-pomodoro.firebaseapp.com",
@@ -22,19 +24,29 @@ K.addStrings({
   zh: { "ac.sec": "帳號", "ac.h": "用 Google 帳號登入", "ac.p": NOHOME ? "自動備份到雲端，換手機也能找回角色和番茄種子" : "自動備份到雲端，換手機也能找回角色、番茄種子和家", "ac.in": "Google 登入", "ac.out": "登出",
     "ac.synced": "已同步", "ac.saving": "同步中…", "ac.pending": "等一下就同步", "ac.errS": "雲端備份暫時失敗，進度先存在這台裝置", "ac.loaded": "已載入雲端的存檔",
     "ac.offline": "沒有網路，連上後會自動同步", "ac.err": "登入失敗", "ac.outQ": "要登出嗎？登出後要再登入才能繼續使用。", "lg.p": "挑一間讀書房，跟大家一起專注", "lg.note": NOHOME ? "登入後角色和番茄種子會自動備份，換手機也找得回來。" : "登入後角色、番茄種子和家會自動備份，換手機也找得回來。", "lg.wait": "登入中…", "lg.iab": "LINE、IG、FB 這類 App 裡的瀏覽器不能用 Google 登入。請按右上角「⋯」選「用瀏覽器開啟」（Safari 或 Chrome）。網址已經幫你複製好了。", "lg.iab0": "請用 Safari 或 Chrome 打開才能用 Google 登入（右上角「⋯」→「用瀏覽器開啟」）。", "lg.blocked": "登入視窗被瀏覽器擋住了，請再按一次 Google 登入。", "lg.apple": "用 Apple 登入",
-    "ac.pick": "這個帳號雲端已經有存檔了。\n\n雲端：{cw} 顆番茄種子、{cd} 天紀錄\n這台：{mw} 顆番茄種子、{md} 天紀錄\n\n按「確定」用雲端的存檔；按「取消」用這台的進度覆蓋雲端。",
-    "ac.both": "另一台裝置也改過進度。\n\n雲端：{cw} 顆番茄種子、{cd} 天紀錄\n這台：{mw} 顆番茄種子、{md} 天紀錄\n\n按「確定」用雲端的；按「取消」用這台的。" },
+  },
   en: { "ac.sec": "Account", "ac.h": "Sign in with Google", "ac.p": NOHOME ? "Back up to the cloud and get your character and seeds back on any phone" : "Back up to the cloud and get your character, seeds and home back on any phone", "ac.in": "Sign in with Google", "ac.out": "Sign out",
     "ac.synced": "Synced", "ac.saving": "Syncing…", "ac.pending": "Will sync shortly", "ac.errS": "Cloud backup failed for now. Progress is saved on this device.", "ac.loaded": "Loaded your cloud save",
     "ac.offline": "You're offline. It'll sync when you're back online.", "ac.err": "Sign-in failed", "ac.outQ": "Sign out? You'll need to sign in again to keep using the app.", "lg.p": "Pick a study room and focus together", "lg.note": NOHOME ? "Signing in backs up your character and seeds, so you can get them back on any phone." : "Signing in backs up your character, seeds and home, so you can get them back on any phone.", "lg.wait": "Signing in…", "lg.iab": "Google sign-in doesn't work inside apps like LINE, Instagram or Facebook. Tap \"⋯\" and choose \"Open in browser\" (Safari or Chrome). The link is copied for you.", "lg.iab0": "Open this page in Safari or Chrome to sign in with Google (tap \"⋯\" → \"Open in browser\").", "lg.blocked": "The sign-in window was blocked. Tap Sign in with Google again.", "lg.apple": "Sign in with Apple",
-    "ac.pick": "This account already has a cloud save.\n\nCloud: {cw} seeds, {cd} days\nThis device: {mw} seeds, {md} days\n\nOK uses the cloud save. Cancel overwrites the cloud with this device.",
-    "ac.both": "Another device changed your progress too.\n\nCloud: {cw} seeds, {cd} days\nThis device: {mw} seeds, {md} days\n\nOK uses the cloud. Cancel keeps this device." }
+  }
 });
 K.applyStatic(document.getElementById("login")); { const h = document.querySelector("#settings [data-i18n='ac.sec']"); if (h) h.textContent = t("ac.sec"); }
 let acct = null;
 try { acct = JSON.parse(ls.get(ACCT) || "null"); } catch (e) {}
 let dev = ls.get(DEV);
 if (!dev) { dev = Math.random().toString(36).slice(2, 10); ls.set(DEV, dev); }
+// 這台存檔的主人；舊版只記了帳號（kaida-owner）或放在 kaida-acct 裡
+let own = null;
+try { own = JSON.parse(ls.get(OWN) || "null"); } catch (e) {}
+if (!own) {
+  const o0 = ls.get(OWNER0);
+  if (o0) own = { uid: o0, at: acct && acct.uid === o0 ? acct.at || 0 : 0, dirty: !!(acct && acct.uid === o0 && acct.dirty) };
+  else if (acct && acct.uid) own = { uid: acct.uid, at: acct.at, dirty: !!acct.dirty };
+  if (own) ls.set(OWN, JSON.stringify(own));
+}
+ls.del(OWNER0);
+function saveOwn() { if (own) ls.set(OWN, JSON.stringify(own)); }
+function setOwn(at, dirty) { own = { uid: user.uid, at: at, dirty: dirty }; saveOwn(); }
 function saveAcct() { if (acct) ls.set(ACCT, JSON.stringify(acct)); else ls.del(ACCT); }
 
 // iPhone App（Capacitor）裡 Google 不准在內嵌網頁登入，改用原生的 Google 登入拿 idToken 再交給 Firebase
@@ -53,7 +65,7 @@ let fb = null, auth = null, db = null, user = null, busy = false, state = "idle"
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261229zk");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261230d");
   const app = fb.initializeApp(CONFIG);
   // iPhone App 裡 getAuth 會去載 Google 的登入 iframe 而卡住，改用 initializeAuth、只用 IndexedDB 存登入狀態
   auth = NATIVE && fb.initializeAuth ? fb.initializeAuth(app, { persistence: fb.indexedDBLocalPersistence }) : fb.getAuth(app); db = fb.getDatabase(app);
@@ -61,7 +73,7 @@ async function boot() {
     user = u;
     if (u) {
       const first = !acct || acct.uid !== u.uid;
-      acct = Object.assign(first ? { at: 0, dirty: true } : acct, { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "" });
+      acct = { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "" };
       ls.del(GUEST); saveAcct();
       // 剛登入：先停在登入畫面（登入中…），等確定要用雲端還是這台的存檔再進 App，不會先閃出別的畫面又重新載入
       if (first && gated()) { waiting(true); sync(true).finally(() => { if (!frozen) gate(false); }); }
@@ -78,39 +90,40 @@ const save0 = K.save;
 K.save = function (key, val) {
   if (key === STORE && frozen) return true; // 正在換成雲端存檔，不讓舊資料蓋回去
   const r = save0.apply(this, arguments);
-  if (key === STORE && acct) { acct.dirty = true; saveAcct(); clearTimeout(pushT); pushT = setTimeout(push, 4000); }
+  if (key === STORE && acct && own && own.uid === acct.uid) { own.dirty = true; saveOwn(); clearTimeout(pushT); pushT = setTimeout(push, 4000); }
   return r;
 };
 document.addEventListener("visibilitychange", () => {
   if (!user) return;
-  if (document.hidden) { if (acct && acct.dirty) push(); } else sync(false);
+  if (document.hidden) { if (own && own.dirty) push(); } else sync(false);
 });
 
 function local() { return ls.get(STORE); }
-function info(str) { try { const d = JSON.parse(str); return { wood: d.wood || 0, name: (d.me && d.me.name) || "", n: Object.keys(d.days || {}).length }; } catch (e) { return { wood: 0, name: "", n: 0 }; } }
 const node = () => fb.ref(db, "users/" + user.uid);
 
 async function push() {
   clearTimeout(pushT);
-  if (!user || busy || frozen || notMine()) return;
+  if (!user || busy || frozen || notMine()) return;             // 別的帳號的進度絕不上傳
   const d = local(); if (!d) return;
   busy = true; state = "saving"; render();
   try {
     const ts = Date.now();
     await fb.set(node(), { d, ts, dev });
-    acct.at = ts; acct.dirty = false; saveAcct(); ls.set(OWNER, user.uid); state = "ok";
+    setOwn(ts, false); state = "ok";
   } catch (e) { state = "err"; syncFail(e); }
   busy = false; render();
 }
 
-// 這台的存檔是哪個帳號的。換另一個帳號登入時，不能把上一個帳號的進度帶進去（不然看起來像兩個帳號綁在一起）
-function notMine() { const o = ls.get(OWNER); return !!(o && user && o !== user.uid); }
+// 這台的存檔不是現在登入的帳號的（或不知道是誰的）
+function notMine() { return !own || !user || own.uid !== user.uid; }
 function adopt(cloud) {
   frozen = true;
-  ls.set(STORE, cloud.d); ls.set(OWNER, user.uid);
-  acct.at = cloud.ts; acct.dirty = false; saveAcct();
+  ls.set(STORE, cloud.d); setOwn(cloud.ts, false);
   try { sessionStorage.setItem("kaida-loaded", "1"); } catch (e) {}
   location.reload();
+}
+function startFresh() {                                          // 全新帳號：從頭建角色
+  frozen = true; ls.del(STORE); setOwn(0, false); location.reload();
 }
 
 async function sync(first) {
@@ -119,29 +132,14 @@ async function sync(first) {
   let cloud = null;
   try { cloud = (await fb.get(node())).val(); } catch (e) { busy = false; state = "err"; syncFail(e); render(); return; }
   busy = false;
-  if (notMine()) {                                              // 這台存的是別的帳號的進度
-    if (cloud && cloud.d) return adopt(cloud);                  // 這個帳號雲端有存檔：直接用
-    frozen = true; ls.del(STORE); ls.set(OWNER, user.uid);      // 全新帳號：從頭開始建角色
-    acct.at = 0; acct.dirty = false; saveAcct(); location.reload(); return;
-  }
+  const has = !!(cloud && cloud.d);
+  if (notMine()) return has ? adopt(cloud) : startFresh();       // 本機是別的帳號的：用這個帳號的雲端，沒有就從頭開始
   const mine = local();
-  if (!cloud || !cloud.d) return push();                       // 雲端沒有：上傳這台的
-  if (cloud.d === mine) { acct.at = cloud.ts; acct.dirty = false; saveAcct(); ls.set(OWNER, user.uid); state = "ok"; render(); return; }
-  const fresh = !info(mine).name;                               // 這台是新的（還沒建角色）
-  if (first) {
-    if (fresh) return adopt(cloud);
-    const c = info(cloud.d), m = info(mine);
-    if (confirm(t("ac.pick", { cw: c.wood, cd: c.n, mw: m.wood, md: m.n }))) return adopt(cloud);
-    return push();
-  }
-  if (cloud.ts > (acct.at || 0) && cloud.dev !== dev) {         // 別台裝置更新過
-    if (!acct.dirty || fresh) return adopt(cloud);
-    const c = info(cloud.d), m = info(mine);
-    if (confirm(t("ac.both", { cw: c.wood, cd: c.n, mw: m.wood, md: m.n }))) return adopt(cloud);
-    return push();
-  }
-  if (acct.dirty) return push();
-  state = "ok"; render();
+  if (!has) return push();                                       // 自己的進度、雲端還沒有：上傳
+  if (cloud.d === mine) { setOwn(cloud.ts, false); state = "ok"; render(); return; }
+  // 雲端在上次同步之後沒被別台改過：這台的比較新（例如離線時讀的、登出時沒傳完），上傳
+  if (cloud.ts <= (own.at || 0) || cloud.dev === dev) return push();
+  return adopt(cloud);                                           // 別台改過：以雲端為準
 }
 
 // 已經登入、只是雲端備份讀寫失敗：不是「登入失敗」，設定頁會顯示「同步失敗」，提示每次開 App 最多跳一次
@@ -225,7 +223,7 @@ async function signInApple() {
 }
 async function signOut() {
   if (!confirm(t("ac.outQ"))) return;
-  try { if (acct && acct.dirty) await push(); await fb.signOut(auth); if (NATIVE) await NATIVE.signOut().catch(() => {}); } catch (e) { fail(e); }
+  try { if (own && own.dirty) await push(); await fb.signOut(auth); if (NATIVE) await NATIVE.signOut().catch(() => {}); } catch (e) { fail(e); }
   acct = null; user = null; saveAcct(); render(); gate(true);
   const sh = document.getElementById("settings"); if (sh) sh.hidden = true;
 }
@@ -234,7 +232,7 @@ function render() {
   const el = document.getElementById("acct"); if (!el) return;
   const esc = K.esc;
   if (acct && user) {
-    const st = state === "saving" ? t("ac.saving") : state === "err" ? t("ac.errS") : acct.dirty ? t("ac.pending") : t("ac.synced");
+    const st = state === "saving" ? t("ac.saving") : state === "err" ? t("ac.errS") : own && own.dirty ? t("ac.pending") : t("ac.synced");
     el.innerHTML = (acct.photo ? '<img class="ac-av" alt="" referrerpolicy="no-referrer" src="' + esc(acct.photo) + '">' : '<span class="ac-av">G</span>') +
       '<span class="ac-t"><b>' + esc(acct.name || acct.email) + '</b><small>' + esc(acct.email) + ' · ' + esc(st) + '</small></span>' +
       '<button type="button" class="btn ghost ac-out" id="ac-out">' + esc(t("ac.out")) + '</button>';
