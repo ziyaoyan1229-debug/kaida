@@ -1429,7 +1429,7 @@
     var p = phaseAt("cur", now, origin || now);
     session.wasFocus = p.focus;
     session.midJoin = p.focus && now - p.start > 5000;
-    if (kind === "sim") sim.start();
+    if (kind === "sim") { session.mates = simMates(); sim.says = {}; sim.up = {}; sim.start(); }
     persist();
     show("session");
     // 寵物 7 天沒餵會離家出走，房間裡就不會出現：進房時說一聲，免得以為寵物不見了
@@ -1502,6 +1502,20 @@
     { id: "bot4", fl: "JP", name: "柚子", act: "read", look: { g: "girl", skin: 0, hair: 0, top: "tee-pink", hat: "straw", neck: "scarf" } },
     { id: "bot5", fl: "MY", name: "小林", act: "pc", look: { g: "boy", skin: 1, hair: 0, top: "tee-blue", hat: "beanie", pet: "cat" } }
   ];
+  // 模擬房間裡的室友：每次進房都重新抽名字、國家、長相、穿著和在做的事（存在 session，重新整理還是同一批）
+  var SIM_NAMES = ["小熊", "Mia", "阿凱", "柚子", "小林", "Leo", "Yuna", "阿哲", "Hana", "小芋", "Ken", "Ruby", "小米", "Sora", "阿翔", "Ivy", "Momo", "小安", "Jay", "Nana", "阿寶", "Emma", "Riku", "小魚", "Zoe", "Tom", "小晴", "Min", "Aiko", "阿德"];
+  var SIM_FLAGS = ["TW", "TW", "TW", "HK", "SG", "MY", "JP", "KR", "US", "CA", "GB", "AU", "TH", "VN", "PH", "DE", "FR"];
+  function simMates() {
+    var R = function (n) { return Math.floor(Math.random() * n); }, pick = function (a) { return a[R(a.length)]; }, chance = function (p) { return Math.random() < p; };
+    var by = function (slot) { return S.ITEMS.filter(function (it) { return it.slot === slot; }).map(function (it) { return it.id; }); };
+    var names = lgShuffle(SIM_NAMES), acts = lgShuffle(LG_ACTS), now = Date.now();
+    return BOTS.map(function (b, i) {
+      var look = Object.assign(S.defaultLook(), { g: pick(["girl", "boy"]), skin: R(S.SKINS.length), hair: chance(.75) ? R(6) : R(S.HAIRS.length), top: pick(by("top")),
+        style: chance(.6) ? pick(by("style")) : "", hat: chance(.3) ? pick(by("hat")) : "", face: chance(.3) ? pick(by("face")) : "", neck: chance(.2) ? pick(by("neck")) : "",
+        ears: chance(.2) ? pick(by("ears")) : "", back: chance(.15) ? pick(by("back")) : "", pet: chance(.2) ? pick(by("pet")) : "" });
+      return { id: b.id, name: names[i], fl: pick(SIM_FLAGS), act: acts[i], dnd: chance(.2), look: look, joined: now - (5 + R(90)) * 60000, hr: 300 + R(9000) };
+    });
+  }
   var sim = {
     says: {}, up: {}, timer: null,
     start: function () {
@@ -2240,9 +2254,9 @@
       if (!list.some(function (x) { return x.me; })) list.unshift(me);
     } else {
       list.push(me);
-      if (session.kind === "sim") BOTS.forEach(function (b) {
+      if (session.kind === "sim") (session.mates || BOTS).forEach(function (b) {
         var sy = sim.says[b.id];
-        list.push({ id: b.id, name: b.name, fl: b.fl, joined: session.joinedAt - botSeed(b.id) % 40 * 60000, hr: 300 + botSeed(b.id) * 7919 % 9000, look: Object.assign(S.defaultLook(), b.look), act: b.act, dnd: !!b.dnd, up: !!sim.up[b.id], bubble: sy && now - sy.at < 6000 ? sy.text : "", emo: sy ? emoOf(sy.text) : "", emoAt: sy ? sy.at : 0 });
+        list.push({ id: b.id, name: b.name, fl: b.fl, joined: b.joined || session.joinedAt - botSeed(b.id) % 40 * 60000, hr: b.hr || 300 + botSeed(b.id) * 7919 % 9000, look: Object.assign(S.defaultLook(), b.look), act: b.act, dnd: !!b.dnd, up: !!sim.up[b.id], bubble: sy && now - sy.at < 6000 ? sy.text : "", emo: sy ? emoOf(sy.text) : "", emoAt: sy ? sy.at : 0 });
       });
     }
     return list.slice(0, 6).map(decoGrowth);
