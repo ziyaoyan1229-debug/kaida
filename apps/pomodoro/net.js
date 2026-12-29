@@ -360,7 +360,7 @@
      團隊名稱、隊徽、目標、隊長的話放在 team/<團隊>/info。看排行的人訂閱全部，自己算分數。
      需要審核的團隊：申請放在 team/<團隊>/req/<自己>，隊長的回覆放在 team/<團隊>/ok/<申請人>。
      自己的團隊另外訂閱動態 team/<團隊>/feed/<0..29>（輪流覆蓋的 30 格）和回應 team/<團隊>/re/<自己>。 */
-  var TEAM_EM = ["tomato", "cat", "books", "coffee", "fire", "sprout", "moon", "owl"];
+  var TEAM_EM = ["tomato", "cat", "books", "coffee", "fire", "sprout", "moon", "owl", "panda", "poodle", "shiba", "bunny", "penguin", "fox", "otter", "hamster", "dino", "bear", "rocket", "onigiri", "matcha"];
   var FEED_K = ["msg", "cheer", "round", "join", "goal", "rally", "create", "cap"];
   var FEED_N = 30;
   function uidOk(x) { return typeof x === "string" && /^[a-z0-9]{4,16}$/i.test(x); }
