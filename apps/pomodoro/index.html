@@ -55,9 +55,36 @@
   .roombar { --rb-bg: var(--paper); --rb-ink: var(--ink); --rb-mut: var(--muted); --rb-trk: var(--sunk); --rb-acc: var(--fail); --rb-line: var(--line);
     position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; margin: 0 -16px 10px; padding: 8px 16px; background: var(--rb-bg); color: var(--rb-ink); border-bottom: 1px solid var(--rb-line); transition: background .4s, color .4s; }
   .rb-logo { flex: none; width: 46px; height: 58px; overflow: visible; }
-  .rb-fire .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: flick 0.9s ease-in-out infinite alternate; }
-  .rb-fire .fl2 { animation-duration: 0.7s; animation-delay: -.3s; } .rb-fire .fl3 { animation-duration: 1.1s; animation-delay: -.6s; }
-  @keyframes flick { 0% { transform: scale(1, 1) skewX(0); } 50% { transform: scale(.92, 1.12) skewX(3deg); } 100% { transform: scale(1.05, .9) skewX(-3deg); } }
+  .rb-logo .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: flick .9s ease-in-out infinite alternate; }
+  .rb-logo .fb { animation-duration: .7s; animation-delay: -.3s; } .rb-logo .fc { animation-duration: 1.15s; animation-delay: -.6s; }
+  @keyframes flick { 0% { transform: scale(1, 1) skewX(0); } 35% { transform: scale(.9, 1.14) skewX(4deg); } 70% { transform: scale(1.06, .92) skewX(-3deg); } 100% { transform: scale(.97, 1.06) skewX(2deg); } }
+  .rb-logo .rb-halo { transform-box: fill-box; transform-origin: 50% 80%; animation: rbhalo 1.6s ease-in-out infinite alternate; }
+  @keyframes rbhalo { from { opacity: .7; transform: scale(.94); } to { opacity: 1; transform: scale(1.04); } }
+  .rb-logo .rb-warm { animation: rbwarm 1.1s ease-in-out infinite alternate; }
+  @keyframes rbwarm { from { opacity: .65; } to { opacity: 1; } }
+  .rb-logo .emb { animation: rbemb 1.3s ease-in-out infinite alternate; } .rb-logo .e2 { animation-delay: -.5s; } .rb-logo .e3 { animation-delay: -.9s; }
+  @keyframes rbemb { from { opacity: .45; } to { opacity: 1; } }
+  .rb-logo .sp { opacity: 0; animation: rbspark 2.2s ease-out infinite; } .rb-logo .s2 { animation-delay: -.6s; animation-duration: 2.6s; } .rb-logo .s3 { animation-delay: -1.2s; animation-duration: 1.9s; } .rb-logo .s4 { animation-delay: -1.7s; animation-duration: 2.4s; }
+  @keyframes rbspark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -46px); } }
+  .rb-logo .s2, .rb-logo .s4 { animation-name: rbspark2; }
+  @keyframes rbspark2 { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-7px, -50px); } }
+  /* 番茄在火上慢慢轉、輕輕晃 */
+  .rb-logo .rb-tom { transform-box: view-box; transform-origin: 100px 160px; animation: rbbob 2.4s ease-in-out infinite; }
+  @keyframes rbbob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
+  .rb-logo .rb-tom-in { transform-box: view-box; transform-origin: 100px 102px; animation: rbsqz 1.2s ease-in-out infinite; }
+  @keyframes rbsqz { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, .985); } }
+  .rb-logo .rb-bub { transform-box: fill-box; transform-origin: 50% 50%; animation: rbbub 2.8s ease-out infinite; } .rb-logo .b2 { animation-delay: -1.4s; }
+  @keyframes rbbub { 0%, 55% { opacity: 0; transform: scale(.3); } 70% { opacity: .9; transform: scale(1); } 85% { opacity: .9; transform: scale(1.25); } 90%, 100% { opacity: 0; transform: scale(1.4); } }
+  .rb-logo .st { opacity: 0; stroke-dasharray: 40; animation: rbsteam 2.8s ease-in-out infinite; } .rb-logo .t2 { animation-delay: -1.4s; }
+  @keyframes rbsteam { 0% { opacity: 0; stroke-dashoffset: 40; transform: translateY(6px); } 30% { opacity: .55; } 100% { opacity: 0; stroke-dashoffset: 0; transform: translateY(-10px); } }
+  /* 休息時：火變小，只剩炭火慢慢亮，番茄冒著熱氣 */
+  .rb-logo .rb-fire, .rb-logo .rb-halo, .rb-logo .rb-spark, .rb-logo .rb-warm { transition: opacity .8s; }
+  .rb-logo.rest .rb-fire { opacity: .8; } .rb-logo.rest .rb-fire > g > * { animation-duration: 1.8s; }
+  .rb-logo.rest .rb-spark, .rb-logo.rest .rb-bub { display: none; } .rb-logo.rest .rb-halo { opacity: .45; animation: none; } .rb-logo.rest .rb-warm { opacity: .5; animation: none; }
+  .rb-logo.rest .rb-tom { animation-duration: 4.8s; }
+  .rb-logo .rb-fire { transform-box: view-box; transform-origin: 100px 240px; }
+  .rb-logo.rest .rb-fire { transform: scale(.8, .42); transition: opacity .8s, transform .8s; }
+  @media (prefers-reduced-motion: reduce) { .rb-logo *, .rb-logo .fl { animation: none !important; } .rb-logo .sp, .rb-logo .st { opacity: 0; } }
   .rb-main { flex: 1; min-width: 0; }
   .rb-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
   .rb-top b { white-space: nowrap; margin-right: 6px; }
@@ -65,7 +92,6 @@
   .rb-track { height: 8px; border-radius: 4px; background: var(--rb-trk); overflow: hidden; }
   .rb-fill { height: 100%; width: 0; border-radius: 5px; background: #D6361F; transition: width .9s linear; }
   .rb-fill.break { background: var(--pass); }
-  @media (prefers-reduced-motion: reduce) { .rb-fire .fl { animation: none; } }
   .hero { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
   .hero img { flex: none; border-radius: 14px; }
   .room { display: flex; align-items: center; gap: 12px; }
@@ -905,12 +931,67 @@
   <section id="view-session" hidden>
     <div class="roombar">
       <svg class="rb-logo" viewBox="0 0 200 250" aria-hidden="true">
-        <defs><radialGradient id="rbg" cx="40%" cy="38%" r="70%"><stop offset="0" stop-color="#F2603F"/><stop offset=".65" stop-color="#D6361F"/><stop offset="1" stop-color="#9E2414"/></radialGradient><clipPath id="rbc"><ellipse cx="100" cy="100" rx="70" ry="62"/></clipPath></defs>
-        <g class="rb-fire"><path class="fl fl1" d="M58 246c-22-12-18-40 0-62 3 20 18 22 18 4 16 18 24 42 6 58z" fill="#F29A3A"/><path class="fl fl2" d="M100 246c-26-14-20-48 2-74 0 24 18 28 20 8 16 20 22 48-4 66z" fill="#F29A3A"/><path class="fl fl3" d="M140 246c-22-12-18-40 0-62 3 20 18 22 18 4 16 18 24 42 6 58z" fill="#F29A3A"/><path class="fl fl2" d="M100 246c-12-8-10-24 2-36 0 12 10 14 11 4 8 10 10 24-3 32z" fill="#F7C948"/></g>
-        <ellipse cx="100" cy="100" rx="70" ry="62" fill="url(#rbg)"/>
-        <g clip-path="url(#rbc)" stroke="#4A1A0E" stroke-width="9" stroke-linecap="round" opacity=".8"><line x1="20" y1="157" x2="100" y2="57"/><line x1="55" y1="167" x2="135" y2="67"/><line x1="90" y1="177" x2="170" y2="77"/></g>
-        <g transform="translate(100 44) scale(1 .6)" fill="#3E8E41"><ellipse cx="0" cy="-12" rx="6" ry="14"/><ellipse cx="0" cy="-12" rx="6" ry="14" transform="rotate(72)"/><ellipse cx="0" cy="-12" rx="6" ry="14" transform="rotate(144)"/><ellipse cx="0" cy="-12" rx="6" ry="14" transform="rotate(216)"/><ellipse cx="0" cy="-12" rx="6" ry="14" transform="rotate(288)"/></g>
-        <rect x="96" y="22" width="8" height="18" rx="4" fill="#2F6E35"/>
+        <defs>
+          <radialGradient id="rbg" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#FF8A66"/><stop offset=".38" stop-color="#EE4A2C"/><stop offset=".78" stop-color="#C42A17"/><stop offset="1" stop-color="#8A1A0C"/></radialGradient>
+          <radialGradient id="rbw" cx="50%" cy="100%" r="62%"><stop offset="0" stop-color="#FFC24A" stop-opacity=".95"/><stop offset=".55" stop-color="#FF7A2A" stop-opacity=".45"/><stop offset="1" stop-color="#FF7A2A" stop-opacity="0"/></radialGradient>
+          <radialGradient id="rbs" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="rbf1" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E8361C"/><stop offset=".55" stop-color="#F7682A"/><stop offset="1" stop-color="#FF9A3C" stop-opacity=".2"/></linearGradient>
+          <linearGradient id="rbf2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF8A1E"/><stop offset="1" stop-color="#FFC247"/></linearGradient>
+          <linearGradient id="rbf3" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFE07A"/><stop offset="1" stop-color="#FFF6D2"/></linearGradient>
+          <radialGradient id="rbh" cx="50%" cy="85%" r="60%"><stop offset="0" stop-color="#FFB347" stop-opacity=".7"/><stop offset="1" stop-color="#FF6A1A" stop-opacity="0"/></radialGradient>
+          <linearGradient id="rbl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FBF52"/><stop offset="1" stop-color="#2E7A34"/></linearGradient>
+          <linearGradient id="rbk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7A4A2A"/><stop offset="1" stop-color="#4A2A16"/></linearGradient>
+          <clipPath id="rbc"><ellipse cx="100" cy="102" rx="68" ry="60"/></clipPath>
+          <path id="rbfl" d="M0 0C-21 0-26-19-17-35-12-44-5-50-3-72 7-58 19-47 21-30 23-13 15 0 0 0Z"/>
+        </defs>
+        <!-- 爐火的光 -->
+        <ellipse class="rb-halo" cx="100" cy="212" rx="96" ry="52" fill="url(#rbh)"/>
+        <!-- 後排火焰 -->
+        <g class="rb-fire">
+          <g transform="translate(40 240) scale(.85)"><use class="fl fa" href="#rbfl" fill="url(#rbf1)"/></g>
+          <g transform="translate(160 240) scale(.85)"><use class="fl fb" href="#rbfl" fill="url(#rbf1)"/></g>
+          <g transform="translate(70 238) scale(1.15)"><use class="fl fc" href="#rbfl" fill="url(#rbf1)"/><g transform="scale(.66)"><use class="fl fb" href="#rbfl" fill="url(#rbf2)"/></g></g>
+          <g transform="translate(132 238) scale(1.1)"><use class="fl fa" href="#rbfl" fill="url(#rbf1)"/><g transform="scale(.66)"><use class="fl fc" href="#rbfl" fill="url(#rbf2)"/></g></g>
+          <g transform="translate(101 240) scale(1.4)"><use class="fl fb" href="#rbfl" fill="url(#rbf1)"/><g transform="scale(.7)"><use class="fl fa" href="#rbfl" fill="url(#rbf2)"/></g><g transform="scale(.38)"><use class="fl fc" href="#rbfl" fill="url(#rbf3)"/></g></g>
+        </g>
+        <!-- 炭和木柴 -->
+        <g class="rb-coal">
+          <g transform="rotate(10 100 238)"><rect x="40" y="231" width="106" height="15" rx="7.5" fill="url(#rbk)"/><ellipse cx="46" cy="238.5" rx="5.5" ry="7.5" fill="#C98A55"/><ellipse cx="46" cy="238.5" rx="2.6" ry="3.6" fill="#8A5530"/></g>
+          <g transform="rotate(-10 100 238)"><rect x="54" y="231" width="106" height="15" rx="7.5" fill="url(#rbk)"/><ellipse cx="154" cy="238.5" rx="5.5" ry="7.5" fill="#C98A55"/><ellipse cx="154" cy="238.5" rx="2.6" ry="3.6" fill="#8A5530"/></g>
+          <circle class="emb e1" cx="76" cy="236" r="3" fill="#FFB347"/><circle class="emb e2" cx="100" cy="237" r="3.6" fill="#FFD36B"/><circle class="emb e3" cx="124" cy="236" r="3" fill="#FF9A3C"/>
+        </g>
+        <!-- 往上飄的火星 -->
+        <g class="rb-spark"><circle class="sp s1" cx="62" cy="200" r="3" fill="#FFD36B"/><circle class="sp s2" cx="140" cy="196" r="2.6" fill="#FFB347"/><circle class="sp s3" cx="96" cy="206" r="2.2" fill="#FFE9A0"/><circle class="sp s4" cx="120" cy="204" r="2.8" fill="#FFC247"/></g>
+        <!-- 番茄 -->
+        <g class="rb-tom"><g class="rb-tom-in">
+          <ellipse cx="100" cy="102" rx="68" ry="60" fill="url(#rbg)"/>
+          <g clip-path="url(#rbc)">
+            <!-- 底下被火照亮的暖光 -->
+            <ellipse class="rb-warm" cx="100" cy="166" rx="74" ry="52" fill="url(#rbw)"/>
+            <!-- 烤痕 -->
+            <g class="rb-char" stroke-linecap="round" fill="none">
+              <g stroke="#3A140A" stroke-width="10" opacity=".72"><path d="M26 150Q62 112 100 62"/><path d="M60 164Q96 124 134 72"/><path d="M98 172Q132 134 166 86"/></g>
+              <g stroke="#FF9E6E" stroke-width="2.4" opacity=".45"><path d="M33 152Q68 116 105 66"/><path d="M67 166Q102 128 139 76"/><path d="M105 173Q138 137 170 92"/></g>
+            </g>
+          </g>
+          <!-- 亮面 -->
+          <ellipse cx="72" cy="72" rx="22" ry="12" fill="url(#rbs)" opacity=".75" transform="rotate(-32 72 72)"/>
+          <circle cx="90" cy="60" r="4" fill="#fff" opacity=".85"/>
+          <!-- 冒出的小油泡 -->
+          <circle class="rb-bub b1" cx="134" cy="112" r="3.2" fill="#FFD0B8" opacity="0"/><circle class="rb-bub b2" cx="76" cy="134" r="2.6" fill="#FFD0B8" opacity="0"/>
+          <!-- 蒂和葉子 -->
+          <g transform="translate(100 46)">
+            <g fill="url(#rbl)" stroke="#245F2A" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M0 0C-8-2-20 2-30 12-18 10-8 8 0 4Z"/><path d="M0 0C8-2 20 2 30 12 18 10 8 8 0 4Z"/>
+              <path d="M0 2C-6 6-12 14-14 22-6 16-1 10 0 4Z"/><path d="M0 2C6 6 12 14 14 22 6 16 1 10 0 4Z"/>
+              <path d="M0 0C-4-6-12-10-20-10-12-4-6 0 0 2Z"/><path d="M0 0C4-6 12-10 20-10 12-4 6 0 0 2Z"/>
+            </g>
+            <path d="M-3 2C-4-8-2-18 6-24" stroke="#2F6E35" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <path d="M-3 -2C-3-9-1-15 4-20" stroke="#7CC860" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7"/>
+          </g>
+        </g></g>
+        <!-- 熱氣 -->
+        <g class="rb-steam" fill="none" stroke="#E2CDBD" stroke-width="4.5" stroke-linecap="round"><path class="st t1" d="M60 36C52 26 66 18 58 6"/><path class="st t2" d="M146 40C138 30 152 22 144 10"/></g>
       </svg>
       <div class="rb-main"><div class="rb-top"><b id="rb-phase"></b><span id="rb-time">25:00</span></div><div class="rb-track"><div class="rb-fill" id="rb-fill"></div></div>
         <div class="rb-room"><span id="s-label"></span><span class="code" id="s-code"></span><span class="net" id="s-net"></span></div></div>
@@ -989,10 +1070,10 @@
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="../shared/kaida-app.js?v=20261229t"></script>
+<script src="../shared/kaida-app.js?v=20261229u"></script>
 <script>/* 語言：繁中、英文寫在這頁；簡中、日文、韓文放 lang/，只載入選到的那一種。老玩家沒選過就當作繁中，不再問 */
 (function (K) {
-  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261229t"; };
+  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261229u"; };
   var l = K.lang(); if (l !== "zh" && l !== "en") document.write('<script src="' + K.langSrc(l) + '"><\/script>');
   if (!K.langChosen()) {
     var old = false; try { old = !!(localStorage.getItem("kaida-acct") || localStorage.getItem("kaida-pomodoro-v1")); } catch (e) {}
@@ -1000,14 +1081,14 @@
   }
 })(window.Kaida);</script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261229t"></script>
-<script src="net.js?v=20261229t"></script>
-<script src="music.js?v=20261229t"></script>
-<script type="module" src="scene3d.js?v=20261229t" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261229t"></script>
-<script type="module" src="portrait.js?v=20261229t"></script>
-<script src="books.js?v=20261229t"></script>
-<script type="module" src="account.js?v=20261229t"></script>
+<script src="scene.js?v=20261229u"></script>
+<script src="net.js?v=20261229u"></script>
+<script src="music.js?v=20261229u"></script>
+<script type="module" src="scene3d.js?v=20261229u" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261229u"></script>
+<script type="module" src="portrait.js?v=20261229u"></script>
+<script src="books.js?v=20261229u"></script>
+<script type="module" src="account.js?v=20261229u"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -2038,7 +2119,7 @@
   var readerSpec = null, readerPlay = null;
   // 照片出來之後再拍會動的版本，拍好直接換上去；主頁重畫時會自己跟過去
   function readerLive() {
-    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261229t").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
+    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261229u").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
   }
   var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
@@ -2447,6 +2528,7 @@
     var fill = document.getElementById("rb-fill");
     fill.style.width = (Math.max(0, Math.min(1, 1 - left / p.len)) * 100).toFixed(2) + "%";
     fill.classList.toggle("break", !p.focus);
+    var rbl = document.querySelector(".rb-logo"); if (rbl) rbl.classList.toggle("rest", !p.focus);
     document.body.classList.toggle("pet-play", !p.focus);
     if (window.KaidaScene3D && window.KaidaScene3D.setBreak) window.KaidaScene3D.setBreak(!p.focus);
   }
@@ -2529,7 +2611,7 @@
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261229t").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20261229u").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2880,7 +2962,7 @@
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261229t").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261229u").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }
