@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>好友介面提案（預覽）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root {
+  --paper: #f2ece1; --surface: #fffaf2; --sunk: #ebe3d5; --ink: #2a2620; --muted: #7d7365; --line: #e3d8c6;
+  --tomato: #d4482f; --tomato-soft: #fbe3dc; --leaf: #4f8a4c; --leaf-soft: #e1efd9; --gold: #e0a93a;
+  --sh: 0 1px 0 rgba(255,255,255,.7) inset, 0 6px 18px rgba(80,55,30,.10), 0 1px 3px rgba(80,55,30,.10);
+  --sh-lift: 0 1px 0 rgba(255,255,255,.7) inset, 0 14px 36px rgba(80,55,30,.18), 0 2px 6px rgba(80,55,30,.12);
+  --f: "Noto Sans TC", "PingFang TC", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--f); -webkit-font-smoothing: antialiased; }
+body { overscroll-behavior-y: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+input { font: inherit; color: inherit; }
+.app { max-width: 480px; margin: 0 auto; min-height: 100vh; padding: 0 16px calc(96px + var(--safe-b)); position: relative; }
+.press { transition: transform .12s ease, box-shadow .12s ease; }
+.press:active { transform: scale(.96); }
+
+/* 預覽標籤 */
+.pv { position: sticky; top: 0; z-index: 30; margin: 0 -16px; padding: 6px 16px; background: #2a2620; color: #f6efe2; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+.pv b { font-weight: 700; } .pv button { margin-left: auto; background: #f6efe2; color: #2a2620; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; }
+
+/* 頂部 */
+.top { display: flex; align-items: center; gap: 10px; padding: 18px 0 10px; }
+.top h1 { margin: 0; font-size: 30px; font-weight: 900; letter-spacing: .02em; flex: 1; }
+.ib { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); box-shadow: var(--sh); position: relative; }
+.ib svg { width: 22px; height: 22px; }
+.ib.dark { background: var(--ink); color: #fff; }
+.badge { position: absolute; top: -2px; right: -2px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--tomato); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--paper); }
+
+.search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border-radius: 14px; background: var(--sunk); color: var(--muted); }
+.search input { border: 0; background: none; outline: none; flex: 1; font-size: 16px; color: var(--ink); }
+.search svg { width: 18px; height: 18px; flex: none; }
+
+/* 頭像 */
+.av { display: block; position: relative; flex: none; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff7ea 0, #f0dfc5 70%); overflow: visible; }
+.av img { width: 100%; height: 100%; border-radius: 50%; display: block; object-fit: cover; }
+.av .dot { position: absolute; right: 2%; bottom: 2%; width: 26%; height: 26%; min-width: 11px; min-height: 11px; border-radius: 50%; border: 2.5px solid var(--surface); background: #b9ae9d; }
+.av .dot.free { background: var(--leaf); } .av .dot.busy { background: var(--tomato); }
+
+/* 現在在線（橫排） */
+.sec-h { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 2px 10px; }
+.sec-h h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.sec-h span { font-size: 13px; color: var(--muted); }
+.live { display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.live::-webkit-scrollbar { display: none; }
+.lv { flex: none; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start; }
+.ring { display: block; width: 74px; height: 74px; border-radius: 50%; padding: 3px; position: relative; }
+.ring.free { background: conic-gradient(var(--leaf) 0 100%); }
+.ring.busy { background: conic-gradient(var(--tomato) 0 var(--p, 60%), #f2c9bd var(--p, 60%) 100%); }
+.ring .in { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--paper); padding: 2.5px; }
+.ring .av { width: 100%; height: 100%; }
+.lv .nm { font-size: 13px; font-weight: 500; max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-t { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--tomato); color: #fff; border: 2px solid var(--paper); white-space: nowrap; }
+.chip-t.free { background: var(--leaf); font-family: var(--f); font-weight: 700; }
+.lv.add .ring { background: none; border: 2px dashed #cdbfa9; display: grid; place-items: center; color: var(--muted); }
+.lv.add svg { width: 26px; height: 26px; }
+
+/* 好友邀請卡（像配對卡） */
+.reqs { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 10px; scrollbar-width: none; }
+.reqs::-webkit-scrollbar { display: none; }
+.rq { flex: none; width: 200px; border-radius: 22px; background: var(--surface); box-shadow: var(--sh); padding: 14px; display: flex; flex-direction: column; align-items: center; text-align: center; transition: transform .35s cubic-bezier(.3,1.4,.5,1), opacity .3s; }
+.rq.gone { transform: scale(.6) translateY(30px); opacity: 0; }
+.rq .av { width: 76px; height: 76px; }
+.rq b { margin-top: 8px; font-size: 16px; }
+.rq .how { font-size: 12px; color: var(--muted); margin-top: 2px; min-height: 32px; line-height: 1.35; }
+.rq .row { display: flex; gap: 8px; margin-top: 10px; width: 100%; }
+.btn { height: 44px; border-radius: 14px; font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; }
+.btn.pri { background: var(--ink); color: #fff; } .btn.tom { background: var(--tomato); color: #fff; } .btn.leaf { background: var(--leaf); color: #fff; }
+.btn.soft { background: var(--sunk); } .btn.ghost { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.round { width: 44px; padding: 0; border-radius: 50%; }
+.btn svg { width: 20px; height: 20px; }
+.rq .row .btn { flex: 1; height: 40px; }
+.rq .row .btn.round { flex: none; width: 40px; height: 40px; }
+
+/* 分段切換 */
+.seg { display: flex; background: var(--sunk); border-radius: 14px; padding: 4px; margin: 22px 0 12px; position: relative; }
+.seg button { flex: 1; height: 36px; border-radius: 10px; font-size: 14px; font-weight: 700; color: var(--muted); position: relative; z-index: 1; transition: color .2s; }
+.seg button[aria-selected="true"] { color: var(--ink); }
+.seg .pill { position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: 10px; background: var(--surface); box-shadow: 0 2px 6px rgba(80,55,30,.14); transition: transform .28s cubic-bezier(.3,1.2,.5,1); }
+
+/* 好友列表 */
+.list { border-radius: 22px; background: var(--surface); box-shadow: var(--sh); overflow: hidden; }
+.grp { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .06em; margin: 16px 6px 8px; }
+.sw { position: relative; overflow: hidden; }
+.sw + .sw { border-top: 1px solid var(--line); }
+.sw .acts { position: absolute; inset: 0 0 0 auto; display: flex; }
+.sw .acts button { width: 78px; color: #fff; font-size: 12px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.sw .acts svg { width: 22px; height: 22px; }
+.sw .acts .home { background: #8c6a45; } .sw .acts .del { background: #a6463a; }
+.fr { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); touch-action: pan-y; transition: transform .25s ease; }
+.fr.drag { transition: none; }
+.fr .av { width: 54px; height: 54px; }
+.fr .who { flex: 1; min-width: 0; }
+.fr .who b { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; }
+.fr .who b .fl { font-size: 14px; }
+.fr .who .s { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr .who .s.busy { color: var(--tomato); } .fr .who .s.free { color: var(--leaf); }
+.fr .unread { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--tomato); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.fr .qa { width: 40px; height: 40px; border-radius: 50%; background: var(--sunk); display: grid; place-items: center; }
+.fr .qa svg { width: 20px; height: 20px; }
+.fr .qa.dim { opacity: .45; }
+.hint { text-align: center; font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+
+/* 排行 */
+.lbtog { display: flex; gap: 6px; justify-content: center; margin: 0 0 14px; }
+.lbtog button { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--sunk); color: var(--muted); }
+.lbtog button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 8px; margin: 6px 0 14px; }
+.pd { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pd .av { width: 64px; height: 64px; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--c); }
+.pd.p1 .av { width: 84px; height: 84px; }
+.pd .crown { font-size: 22px; height: 26px; }
+.pd b { font-size: 14px; margin-top: 8px; }
+.pd .v { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.pd .base { width: 100%; margin-top: 8px; border-radius: 16px 16px 6px 6px; background: linear-gradient(#fffaf2, #efe3cf); box-shadow: var(--sh); display: grid; place-items: center; font-size: 22px; font-weight: 900; color: var(--c); }
+.pd.p1 .base { height: 92px; } .pd.p2 .base { height: 66px; } .pd.p3 .base { height: 50px; }
+.lbr { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.lbr + .lbr { border-top: 1px solid var(--line); }
+.lbr .rk { width: 22px; text-align: center; font-weight: 700; color: var(--muted); font-family: var(--mono); }
+.lbr .av { width: 40px; height: 40px; }
+.lbr .who { flex: 1; font-weight: 700; }
+.lbr .bar { height: 6px; border-radius: 3px; background: var(--sunk); margin-top: 5px; overflow: hidden; }
+.lbr .bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
+.lbr .v { font-family: var(--mono); font-weight: 600; font-size: 14px; text-align: right; min-width: 64px; }
+.lbr.me { background: #fff2d6; }
+.mebar { position: sticky; bottom: calc(14px + var(--safe-b)); margin-top: 12px; border-radius: 18px; background: var(--ink); color: #fff; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-shadow: var(--sh-lift); }
+.mebar .av { width: 40px; height: 40px; } .mebar .who { flex: 1; font-size: 14px; } .mebar .who small { display: block; opacity: .7; font-size: 12px; }
+.mebar .v { font-family: var(--mono); font-weight: 600; }
+
+/* 打氣牆 */
+.ch { display: flex; gap: 12px; padding: 12px 14px; align-items: flex-start; }
+.ch + .ch { border-top: 1px solid var(--line); }
+.ch .av { width: 44px; height: 44px; }
+.ch .bd { flex: 1; } .ch .bd b { font-size: 14px; } .ch .bd .when { font-size: 12px; color: var(--muted); margin-left: 6px; }
+.ch .stk { display: inline-block; margin-top: 6px; padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: #fff2d6; font-size: 15px; }
+.ch .back { font-size: 13px; font-weight: 700; color: var(--tomato); padding: 6px 0; }
+
+/* 底部面板 */
+.scrim { position: fixed; inset: 0; background: rgba(42,30,20,.38); z-index: 50; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 51; max-width: 480px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: var(--paper); border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px rgba(60,40,20,.25); transform: translateY(105%); transition: transform .34s cubic-bezier(.2,.9,.25,1); padding: 0 16px calc(20px + var(--safe-b)); overscroll-behavior: contain; }
+.sheet:not(.on) { visibility: hidden; transition: transform .34s cubic-bezier(.2,.9,.25,1), visibility 0s .34s; }
+.sheet.on { transform: translateY(0); }
+.sheet.drag { transition: none; }
+.grab { position: sticky; top: 0; z-index: 3; padding: 10px 0 6px; display: grid; place-items: center; background: linear-gradient(var(--paper) 70%, transparent); touch-action: none; }
+.grab i { width: 40px; height: 5px; border-radius: 3px; background: #cdbfa9; }
+.sheet h3 { margin: 6px 0 14px; font-size: 20px; text-align: center; }
+
+/* 個人頁 */
+.hero { position: relative; border-radius: 26px; overflow: hidden; background: radial-gradient(120% 90% at 50% 10%, #fff8ea 0, #f3dfbf 55%, #e6c99c 100%); box-shadow: var(--sh); height: 300px; }
+.hero img { position: absolute; left: 50%; bottom: -6px; height: 112%; transform: translateX(-50%); filter: drop-shadow(0 10px 14px rgba(90,55,20,.18)); }
+.hero .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: linear-gradient(transparent, rgba(160,110,60,.18)); }
+.hero .stp { position: absolute; left: 14px; top: 14px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.85); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 13px; font-weight: 700; }
+.hero .stp i { width: 9px; height: 9px; border-radius: 50%; background: #b9ae9d; }
+.hero .stp.busy i { background: var(--tomato); animation: pulse 1.6s infinite; } .hero .stp.free i { background: var(--leaf); }
+.hero .more { position: absolute; right: 12px; top: 12px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.85); display: grid; place-items: center; }
+.hero .more svg { width: 20px; height: 20px; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(212,72,47,.2); } }
+.pname { text-align: center; margin: 14px 0 2px; font-size: 24px; font-weight: 900; }
+.pmeta { text-align: center; font-size: 13px; color: var(--muted); }
+.pmeta .mono { font-family: var(--mono); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+.stat { border-radius: 18px; background: var(--surface); box-shadow: var(--sh); padding: 12px 6px; text-align: center; }
+.stat b { display: block; font-family: var(--mono); font-size: 20px; font-weight: 600; }
+.stat span { font-size: 12px; color: var(--muted); }
+.cta { width: 100%; height: 54px; border-radius: 18px; font-size: 17px; }
+.acts3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.acts3 button { border-radius: 18px; background: var(--surface); box-shadow: var(--sh); padding: 12px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.acts3 svg { width: 24px; height: 24px; }
+.acts3 button[disabled] { opacity: .45; }
+.together { margin-top: 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--sh); padding: 12px 14px; font-size: 13px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.together b { color: var(--ink); }
+.together .th { width: 56px; height: 40px; border-radius: 10px; flex: none; background: linear-gradient(135deg, #c99a62, #7b5534); }
+
+/* 聊天 */
+.chat { position: fixed; inset: 0; z-index: 60; background: var(--paper); max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .32s cubic-bezier(.2,.9,.25,1); }
+.chat:not(.on) { visibility: hidden; transition: transform .32s, visibility 0s .32s; }
+.chat.on { transform: none; }
+.chat .hd { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; background: rgba(250,245,236,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.chat .hd .av { width: 40px; height: 40px; }
+.chat .hd .who { flex: 1; min-width: 0; } .chat .hd .who span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .chat .hd .who b { display: block; font-size: 16px; } .chat .hd .who span { font-size: 12px; color: var(--muted); }
+.chat .hd .who span.busy { color: var(--tomato); } .chat .hd .who span.free { color: var(--leaf); }
+.chat .log { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.tm { align-self: center; font-size: 11px; color: var(--muted); margin: 8px 0 4px; }
+.bb { max-width: 76%; padding: 9px 13px; border-radius: 20px; font-size: 15px; line-height: 1.4; animation: pop .25s ease; }
+.bb.them { align-self: flex-start; background: var(--surface); box-shadow: 0 1px 2px rgba(80,55,30,.12); border-bottom-left-radius: 6px; }
+.bb.me { align-self: flex-end; background: var(--tomato); color: #fff; border-bottom-right-radius: 6px; }
+.bb.stk { background: #fff2d6; color: var(--ink); box-shadow: none; border-radius: 20px; padding: 10px 14px; font-size: 16px; }
+.bb.stk::before { content: "📣 打氣 "; font-size: 11px; font-weight: 700; color: #a5772a; display: block; margin-bottom: 2px; }
+.bb.inv { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; }
+.bb.inv b { display: block; } .bb.inv small { color: var(--muted); }
+.typing { align-self: flex-start; padding: 10px 14px; border-radius: 20px; background: var(--surface); display: none; gap: 4px; }
+.typing.on { display: flex; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: #b9ae9d; animation: tp 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes tp { 50% { transform: translateY(-4px); opacity: .6; } }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } }
+.banner { margin: 0 12px 8px; padding: 10px 12px; border-radius: 14px; background: var(--tomato-soft); color: #8a2f1f; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+.banner button { margin-left: auto; flex: none; font-weight: 700; font-size: 12px; background: #fff; padding: 6px 10px; border-radius: 999px; color: #8a2f1f; }
+.banner button[aria-pressed="true"] { background: #8a2f1f; color: #fff; }
+.quick { display: flex; gap: 8px; overflow-x: auto; padding: 0 12px 8px; scrollbar-width: none; }
+.quick::-webkit-scrollbar { display: none; }
+.quick button { flex: none; padding: 8px 12px; border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgba(80,55,30,.14); font-size: 14px; }
+.compose { display: flex; gap: 8px; align-items: center; padding: 8px 12px calc(10px + var(--safe-b)); border-top: 1px solid var(--line); background: var(--paper); }
+.compose input { flex: 1; height: 42px; border-radius: 21px; border: 1.5px solid var(--line); background: var(--surface); padding: 0 16px; font-size: 16px; outline: none; }
+.compose input:focus { border-color: #cdbfa9; }
+.compose input:disabled { opacity: .55; }
+.send { width: 42px; height: 42px; border-radius: 50%; background: var(--tomato); color: #fff; display: grid; place-items: center; flex: none; }
+.send svg { width: 20px; height: 20px; } .send:disabled { background: #cdbfa9; }
+
+/* 加好友 */
+.idcard { border-radius: 24px; padding: 18px; background: linear-gradient(150deg, #fff8ea, #f2dcb8); box-shadow: var(--sh); display: flex; gap: 14px; align-items: center; }
+.idcard .av { width: 72px; height: 72px; }
+.idcard .t { flex: 1; } .idcard .t b { font-size: 18px; display: block; } .idcard .t .mono { font-family: var(--mono); font-size: 22px; font-weight: 600; letter-spacing: .08em; }
+.qr { width: 84px; height: 84px; border-radius: 12px; background: #fff; padding: 6px; flex: none; }
+.rowbtn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.field { display: flex; gap: 8px; margin-top: 8px; }
+.field input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); padding: 0 14px; font-family: var(--mono); font-size: 17px; letter-spacing: .06em; outline: none; }
+.field input.ok { border-color: var(--leaf); } .field input.bad { border-color: var(--tomato); }
+.fnote { font-size: 12px; color: var(--muted); margin: 6px 4px 0; min-height: 16px; }
+.fnote.bad { color: var(--tomato); }
+.lbl { font-size: 13px; font-weight: 700; color: var(--muted); margin: 20px 4px 4px; }
+.rec { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.rec + .rec { border-top: 1px solid var(--line); }
+.rec .av { width: 46px; height: 46px; }
+.rec .who { flex: 1; } .rec .who b { display: block; font-size: 15px; } .rec .who span { font-size: 12px; color: var(--muted); }
+.rec .btn { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 12px; }
+
+/* 打氣 */
+.cheers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cheers button { border-radius: 18px; background: var(--surface); box-shadow: var(--sh); padding: 14px 10px; font-size: 15px; text-align: left; display: flex; gap: 8px; align-items: center; }
+.cheers button .e { font-size: 24px; }
+.cheers button[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--tomato), var(--sh); }
+
+/* 選單 */
+.menu button { width: 100%; height: 52px; border-radius: 16px; background: var(--surface); box-shadow: var(--sh); font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+.menu button.red { color: var(--fail, #a6463a); }
+.menu small { display: block; text-align: center; font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+
+/* 通知橫幅 */
+.toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 90; width: min(440px, calc(100% - 24px)); transform: translate(-50%, -140%); transition: transform .35s cubic-bezier(.2,1.3,.4,1); border-radius: 20px; background: rgba(255,250,242,.96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--sh-lift); padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.toast.on { transform: translate(-50%, 0); }
+.toast .av { width: 38px; height: 38px; }
+.toast b { display: block; font-size: 14px; }
+
+/* 灑番茄 */
+.burst { position: fixed; z-index: 95; pointer-events: none; font-size: 22px; animation: fly 1s ease-out forwards; }
+@keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+
+/* 說明 */
+.notes h4 { margin: 18px 0 6px; font-size: 15px; }
+.notes p, .notes li { font-size: 14px; line-height: 1.6; color: #4a4238; }
+.notes ul { padding-left: 20px; margin: 4px 0; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; }
+.tag.ok { background: var(--leaf-soft); color: #3c6a3a; } .tag.local { background: #e6eef6; color: #2e5a86; } .tag.need { background: var(--tomato-soft); color: #8a2f1f; }
+.empty { text-align: center; padding: 30px 10px; color: var(--muted); font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="pv"><b>預覽</b><span>好友介面提案，資料都是假的</span><button type="button" id="b-notes">改了什麼</button></div>
+  <div class="top">
+    <h1>好友</h1>
+    <button class="ib press" type="button" id="b-add" aria-label="加好友"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M3 20c.8-3.6 3.6-5.5 7-5.5s5.2 1 6.2 2.6M19 13v6M16 16h6"/></svg><span class="badge" id="req-badge" hidden></span></button>
+  </div>
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="搜尋好友" autocomplete="off"></label>
+  <div id="main"></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab" id="grab"><i></i></div><div id="sheet-body"></div></div>
+<div class="chat" id="chat" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var IMG = "img/";
+  var ME = { id: "me", n: "我", flag: "🇹🇼", uid: "K7QX2M", min: 412, streak: 6, hrs: 86 };
+  var F = [
+    { id: "b", n: "小米", flag: "🇹🇼", st: "busy", left: 14 * 60 + 32, total: 25 * 60, room: "圖書館", min: 640, streak: 12, hrs: 210, since: "2026 年 3 月", together: 18, unread: 0, chat: [{ me: 0, t: "今天也一起讀嗎？", at: "昨天 21:40" }, { me: 1, t: "好啊 我十點開房間", at: "" }, { me: 0, t: "📚 期末加油！", stk: 1, at: "" }] },
+    { id: "a", n: "阿哲", flag: "🇹🇼", st: "free", room: "咖啡廳", min: 530, streak: 4, hrs: 132, since: "2026 年 5 月", together: 9, unread: 2, chat: [{ me: 0, t: "剛讀完一輪 累死", at: "10:12" }, { me: 0, t: "等等要不要一起開一間？", at: "" }] },
+    { id: "d", n: "Momo", flag: "🇯🇵", st: "busy", left: 6 * 60 + 5, total: 50 * 60, room: "和室", min: 455, streak: 9, hrs: 178, since: "2026 年 8 月", together: 5, unread: 0, chat: [] },
+    { id: "c", n: "柏宇", flag: "🇹🇼", st: "free", room: "", min: 300, streak: 2, hrs: 64, since: "2026 年 10 月", together: 3, unread: 0, chat: [{ me: 1, t: "你家露臺那盞燈好可愛", at: "週六" }, { me: 0, t: "哈哈 用種子換的", at: "" }] },
+    { id: "e", n: "芷晴", flag: "🇹🇼", st: "off", last: "3 小時前", min: 268, streak: 0, hrs: 41, since: "2026 年 11 月", together: 2, unread: 0, chat: [] },
+    { id: "f", n: "凱文", flag: "🇺🇸", st: "off", last: "昨天", min: 120, streak: 1, hrs: 30, since: "2026 年 9 月", together: 1, unread: 0, chat: [] },
+    { id: "g", n: "小葵", flag: "🇹🇼", st: "off", last: "2 天前", min: 45, streak: 0, hrs: 22, since: "2026 年 12 月", together: 1, unread: 0, chat: [] }
+  ];
+  var REQ = [
+    { id: "j", n: "俊熙", flag: "🇰🇷", how: "上週在 K 書中心一起讀了 3 輪" },
+    { id: "k", n: "安安", flag: "🇹🇼", how: "輸入了你的 ID" }
+  ];
+  var RECENT = [
+    { id: "h", n: "志明", flag: "🇹🇼", how: "今天 · 圖書館 · 2 輪" },
+    { id: "i", n: "Lina", flag: "🇵🇭", how: "昨天 · 頂樓 · 4 輪" }
+  ];
+  var CHEERS = [
+    { e: "🔥", t: "你超棒，繼續衝！" }, { e: "🍅", t: "再一顆番茄就好" }, { e: "💧", t: "記得喝水休息" },
+    { e: "📚", t: "期末加油！" }, { e: "🌙", t: "別熬太晚喔" }, { e: "🤝", t: "等等一起讀？" }
+  ];
+  var GOT = [
+    { id: "b", t: "📚 期末加油！", when: "1 小時前" },
+    { id: "a", t: "🔥 你超棒，繼續衝！", when: "昨天" },
+    { id: "d", t: "💧 記得喝水休息", when: "2 天前" }
+  ];
+  var tab = "list", lbMode = "week", q = "", openId = null, chatId = null, cheerPick = 0, notifyWhenFree = {};
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var face = function (id) { return '<img src="' + IMG + "f-" + id + '.webp" alt="" loading="lazy" draggable="false">'; };
+  var av = function (id, st, size) { return '<span class="av"' + (size ? ' style="width:' + size + 'px;height:' + size + 'px"' : "") + '>' + face(id) + (st ? '<span class="dot ' + st + '"></span>' : "") + '</span>'; };
+  var byId = function (id) { return F.filter(function (f) { return f.id === id; })[0]; };
+  var mmss = function (s) { s = Math.max(0, s | 0); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  var ic = {
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M4 12a8 7 0 1 1 3.6 5.9L4 19.5l1.1-3.7A6.7 6.7 0 0 1 4 12Z"/></svg>',
+    cheer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10v4l3 .5 9 4.5V5L7 9.5Z"/><path d="M7 14.5 8.5 20h2.8L10 15M19 9.5a3 3 0 0 1 0 5"/></svg>',
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>',
+    del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M3 20c.8-3.6 3.6-5.5 7-5.5 2 0 3.6.6 4.8 1.6M16 17h6"/></svg>',
+    send: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.2 2-12.2 2Z"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>'
+  };
+  function stText(f) {
+    if (f.st === "busy") return "專注中 · 還有 " + Math.ceil(f.left / 60) + " 分" + (f.room ? " · " + f.room : "");
+    if (f.st === "free") return f.room ? "休息中 · 在" + f.room : "在線上 · 可以聊天";
+    return f.last + "在線上";
+  }
+
+  /* ---------- 主畫面 ---------- */
+  function render() {
+    var reqN = REQ.length; var bd = $("#req-badge"); bd.hidden = !reqN; bd.textContent = reqN;
+    var on = F.filter(function (f) { return f.st !== "off"; }).sort(function (a, b) { return (b.unread - a.unread) || (a.st === "free" ? -1 : 1); });
+    var h = "";
+    if (!q) {
+      h += '<div class="sec-h"><h2>現在在線</h2><span>' + on.length + ' 位朋友</span></div><div class="live">' +
+        on.map(function (f) {
+          var p = f.st === "busy" ? Math.round((1 - f.left / f.total) * 100) : 100;
+          return '<button class="lv press" type="button" data-open="' + f.id + '"><span class="ring ' + f.st + '" style="--p:' + p + '%"><span class="in">' + av(f.id) + '</span>' +
+            (f.st === "busy" ? '<span class="chip-t" data-left="' + f.id + '">' + mmss(f.left) + '</span>' : '<span class="chip-t free">有空</span>') + '</span><span class="nm">' + esc(f.n) + '</span></button>';
+        }).join("") +
+        '<button class="lv add press" type="button" data-act="add"><span class="ring">' + ic.plus + '</span><span class="nm">加好友</span></button></div>';
+      if (REQ.length) h += '<div class="sec-h"><h2>好友邀請</h2><span>' + REQ.length + ' 個</span></div><div class="reqs">' + REQ.map(function (r) {
+        return '<div class="rq" id="rq-' + r.id + '">' + av(r.id) + '<b>' + esc(r.n) + ' ' + r.flag + '</b><span class="how">' + esc(r.how) + '</span>' +
+          '<div class="row"><button class="btn soft round press" type="button" data-rno="' + r.id + '" aria-label="婉拒">' + ic.x + '</button><button class="btn leaf press" type="button" data-rok="' + r.id + '">' + ic.ok + '接受</button></div></div>';
+      }).join("") + '</div>';
+      var tabs = [["list", "好友 " + F.length], ["rank", "本週排行"], ["cheer", "收到的打氣"]], ti = tabs.map(function (x) { return x[0]; }).indexOf(tab);
+      h += '<div class="seg" role="tablist"><span class="pill" style="width:calc((100% - 8px)/3);transform:translateX(' + ti * 100 + '%)"></span>' +
+        tabs.map(function (x) { return '<button type="button" role="tab" data-tab="' + x[0] + '" aria-selected="' + (tab === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div>';
+    } else h += '<div style="height:14px"></div>';
+    if (tab === "list" || q) h += listHtml();
+    else if (tab === "rank") h += rankHtml();
+    else h += cheerWall();
+    $("#main").innerHTML = h;
+    bindSwipe();
+  }
+  function rowHtml(f) {
+    var qa = f.unread ? '<span class="unread">' + f.unread + '</span>' : '<button class="qa press' + (f.st === "busy" ? " dim" : "") + '" type="button" data-chat="' + f.id + '" aria-label="聊天">' + ic.chat + '</button>';
+    return '<div class="sw"><div class="acts"><button class="home" type="button" data-visit="' + f.id + '">' + ic.home + '拜訪</button><button class="del" type="button" data-del="' + f.id + '">' + ic.del + '移除</button></div>' +
+      '<div class="fr" data-open="' + f.id + '">' + av(f.id, f.st) + '<span class="who"><b>' + esc(f.n) + ' <span class="fl">' + f.flag + '</span>' + (f.streak >= 7 ? '<span style="font-size:13px">🔥' + f.streak + '</span>' : "") + '</b><span class="s ' + f.st + '" data-st="' + f.id + '">' + esc(stText(f)) + '</span></span>' + qa + '</div></div>';
+  }
+  function listHtml() {
+    var list = F.filter(function (f) { return !q || f.n.toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+    if (!list.length) return '<div class="empty">找不到「' + esc(q) + '」<br><button class="btn soft press" style="margin-top:12px" type="button" data-act="add">用 ID 加好友</button></div>';
+    var on = list.filter(function (f) { return f.st !== "off"; }), off = list.filter(function (f) { return f.st === "off"; });
+    return (on.length ? '<div class="grp">在線上 · ' + on.length + '</div><div class="list">' + on.map(rowHtml).join("") + '</div>' : "") +
+      (off.length ? '<div class="grp">離線 · ' + off.length + '</div><div class="list">' + off.map(rowHtml).join("") + '</div>' : "") +
+      '<p class="hint">往左滑可以拜訪對方的家或移除好友</p>';
+  }
+  function rankHtml() {
+    var key = lbMode === "week" ? "min" : "streak", unit = lbMode === "week" ? " 分" : " 天";
+    var all = F.concat([Object.assign({ me: 1 }, ME)]).slice().sort(function (a, b) { return b[key] - a[key]; });
+    var top = all.slice(0, 3), max = all[0][key] || 1, myRank = all.indexOf(all.filter(function (x) { return x.me; })[0]) + 1;
+    var C = ["#e0a93a", "#a9b1bb", "#c58a5a"], ord = [1, 0, 2];
+    var h = '<div class="lbtog"><button type="button" data-lb="week" aria-pressed="' + (lbMode === "week") + '">本週專注分鐘</button><button type="button" data-lb="streak" aria-pressed="' + (lbMode === "streak") + '">連續天數</button></div>';
+    h += '<div class="podium">' + ord.map(function (i) { var x = top[i]; if (!x) return "<div></div>"; return '<button type="button" class="pd p' + (i + 1) + ' press" style="--c:' + C[i] + '"' + (x.me ? "" : ' data-open="' + x.id + '"') + '><span class="crown">' + (i === 0 ? "👑" : "") + '</span>' + av(x.id) + '<b>' + esc(x.n) + '</b><span class="v">' + x[key] + unit + '</span><span class="base">' + (i + 1) + '</span></button>'; }).join("") + '</div>';
+    h += '<div class="list">' + all.slice(3).map(function (x, i) {
+      return '<div class="lbr' + (x.me ? " me" : "") + '"' + (x.me ? "" : ' data-open="' + x.id + '"') + '><span class="rk">' + (i + 4) + '</span>' + av(x.id) + '<span class="who">' + esc(x.n) + '<div class="bar"><i style="width:' + Math.round(x[key] / max * 100) + '%"></i></div></span><span class="v">' + x[key] + unit + '</span></div>';
+    }).join("") + '</div>';
+    var ahead = all[myRank - 2];
+    h += '<div class="mebar">' + av("me") + '<span class="who">你是第 ' + myRank + ' 名<small>' + (ahead ? "再 " + (ahead[key] - ME[key] + (lbMode === "week" ? 1 : 1)) + unit + "就追過 " + esc(ahead.n) : "你是第一名！") + '</small></span><span class="v">' + ME[key] + unit + '</span></div>';
+    return h;
+  }
+  function cheerWall() {
+    return '<div class="list">' + GOT.map(function (c) { var f = byId(c.id);
+      return '<div class="ch">' + av(c.id) + '<div class="bd"><b>' + esc(f.n) + '</b><span class="when">' + c.when + '</span><div><span class="stk">' + esc(c.t) + '</span></div></div><button class="back" type="button" data-cheer="' + c.id + '">回打氣</button></div>';
+    }).join("") + '</div><p class="hint">打氣也會出現在你們的聊天裡</p>';
+  }
+
+  /* ---------- 往左滑 ---------- */
+  function bindSwipe() {
+    document.querySelectorAll(".fr").forEach(function (row) {
+      var x0 = 0, y0 = 0, dx = 0, on = false, locked = null, base = 0;
+      row.addEventListener("pointerdown", function (e) { x0 = e.clientX; y0 = e.clientY; dx = 0; on = true; locked = null; base = row._open ? -156 : 0; });
+      row.addEventListener("pointermove", function (e) {
+        if (!on) return; var mx = e.clientX - x0, my = e.clientY - y0;
+        if (locked === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { locked = Math.abs(mx) > Math.abs(my); if (locked) { row.setPointerCapture(e.pointerId); row.classList.add("drag"); } }
+        if (!locked) return; dx = Math.min(0, Math.max(-190, base + mx)); row.style.transform = "translateX(" + dx + "px)";
+      });
+      var end = function () {
+        if (!on) return; on = false; row.classList.remove("drag");
+        if (locked) { row._open = dx < -70; if (row._open) document.querySelectorAll(".fr").forEach(function (o) { if (o !== row && o._open) { o._open = false; o.style.transform = ""; } }); row.style.transform = row._open ? "translateX(-156px)" : ""; row._moved = true; setTimeout(function () { row._moved = false; }, 50); }
+      };
+      row.addEventListener("pointerup", end); row.addEventListener("pointercancel", end);
+    });
+  }
+
+  /* ---------- 底部面板 ---------- */
+  var sheet = $("#sheet"), scrim = $("#scrim");
+  function openSheet(html) { $("#sheet-body").innerHTML = html; sheet.scrollTop = 0; sheet.classList.add("on"); scrim.classList.add("on"); }
+  function closeSheet() { sheet.classList.remove("on"); if (!$("#chat").classList.contains("on")) scrim.classList.remove("on"); openId = null; }
+  scrim.addEventListener("click", closeSheet);
+  (function () { // 拉下來關掉
+    var g = $("#grab"), y0 = 0, dy = 0, on = false;
+    var start = function (e) { if (e.target.closest("#grab") || sheet.scrollTop <= 0 && e.target.closest(".hero")) { on = true; y0 = e.clientY; dy = 0; sheet.classList.add("drag"); } };
+    sheet.addEventListener("pointerdown", start);
+    addEventListener("pointermove", function (e) { if (!on) return; dy = Math.max(0, e.clientY - y0); sheet.style.transform = "translateY(" + dy + "px)"; });
+    addEventListener("pointerup", function () { if (!on) return; on = false; sheet.classList.remove("drag"); sheet.style.transform = ""; if (dy > 110) closeSheet(); });
+  })();
+
+  function profile(id) {
+    var f = byId(id); if (!f) return; openId = id;
+    var cta = f.st === "free" && f.room ? '<button class="btn tom cta press" type="button" data-join="' + id + '">加入 ' + esc(f.n) + ' 的' + esc(f.room) + '</button>'
+      : f.st === "busy" ? '<button class="btn pri cta press" type="button" data-join="' + id + '">坐到 ' + esc(f.n) + ' 旁邊一起專注</button>'
+      : '<button class="btn pri cta press" type="button" data-invite="' + id + '">邀請 ' + esc(f.n) + ' 一起讀書</button>';
+    openSheet(
+      '<div class="hero"><img src="' + IMG + 'b-' + id + '.webp" alt=""><span class="floor"></span><span class="stp ' + f.st + '"><i></i><span data-st="' + id + '">' + esc(stText(f)) + '</span></span><button class="more" type="button" data-more="' + id + '" aria-label="更多">' + ic.more + '</button></div>' +
+      '<div class="pname">' + esc(f.n) + ' ' + f.flag + '</div><div class="pmeta">好友 ID <span class="mono">' + id.toUpperCase() + '8F2Q</span> · ' + f.since + '加入</div>' +
+      '<div class="stats"><div class="stat"><b>' + f.min + '</b><span>本週分鐘</span></div><div class="stat"><b>' + (f.streak ? "🔥" + f.streak : "0") + '</b><span>連續天數</span></div><div class="stat"><b>' + f.hrs + '</b><span>累積小時</span></div></div>' +
+      cta +
+      '<div class="acts3"><button class="press" type="button" data-chat="' + id + '">' + ic.chat + '聊天</button><button class="press" type="button" data-cheer="' + id + '">' + ic.cheer + '打氣</button><button class="press" type="button" data-visit="' + id + '">' + ic.home + '拜訪他的家</button></div>' +
+      '<div class="together"><span class="th"></span><span>你們一起讀了 <b>' + f.together + ' 輪</b>，最常去的是<b>' + (f.room || "圖書館") + '</b></span></div>'
+    );
+  }
+  function addSheet() {
+    openSheet('<h3>加好友</h3>' +
+      (REQ.length ? '<div class="lbl">等你回覆</div><div class="list">' + REQ.map(function (r) { return '<div class="rec">' + av(r.id) + '<span class="who"><b>' + esc(r.n) + ' ' + r.flag + '</b><span>' + esc(r.how) + '</span></span><button class="btn soft round press" type="button" data-rno="' + r.id + '" style="width:36px;height:36px">' + ic.x + '</button><button class="btn leaf press" type="button" data-rok="' + r.id + '">接受</button></div>'; }).join("") + '</div>' : "") +
+      '<div class="lbl">我的好友卡</div><div class="idcard">' + av("me") + '<div class="t"><b>' + ME.n + ' ' + ME.flag + '</b><span class="mono">' + ME.uid + '</span></div>' + qr() + '</div>' +
+      '<div class="rowbtn"><button class="btn soft press" type="button" data-act="copy">複製 ID</button><button class="btn pri press" type="button" data-act="share">傳連結給朋友</button></div>' +
+      '<div class="lbl">輸入朋友的 ID</div><div class="field"><input id="fid" maxlength="16" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例如 B4N7KQ"><button class="btn tom press" type="button" data-act="req">送出邀請</button></div><div class="fnote" id="fnote">對方接受後就會出現在好友列表</div>' +
+      '<div class="lbl">最近一起讀書的人</div><div class="list">' + RECENT.map(function (r) { return '<div class="rec">' + av(r.id) + '<span class="who"><b>' + esc(r.n) + ' ' + r.flag + '</b><span>' + esc(r.how) + '</span></span><button class="btn soft press" type="button" data-recadd="' + r.id + '">+ 加好友</button></div>'; }).join("") + '</div>' +
+      '<p class="hint">只會列出你在房間裡遇過、而且這 7 天內一起讀過的人</p>');
+  }
+  function qr() { // 假的 QR，只是看位置和大小
+    var s = 21, r = "", seed = 7; var rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    var fin = function (x, y) { return '<rect x="' + x + '" y="' + y + '" width="7" height="7" fill="#2a2620"/><rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="5" height="5" fill="#fff"/><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3" fill="#2a2620"/>'; };
+    for (var y = 0; y < s; y++) for (var x = 0; x < s; x++) { if ((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) continue; if (rnd() > .52) r += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="#2a2620"/>'; }
+    return '<svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges">' + fin(0, 0) + fin(14, 0) + fin(0, 14) + r + '</svg>';
+  }
+  function cheerSheet(id) {
+    var f = byId(id); openId = id; cheerPick = 0;
+    openSheet('<h3>幫 ' + esc(f.n) + ' 打氣</h3><div style="display:flex;justify-content:center;margin:-4px 0 14px">' + av(id, f.st, 84) + '</div>' +
+      '<div class="cheers">' + CHEERS.map(function (c, i) { return '<button class="press" type="button" data-pick="' + i + '" aria-pressed="' + (i === 0) + '"><span class="e">' + c.e + '</span>' + esc(c.t) + '</button>'; }).join("") + '</div>' +
+      '<div class="field" style="margin-top:12px"><input id="ccustom" maxlength="40" placeholder="或自己寫一句（40 字內）" style="font-family:var(--f);letter-spacing:0;font-size:16px"></div>' +
+      '<button class="btn tom cta press" style="margin-top:12px" type="button" data-sendcheer="' + id + '">送出打氣</button>' +
+      (f.st === "busy" ? '<p class="hint">' + esc(f.n) + ' 正在專注，打氣會安靜地送到，不會打斷他</p>' : ""));
+  }
+  function moreSheet(id) {
+    var f = byId(id);
+    openSheet('<h3>' + esc(f.n) + '</h3><div class="menu"><button type="button" data-visit="' + id + '">' + ic.home + '拜訪他的家</button><button type="button" data-act="mute">🔕 不要通知我他的訊息</button><button type="button" class="red" data-del="' + id + '">' + ic.del + '移除好友</button><button type="button" class="red" data-act="block">🚫 封鎖並檢舉</button><small>封鎖後他看不到你在線上，也不能再傳訊息或邀請你</small><button type="button" data-act="close">取消</button></div>');
+  }
+  function notes() {
+    openSheet('<h3>好友介面改了什麼</h3><div class="notes">' +
+      '<p>對標的是交友 App 的操作手感：大頭照為主、一眼看到誰有空、點一下就能聊天或一起讀書。沒有加配對或戀愛功能。</p>' +
+      '<h4>一進來就看到的</h4><ul><li>「現在在線」大頭照橫排：綠圈是有空，番茄色圈是專注中，圈會跟著番茄鐘走，底下是倒數。</li><li>好友邀請改成卡片，一鍵接受或婉拒，接受時卡片會飛進列表。</li><li>好友、本週排行、收到的打氣用分段切換，不用一直往下捲。</li></ul>' +
+      '<h4>好友列表</h4><ul><li>依在線 / 離線分組，狀態寫清楚（還剩幾分、在哪間房）。</li><li>往左滑：拜訪家、移除。未讀訊息用紅點。</li><li>上方可以搜尋好友。</li></ul>' +
+      '<h4>個人頁（點大頭照）</h4><ul><li>對方的公仔全身照、本週分鐘、連續天數、累積時數。</li><li>一顆主要按鈕依狀況變：加入他的房間 / 坐到他旁邊一起專注 / 邀請他一起讀書。</li><li>聊天、打氣、拜訪家三個捷徑。往下拉就能關掉。</li></ul>' +
+      '<h4>聊天</h4><ul><li>全螢幕對話，像訊息 App。打氣和房間邀請直接出現在對話裡。</li><li>對方專注中時不能傳，但可以按「他休息時提醒我」。</li></ul>' +
+      '<h4>加好友</h4><ul><li>好友卡（含 QR）、複製 ID、傳連結、輸入 ID 會即時檢查格式。</li><li>「最近一起讀書的人」可以一鍵加。</li></ul>' +
+      '<h4>哪些現在就能做、哪些要另外處理</h4><ul>' +
+      '<li>現在的連線就有：誰在線、專注或休息、聊天、打氣、邀請、拜訪家、排行 <span class="tag ok">不用新後端</span></li>' +
+      '<li>專注倒數、「在哪間房」、「加入他的房間」：要在現在的在線狀態多帶房號和剩餘時間。房號會讓好友看得到你在哪間房 <span class="tag need">隱私：要你決定</span></li>' +
+      '<li>「幾小時前在線」、「一起讀了幾輪」、「最近一起讀書的人」、「他休息時提醒我」、搜尋、封鎖：只存在自己手機 <span class="tag local">只在本機</span></li>' +
+      '<li>QR code：要多放一個小程式庫產生，掃描用 iPhone 相機就行 <span class="tag local">不用後端</span></li>' +
+      '<li>檢舉：現在沒有後端可以收，正式版先只做封鎖 <span class="tag need">要後端</span></li>' +
+      '<li>離線時的訊息：現在對方不在線就收不到，這版維持一樣 <span class="tag need">要後端才能做</span></li></ul>' +
+      '<h4>還沒做的</h4><ul><li>這個預覽只有繁中，正式版五種語言都會補。</li><li>「我的家」本身不會動到，只是從這裡進去。</li></ul></div>');
+  }
+
+  /* ---------- 聊天 ---------- */
+  function openChat(id) {
+    var f = byId(id); chatId = id; f.unread = 0; closeSheet(); scrim.classList.remove("on");
+    var c = $("#chat"), block = f.st === "busy" ? "busy" : f.st === "off" ? "off" : "";
+    c.innerHTML = '<div class="hd"><button class="ib press" type="button" data-act="chat-back" aria-label="返回" style="box-shadow:none;background:none">' + ic.back + '</button><button type="button" data-open="' + id + '">' + av(id, f.st) + '</button><span class="who"><b>' + esc(f.n) + '</b><span class="' + f.st + '" data-st="' + id + '">' + esc(stText(f)) + '</span></span><button class="ib press" type="button" data-cheer="' + id + '" aria-label="打氣" style="box-shadow:none;background:var(--sunk)">' + ic.cheer + '</button></div>' +
+      '<div class="log" id="log">' + (f.chat.length ? "" : '<span class="tm">還沒有訊息，打聲招呼吧</span>') + f.chat.map(bubble).join("") + '<div class="typing" id="typing"><i></i><i></i><i></i></div></div>' +
+      (block === "busy" ? '<div class="banner">🍅 ' + esc(f.n) + ' 正在專注，休息時才能聊<button type="button" data-act="notify" aria-pressed="' + !!notifyWhenFree[id] + '">' + (notifyWhenFree[id] ? "會提醒你" : "他休息時提醒我") + '</button></div>' : block === "off" ? '<div class="banner" style="background:var(--sunk);color:var(--muted)">' + esc(f.n) + ' 現在不在線上，上線後才收得到</div>' : "") +
+      (block ? "" : '<div class="quick">' + ["👋 嗨", "🤝 等等一起讀？", "🔥 加油", "☕ 休息一下", "📖 你在讀什麼？"].map(function (t) { return '<button type="button" data-quick="' + esc(t) + '">' + t + '</button>'; }).join("") + '</div>') +
+      '<form class="compose" id="cform"><input id="cin" maxlength="200" autocomplete="off" placeholder="' + (block ? "現在不能傳訊息" : "說點什麼…") + '"' + (block ? " disabled" : "") + '><button class="send press" type="submit"' + (block ? " disabled" : "") + ' aria-label="送出">' + ic.send + '</button></form>';
+    c.classList.add("on");
+    var log = $("#log"); log.scrollTop = log.scrollHeight;
+    $("#cform").addEventListener("submit", function (e) { e.preventDefault(); var v = $("#cin").value.trim(); if (v) { say(v); $("#cin").value = ""; } });
+    render();
+  }
+  function bubble(m) { return (m.at ? '<span class="tm">' + esc(m.at) + '</span>' : "") + '<div class="bb ' + (m.me ? "me" : "them") + (m.stk ? " stk" : "") + (m.inv ? " inv" : "") + '">' + (m.inv ? m.t : esc(m.t)) + '</div>'; }
+  function push(id, m) { var f = byId(id); f.chat.push(m); if (chatId === id && $("#chat").classList.contains("on")) { var log = $("#log"), tp = $("#typing"); var d = document.createElement("div"); d.innerHTML = bubble(m); while (d.firstChild) log.insertBefore(d.firstChild, tp); log.scrollTop = log.scrollHeight; } }
+  function say(text) {
+    var id = chatId; push(id, { me: 1, t: text });
+    var tp = $("#typing"); setTimeout(function () { if (tp) { tp.classList.add("on"); $("#log").scrollTop = 1e6; } }, 600);
+    setTimeout(function () { if (tp) tp.classList.remove("on"); var r = ["好啊！", "哈哈 真的", "等我五分鐘", "🍅🍅🍅", "我也正想說"]; push(id, { me: 0, t: r[Math.floor(Math.random() * r.length)] }); }, 1900);
+  }
+
+  /* ---------- 通知、動畫 ---------- */
+  var tT = 0;
+  function toast(id, title, text) {
+    var t = $("#toast"); t.innerHTML = (id ? av(id) : "") + '<span><b>' + esc(title) + '</b>' + esc(text || "") + '</span>'; t.classList.add("on");
+    t.onclick = function () { t.classList.remove("on"); if (id && byId(id)) openChat(id); };
+    clearTimeout(tT); tT = setTimeout(function () { t.classList.remove("on"); }, 3200);
+  }
+  function burst(x, y, e) { for (var i = 0; i < 12; i++) { var s = document.createElement("span"); s.className = "burst"; s.textContent = e || "🍅"; var a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 90; s.style.left = x + "px"; s.style.top = y + "px"; s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", (Math.sin(a) * d - 40) + "px"); s.style.setProperty("--r", (Math.random() * 360) + "deg"); document.body.appendChild(s); setTimeout(s.remove.bind(s), 1100); } }
+  function buzz() { if (navigator.vibrate) navigator.vibrate(12); }
+
+  /* ---------- 點擊 ---------- */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-open],[data-tab],[data-lb],[data-chat],[data-cheer],[data-visit],[data-del],[data-rok],[data-rno],[data-act],[data-join],[data-invite],[data-more],[data-pick],[data-sendcheer],[data-recadd],[data-quick]");
+    if (!b) return; var d = b.dataset;
+    var row = b.closest(".fr"); if (row && row._moved) return;
+    if (row && row._open && d.open) { row._open = false; row.style.transform = ""; return; }
+    if (d.tab) { tab = d.tab; return render(); }
+    if (d.lb) { lbMode = d.lb; return render(); }
+    if (d.chat) { buzz(); return openChat(d.chat); }
+    if (d.cheer) { if ($("#chat").classList.contains("on")) scrim.classList.add("on"); return cheerSheet(d.cheer); }
+    if (d.pick != null) { cheerPick = +d.pick; document.querySelectorAll("[data-pick]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); $("#ccustom").value = ""; return; }
+    if (d.sendcheer) {
+      var cu = $("#ccustom").value.trim(), c = CHEERS[cheerPick], txt = cu || (c.e + " " + c.t), f = byId(d.sendcheer), r = b.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top, cu ? "✨" : c.e); buzz(); f.chat.push({ me: 1, t: txt, stk: 1 });
+      closeSheet(); if (chatId === f.id && $("#chat").classList.contains("on")) { openChat(f.id); } toast(f.id, "已送出打氣", "給 " + f.n + "：" + txt); return;
+    }
+    if (d.visit) { closeSheet(); var fv = byId(d.visit); toast(d.visit, "前往 " + fv.n + " 的家", "從 3F 露臺開始（預覽裡不會真的進去）"); return; }
+    if (d.join) { closeSheet(); var fj = byId(d.join); toast(d.join, fj.st === "busy" ? "坐到 " + fj.n + " 旁邊" : "加入 " + fj.n + " 的" + fj.room, "預覽裡不會真的進房"); return; }
+    if (d.invite) { var fi = byId(d.invite); fi.chat.push({ me: 1, inv: 1, t: "<b>📮 一起來讀書</b><small>我的房間 482913 · 圖書館</small>" }); closeSheet(); toast(d.invite, "已邀請 " + fi.n, "他上線就會看到"); return; }
+    if (d.more) return moreSheet(d.more);
+    if (d.del) { var fd = byId(d.del); if (!confirm("要把「" + fd.n + "」從好友移除嗎？")) return; F = F.filter(function (x) { return x !== fd; }); closeSheet(); render(); toast(null, "已移除 " + fd.n, ""); return; }
+    if (d.rok || d.rno) {
+      var id = d.rok || d.rno, rq = REQ.filter(function (x) { return x.id === id; })[0]; if (!rq) return;
+      var card = document.getElementById("rq-" + id); if (card) card.classList.add("gone");
+      if (d.rok) { var r2 = b.getBoundingClientRect(); burst(r2.left + r2.width / 2, r2.top, "🎉"); buzz(); }
+      setTimeout(function () {
+        REQ = REQ.filter(function (x) { return x !== rq; });
+        if (d.rok) { F.unshift({ id: id, n: rq.n, flag: rq.flag, st: "free", room: "", min: 210, streak: 3, hrs: 48, since: "2026 年 12 月", together: 3, unread: 0, chat: [] }); toast(id, "你和 " + rq.n + " 成為好友了", "點這裡打聲招呼"); }
+        render(); if (sheet.classList.contains("on") && !openId) addSheet();
+      }, card ? 320 : 0);
+      return;
+    }
+    if (d.recadd) { b.outerHTML = '<span class="small" style="font-size:13px;color:var(--muted)">已送出</span>'; toast(d.recadd, "已送出好友邀請", "對方接受後會通知你"); return; }
+    if (d.quick) { say(d.quick); return; }
+    if (d.open) { buzz(); if ($("#chat").classList.contains("on")) scrim.classList.add("on"); return profile(d.open); }
+    switch (d.act) {
+      case "add": return addSheet();
+      case "copy": toast(null, "已複製 ID", ME.uid); return;
+      case "share": toast(null, "打開分享", "會用 iPhone 的分享選單傳 LINE、IG 等"); return;
+      case "req":
+        var v = $("#fid").value.trim().toUpperCase(), n = $("#fnote");
+        if (!/^[A-Z0-9]{4,16}$/.test(v)) { n.className = "fnote bad"; n.textContent = "ID 是 4 到 16 個英文字母或數字"; return; }
+        n.className = "fnote"; n.textContent = "已送出給 " + v + "，對方接受後會通知你"; $("#fid").value = ""; $("#fid").className = ""; buzz(); return;
+      case "chat-back": $("#chat").classList.remove("on"); chatId = null; render(); return;
+      case "notify": notifyWhenFree[chatId] = !notifyWhenFree[chatId]; b.setAttribute("aria-pressed", notifyWhenFree[chatId]); b.textContent = notifyWhenFree[chatId] ? "會提醒你" : "他休息時提醒我"; return;
+      case "mute": closeSheet(); toast(null, "已關掉通知", "訊息還是會留著"); return;
+      case "block": closeSheet(); toast(null, "已封鎖", "預覽裡不會真的封鎖"); return;
+      case "close": return closeSheet();
+    }
+  });
+  $("#b-add").addEventListener("click", addSheet);
+  $("#b-notes").addEventListener("click", notes);
+  $("#q").addEventListener("input", function () { q = this.value.trim(); render(); });
+  document.addEventListener("input", function (e) {
+    if (e.target.id !== "fid") return; var v = e.target.value.trim(), n = $("#fnote");
+    e.target.className = !v ? "" : /^[A-Za-z0-9]{4,16}$/.test(v) ? "ok" : "bad";
+    n.className = "fnote" + (e.target.className === "bad" ? " bad" : ""); n.textContent = !v ? "對方接受後就會出現在好友列表" : e.target.className === "ok" ? "格式正確，按送出" : "ID 是 4 到 16 個英文字母或數字";
+  });
+
+  /* ---------- 假的即時變化：倒數、有人傳訊息、有人休息 ---------- */
+  setInterval(function () {
+    F.forEach(function (f) {
+      if (f.st !== "busy") return; f.left -= 1;
+      if (f.left <= 0) { f.st = "free"; f.left = 0; render(); if (notifyWhenFree[f.id]) toast(f.id, f.n + " 休息了", "現在可以聊天"); return; }
+      document.querySelectorAll('[data-left="' + f.id + '"]').forEach(function (x) { x.textContent = mmss(f.left); });
+      var p = Math.round((1 - f.left / f.total) * 100); document.querySelectorAll('[data-open="' + f.id + '"] .ring').forEach(function (x) { x.style.setProperty("--p", p + "%"); });
+      if (f.left % 60 === 59) document.querySelectorAll('[data-st="' + f.id + '"]').forEach(function (x) { x.textContent = stText(f); });
+    });
+  }, 1000);
+  setTimeout(function () { var f = byId("c"); if (!f || chatId === "c") return; f.chat.push({ me: 0, t: "要不要來我家露臺讀？" }); f.unread = (f.unread || 0) + 1; render(); toast("c", f.n, "要不要來我家露臺讀？"); }, 9000);
+
+  render();
+})();
+</script>
+</body>
+</html>
