@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261229p";
-import { SIGNS } from "./signs.js?v=20261229p";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261229p";
-import OUTSIDE from "./outside.js?v=20261229p";
+import V7 from "./vinyl.js?v=20261229q";
+import { SIGNS } from "./signs.js?v=20261229q";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261229q";
+import OUTSIDE from "./outside.js?v=20261229q";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -553,6 +553,8 @@ function viewSetup() {
     viewMat = new THREE.ShaderMaterial({ uniforms: { sky: { value: null }, view: { value: null }, on: { value: 0 } },
       vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       fragmentShader: "uniform sampler2D sky; uniform sampler2D view; uniform float on; varying vec2 vU; void main() { vec3 s = texture2D(sky, vU).rgb; vec4 v = texture2D(view, vU) * on; gl_FragColor = vec4(s * (1. - v.a) + v.rgb, 1.);\n#include <colorspace_fragment>\n}" });
+    // 有的房間窗戶後面的牆離窗景不到 1 公釐，手機上兩個面會搶著畫、看起來一直閃：窗景一律往前推一點點
+    viewMat.polygonOffset = true; viewMat.polygonOffsetFactor = -2; viewMat.polygonOffsetUnits = -8;
   }
   if (!viewRT || viewRT.height !== H) { if (viewRT) viewRT.dispose(); viewRT = new THREE.WebGLRenderTarget(512, H, { samples: 4 }); }
   viewMat.uniforms.sky.value = skyTex; viewMat.uniforms.view.value = viewRT.texture; viewMat.uniforms.on.value = 0;
