@@ -185,12 +185,72 @@
     });
   }
 
+  /* 好友才看得到「我在哪間房」：每台手機有一組 ECDH 金鑰，公鑰放在狀態裡；
+     房間資訊用「我和那位好友」算出的共同金鑰（AES-GCM）各加密一份，放在狀態的 r 裡。
+     r 的鍵是共同金鑰的雜湊前 8 碼，外人看不出是給誰的，也解不開。私鑰只存在這台手機。 */
+  var CS = window.crypto && window.crypto.subtle, FK = "kaida-fk";
+  function b64(u) { u = new Uint8Array(u); var s = ""; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function ub64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  var EC = { name: "ECDH", namedCurve: "P-256" };
+  function myKeys() {
+    if (!CS) return Promise.resolve(null);
+    if (myKeys.p) return myKeys.p;
+    var saved = null; try { saved = JSON.parse(localStorage.getItem(FK) || "null"); } catch (e) {}
+    myKeys.p = (saved && saved.pub && saved.priv
+      ? CS.importKey("jwk", saved.priv, EC, false, ["deriveBits"]).then(function (k) { return { pub: saved.pub, priv: k }; })
+      : CS.generateKey(EC, true, ["deriveBits"]).then(function (kp) {
+          return Promise.all([CS.exportKey("raw", kp.publicKey), CS.exportKey("jwk", kp.privateKey)]).then(function (x) {
+            var o = { pub: b64(x[0]), priv: x[1] }; try { localStorage.setItem(FK, JSON.stringify(o)); } catch (e) {}
+            return { pub: o.pub, priv: kp.privateKey };
+          });
+        })).catch(function () { return null; });
+    return myKeys.p;
+  }
+  var shared = {};
+  function pairKey(pk) {   // 跟某個公鑰的共同金鑰：{ tag, key }
+    if (!CS || typeof pk !== "string" || pk.length > 200) return Promise.resolve(null);
+    if (shared[pk]) return shared[pk];
+    shared[pk] = myKeys().then(function (me) {
+      if (!me || pk === me.pub) return null;
+      return CS.importKey("raw", ub64(pk), EC, false, []).then(function (their) {
+        return CS.deriveBits({ name: "ECDH", public: their }, me.priv, 256);
+      }).then(function (bits) {
+        return Promise.all([CS.digest("SHA-256", bits), CS.importKey("raw", bits, "AES-GCM", false, ["encrypt", "decrypt"])]).then(function (x) { return { tag: b64(x[0]).slice(0, 8), key: x[1] }; });
+      });
+    }).catch(function () { return null; });
+    return shared[pk];
+  }
+  function seal(pk, obj) {
+    return pairKey(pk).then(function (k) {
+      if (!k) return null;
+      var iv = window.crypto.getRandomValues(new Uint8Array(12));
+      return CS.encrypt({ name: "AES-GCM", iv: iv }, k.key, new TextEncoder().encode(JSON.stringify(obj))).then(function (ct) {
+        var all = new Uint8Array(12 + ct.byteLength); all.set(iv); all.set(new Uint8Array(ct), 12); return [k.tag, b64(all)];
+      });
+    }).catch(function () { return null; });
+  }
+  function open(pk, box) {
+    return pairKey(pk).then(function (k) {
+      if (!k || !box || typeof box[k.tag] !== "string") return null;
+      var all = ub64(box[k.tag]);
+      return CS.decrypt({ name: "AES-GCM", iv: all.slice(0, 12) }, k.key, all.slice(12)).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+    }).catch(function () { return null; });
+  }
+  // 好友傳來的房間資訊：只留認得的欄位
+  function cleanRoom(o) {
+    if (!o || typeof o !== "object") return null;
+    var kd = ["room", "sim", "solo"].indexOf(o.kd) >= 0 ? o.kd : "";
+    if (!kd) return null;
+    return { kd: kd, c: kd === "room" && /^(\d{4}|\d{6})$/.test(o.c || "") ? o.c : "", th: /^[a-z]{2,16}$/.test(o.th || "") ? o.th : "", h: String(o.h || "").slice(0, 16), f: !!o.f, e: +o.e || 0, l: Math.max(0, Math.min(6 * 3600000, +o.l || 0)) };
+  }
+
   /* 好友上線狀態與聊天：每個人有自己的狀態頻道和收件匣
      u/<id>/st  保留訊息 {focus, ts}；斷線時伺服器自動改成 {off:1}
      u/<id>/in  收件匣：{type:"chat"|"friend", from, n, av, text, t} */
   function Social() {
     this.client = null; this.meId = null; this.status = {}; this.friends = [];
-    this.onMessage = function () {}; this.onStatus = function () {}; this.onRequest = function () {}; this.state = { focus: false };
+    this.onMessage = function () {}; this.onStatus = function () {}; this.onRequest = function () {}; this.onRoom = function () {}; this.state = { focus: false };
+    this.room = null; this.pks = {}; this.seq = 0;
   }
   Social.prototype.start = function (meId, friendIds) {
     if (!window.mqtt || this.client) { if (this.client) this.setFriends(friendIds); return; }
@@ -214,8 +274,18 @@
       var parts = topic.slice(PREFIX.length).split("/"); // u, id, kind
       if (parts[2] === "st") {
         var id = parts[1];
-        self.status[id] = m && !m.off && Date.now() - (+m.ts || 0) < 15 * 60 * 1000 ? { online: true, focus: !!m.focus, ts: +m.ts || 0 } : { online: false };
-        self.onStatus(id, m && typeof m.k === "string" ? { k: m.k.slice(0, 12), m: Math.max(0, Math.min(10080, +m.m || 0)), p: Math.max(0, +m.p || 0), s: Math.max(0, +m.s || 0), ts: +m.ts || 0 } : null);
+        if (self.friends.indexOf(id) < 0) return;
+        var on = m && !m.off && Date.now() - (+m.ts || 0) < 15 * 60 * 1000;
+        self.status[id] = on ? { online: true, focus: !!m.focus, ts: +m.ts || 0, room: (self.status[id] || {}).room || null } : { online: false };
+        self.onStatus(id, m && typeof m.k === "string" ? { k: m.k.slice(0, 12), m: Math.max(0, Math.min(10080, +m.m || 0)), p: Math.max(0, +m.p || 0), s: Math.max(0, +m.s || 0), ts: +m.ts || 0, fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", hr: Math.max(0, Math.min(5e6, +m.hr || 0)) } : null);
+        if (on && typeof m.pk === "string") {
+          // 第一次看到這位好友的公鑰：馬上重發一次自己的狀態，他才拿得到房間資訊
+          if (self.pks[id] !== m.pk) { self.pks[id] = m.pk; if (self.room) self.publishSoon(); }
+          open(m.pk, m.r).then(function (rm) {
+            var st = self.status[id]; if (!st || !st.online) return;
+            st.room = cleanRoom(rm); self.onRoom(id, st.room);
+          });
+        } else if (on && self.status[id].room) { self.status[id].room = null; self.onRoom(id, null); }
       } else if (parts[2] === "rq" && m && /^[a-z0-9]{4,16}$/i.test(parts[3] || "") && parts[3] !== meId && (m.k === "req" || m.k === "acc" || m.k === "no")) {
         // 好友邀請／同意／回絕：保留訊息放在 u/<收件人>/rq/<寄件人>，對方不在線上也收得到
         self.onRequest({ from: parts[3], k: m.k, n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null, t: +m.t || Date.now() });
@@ -234,18 +304,40 @@
     if (!this.client || !this.client.connected) { this.friends = ids; return; }
     var self = this;
     ids.forEach(function (id) { if (self.friends.indexOf(id) < 0) self.client.subscribe(PREFIX + "u/" + id + "/st", { qos: 1 }); });
-    this.friends.forEach(function (id) { if (ids.indexOf(id) < 0) { self.client.unsubscribe(PREFIX + "u/" + id + "/st"); delete self.status[id]; } });
+    this.friends.forEach(function (id) { if (ids.indexOf(id) < 0) { self.client.unsubscribe(PREFIX + "u/" + id + "/st"); delete self.status[id]; delete self.pks[id]; } });
+    var gone = this.friends.some(function (id) { return ids.indexOf(id) < 0; });
     this.friends = ids.slice();
+    if (gone && this.room) this.publishSoon();   // 移除或封鎖的人：重發一次，他就拿不到新的房間資訊
   };
   Social.prototype.setState = function (patch) {
     var changed = false;
     Object.keys(patch).forEach(function (k) { if (this.state[k] !== patch[k]) { this.state[k] = patch[k]; changed = true; } }, this);
     if (changed) this.publishState();
   };
+  // 我在哪間房（null：不在房間，或不想讓好友看到）；變了才重發
+  Social.prototype.setRoom = function (room) {
+    var a = JSON.stringify(room || null), b = JSON.stringify(this.room || null);
+    if (a === b) return;
+    this.room = room || null; this.publishState();
+  };
+  Social.prototype.publishSoon = function () {
+    var self = this; clearTimeout(this.soon); this.soon = setTimeout(function () { self.publishState(); }, 1500);
+  };
   Social.prototype.publishState = function () {
     if (!this.client || !this.client.connected) return;
-    var st = this.state;
-    this.client.publish(PREFIX + "u/" + this.meId + "/st", JSON.stringify({ focus: !!st.focus, k: st.k, m: st.m, p: st.p, s: st.s, ts: Date.now() }), { retain: true, qos: 1 });
+    var self = this, st = this.state, n = ++this.seq, room = this.room;
+    var msg = { focus: !!st.focus, k: st.k, m: st.m, p: st.p, s: st.s, fl: st.fl || "", hr: st.hr || 0, ts: Date.now() };
+    var send = function () { if (n === self.seq && self.client && self.client.connected) self.client.publish(PREFIX + "u/" + self.meId + "/st", JSON.stringify(msg), { retain: true, qos: 1 }); };
+    myKeys().then(function (me) {
+      if (!me) return send();
+      msg.pk = me.pub;
+      var ids = room ? self.friends.filter(function (id) { return self.pks[id]; }) : [];
+      if (!ids.length) return send();
+      Promise.all(ids.map(function (id) { return seal(self.pks[id], room); })).then(function (boxes) {
+        var r = {}; boxes.forEach(function (x) { if (x) r[x[0]] = x[1]; });
+        msg.r = r; send();
+      });
+    });
   };
   Social.prototype.send = function (to, msg) {
     if (!this.client || !this.client.connected) return false;
