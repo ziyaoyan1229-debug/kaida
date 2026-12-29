@@ -189,3 +189,7 @@
 .tx-cf > .tx-em { margin: 0 auto 4px; }
 .tx-cf p { font-size: 14px; line-height: 1.6; color: var(--muted); margin: -4px 0 6px; }
 @media (prefers-reduced-motion: reduce) { .tx-gbar i, .tx-cap i, .tx-otp span.cur::after { transition: none !important; animation: none !important; } }
+/* 團隊／社團切換（2026-12-30） */
+.fx-lbt.tx-seg { margin: 2px 0 14px; padding: 4px; gap: 4px; border-radius: 999px; background: var(--sunk); }
+.fx-lbt.tx-seg button { flex: 1; padding: 9px 0 !important; font-size: 15px !important; background: transparent !important; }
+.fx-lbt.tx-seg button[aria-pressed="true"] { background: var(--ink) !important; color: var(--paper) !important; }
