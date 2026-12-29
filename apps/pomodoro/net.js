@@ -53,7 +53,9 @@
     this.code = opts.code; this.meId = opts.me.id; this.members = {}; this.meta = null;
     var base = PREFIX + opts.code;
     var mine = base + "/m/" + opts.me.id;
-    this.me = { name: opts.me.name, look: opts.me.look, act: opts.me.act, av: opts.me.av, fl: opts.me.fl, hr: opts.me.hr, up: opts.me.up, joined: Date.now(), ts: Date.now() };
+    this.me = { name: opts.me.name, look: opts.me.look, act: opts.me.act, av: opts.me.av, fl: opts.me.fl, hr: opts.me.hr, up: opts.me.up, joined: +opts.me.joined || Date.now(), ts: Date.now() };
+    // 重新進同一間（重新整理、App 回前景）時沿用原本的進房時間和選好的位子，大家算出來的座位才會一樣
+    if (opts.me.seat >= 0) this.me.seat = opts.me.seat;
     return new Promise(function (resolve) {
       var done = false;
       function finish(r) { if (!done) { done = true; resolve(r); } }
