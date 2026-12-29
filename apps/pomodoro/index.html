@@ -55,36 +55,41 @@
   .roombar { --rb-bg: var(--paper); --rb-ink: var(--ink); --rb-mut: var(--muted); --rb-trk: var(--sunk); --rb-acc: var(--fail); --rb-line: var(--line);
     position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; margin: 0 -16px 10px; padding: 8px 16px; background: var(--rb-bg); color: var(--rb-ink); border-bottom: 1px solid var(--rb-line); transition: background .4s, color .4s; }
   .rb-logo { flex: none; width: 46px; height: 58px; overflow: visible; }
+  /* 左上角的烤番茄：番茄公仔跟角色同款，火跟著房間換（壁爐的火、酒精燈、小炭爐、推進器） */
+  .rb-logo .h, .rb-logo .fv, .rb-logo .tm-b, .rb-logo .tm-r { display: none; }
+  .rb-logo[data-heat="fire"] .h-fire, .rb-logo[data-heat="lamp"] .h-lamp, .rb-logo[data-heat="grill"] .h-grill, .rb-logo[data-heat="jet"] .h-jet { display: inline; }
+  .rb-logo[data-fv="now"] .fv-now, .rb-logo[data-fv="round"] .fv-round, .rb-logo[data-fv="low"] .fv-low, .rb-logo[data-fv="soft"] .fv-soft { display: inline; }
+  .rb-logo[data-heat="lamp"][data-tone="brass"] .lp-body { fill: url(#rbbr); opacity: 1; } .rb-logo[data-tone="brass"] .lp-liq { display: none; }
+  .rb-logo[data-heat="grill"][data-tone="metal"] .gr-body { fill: url(#rbmt); } .rb-logo[data-tone="metal"] .gr-band { fill: #3C4656; }
+  .rb-logo[data-heat="jet"] .rb-halo { fill: url(#rbhb); } .rb-logo[data-heat="jet"] .sp { fill: #BFF3FF; }
   .rb-logo .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: flick .9s ease-in-out infinite alternate; }
   .rb-logo .fb { animation-duration: .7s; animation-delay: -.3s; } .rb-logo .fc { animation-duration: 1.15s; animation-delay: -.6s; }
-  @keyframes flick { 0% { transform: scale(1, 1) skewX(0); } 35% { transform: scale(.9, 1.14) skewX(4deg); } 70% { transform: scale(1.06, .92) skewX(-3deg); } 100% { transform: scale(.97, 1.06) skewX(2deg); } }
-  .rb-logo .rb-halo { transform-box: fill-box; transform-origin: 50% 80%; animation: rbhalo 1.6s ease-in-out infinite alternate; }
+  @keyframes flick { 0% { transform: scale(1, 1) skewX(0); } 35% { transform: scale(.92, 1.1) skewX(3deg); } 70% { transform: scale(1.05, .93) skewX(-3deg); } 100% { transform: scale(.98, 1.05) skewX(2deg); } }
+  .rb-logo .fw { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .8s, opacity .8s; }
+  .rb-logo .rb-halo { transform-box: fill-box; transform-origin: 50% 80%; animation: rbhalo 1.6s ease-in-out infinite alternate; transition: opacity .8s; }
   @keyframes rbhalo { from { opacity: .7; transform: scale(.94); } to { opacity: 1; transform: scale(1.04); } }
-  .rb-logo .rb-warm { animation: rbwarm 1.1s ease-in-out infinite alternate; }
-  @keyframes rbwarm { from { opacity: .65; } to { opacity: 1; } }
-  .rb-logo .emb { animation: rbemb 1.3s ease-in-out infinite alternate; } .rb-logo .e2 { animation-delay: -.5s; } .rb-logo .e3 { animation-delay: -.9s; }
-  @keyframes rbemb { from { opacity: .45; } to { opacity: 1; } }
-  .rb-logo .sp { opacity: 0; animation: rbspark 2.2s ease-out infinite; } .rb-logo .s2 { animation-delay: -.6s; animation-duration: 2.6s; } .rb-logo .s3 { animation-delay: -1.2s; animation-duration: 1.9s; } .rb-logo .s4 { animation-delay: -1.7s; animation-duration: 2.4s; }
-  @keyframes rbspark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -46px); } }
-  .rb-logo .s2, .rb-logo .s4 { animation-name: rbspark2; }
-  @keyframes rbspark2 { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-7px, -50px); } }
-  /* 番茄在火上慢慢轉、輕輕晃 */
-  .rb-logo .rb-tom { transform-box: view-box; transform-origin: 100px 160px; animation: rbbob 2.4s ease-in-out infinite; }
-  @keyframes rbbob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
-  .rb-logo .rb-tom-in { transform-box: view-box; transform-origin: 100px 102px; animation: rbsqz 1.2s ease-in-out infinite; }
-  @keyframes rbsqz { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, .985); } }
-  .rb-logo .rb-bub { transform-box: fill-box; transform-origin: 50% 50%; animation: rbbub 2.8s ease-out infinite; } .rb-logo .b2 { animation-delay: -1.4s; }
-  @keyframes rbbub { 0%, 55% { opacity: 0; transform: scale(.3); } 70% { opacity: .9; transform: scale(1); } 85% { opacity: .9; transform: scale(1.25); } 90%, 100% { opacity: 0; transform: scale(1.4); } }
-  .rb-logo .st { opacity: 0; stroke-dasharray: 40; animation: rbsteam 2.8s ease-in-out infinite; } .rb-logo .t2 { animation-delay: -1.4s; }
-  @keyframes rbsteam { 0% { opacity: 0; stroke-dashoffset: 40; transform: translateY(6px); } 30% { opacity: .55; } 100% { opacity: 0; stroke-dashoffset: 0; transform: translateY(-10px); } }
-  /* 休息時：火變小，只剩炭火慢慢亮，番茄冒著熱氣 */
-  .rb-logo .rb-fire, .rb-logo .rb-halo, .rb-logo .rb-spark, .rb-logo .rb-warm { transition: opacity .8s; }
-  .rb-logo.rest .rb-fire { opacity: .8; } .rb-logo.rest .rb-fire > g > * { animation-duration: 1.8s; }
-  .rb-logo.rest .rb-spark, .rb-logo.rest .rb-bub { display: none; } .rb-logo.rest .rb-halo { opacity: .45; animation: none; } .rb-logo.rest .rb-warm { opacity: .5; animation: none; }
+  .rb-logo .emb { animation: rbemb 1.3s ease-in-out infinite alternate; }
+  @keyframes rbemb { from { opacity: .5; } to { opacity: 1; } }
+  .rb-logo .sp { opacity: 0; animation: rbspark 2.2s ease-out infinite; } .rb-logo .s2 { animation: rbspark2 2.6s ease-out -.6s infinite; } .rb-logo .s3 { animation-delay: -1.2s; animation-duration: 1.9s; } .rb-logo .s4 { animation: rbspark2 2.4s ease-out -1.7s infinite; }
+  @keyframes rbspark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -44px); } }
+  @keyframes rbspark2 { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-7px, -48px); } }
+  .rb-logo[data-heat="lamp"] .rb-spark { display: none; }
+  /* 番茄在火上輕輕晃，偶爾眨眼 */
+  .rb-logo .rb-tom { transform-box: view-box; transform-origin: 100px 168px; animation: rbbob 2.6s ease-in-out infinite; }
+  @keyframes rbbob { 0%, 100% { transform: translateY(0) rotate(-2.5deg) scale(1, 1); } 25% { transform: translateY(-3px) rotate(0) scale(.99, 1.015); } 50% { transform: translateY(-4px) rotate(2.5deg) scale(1, 1); } 75% { transform: translateY(-1px) rotate(0) scale(1.012, .988); } }
+  .rb-logo .tm-b { display: inline; opacity: 0; animation: rbblink 4.2s steps(1) infinite; }
+  .rb-logo .tm-f { animation: rbopen 4.2s steps(1) infinite; }
+  @keyframes rbblink { 0%, 92% { opacity: 0; } 92.5%, 96% { opacity: 1; } 96.5%, 100% { opacity: 0; } }
+  @keyframes rbopen { 0%, 92% { opacity: 1; } 92.5%, 96% { opacity: 0; } 96.5%, 100% { opacity: 1; } }
+  .rb-logo .st { opacity: 0; stroke: var(--rb-mut, #B9A898); stroke-dasharray: 40; }
+  /* 休息時：火變小，番茄瞇著眼笑、冒著熱氣，晃得比較慢 */
+  .rb-logo.rest .fw { transform: scale(.78, .5); }
+  .rb-logo.rest .rb-halo { opacity: .45; animation: none; } .rb-logo.rest .rb-spark { display: none; }
+  .rb-logo.rest .tm-f, .rb-logo.rest .tm-b { display: none; } .rb-logo.rest .tm-r { display: inline; }
   .rb-logo.rest .rb-tom { animation-duration: 4.8s; }
-  .rb-logo .rb-fire { transform-box: view-box; transform-origin: 100px 240px; }
-  .rb-logo.rest .rb-fire { transform: scale(.8, .42); transition: opacity .8s, transform .8s; }
-  @media (prefers-reduced-motion: reduce) { .rb-logo *, .rb-logo .fl { animation: none !important; } .rb-logo .sp, .rb-logo .st { opacity: 0; } }
+  .rb-logo.rest .st { animation: rbsteam 3s ease-in-out infinite; } .rb-logo.rest .t2 { animation-delay: -1.5s; }
+  @keyframes rbsteam { 0% { opacity: 0; stroke-dashoffset: 40; transform: translateY(6px); } 30% { opacity: .7; } 100% { opacity: 0; stroke-dashoffset: 0; transform: translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { .rb-logo *, .rb-logo .fl { animation: none !important; } .rb-logo .sp, .rb-logo .st, .rb-logo .tm-b { opacity: 0; } }
   .rb-main { flex: 1; min-width: 0; }
   .rb-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
   .rb-top b { white-space: nowrap; margin-right: 6px; }
@@ -930,68 +935,69 @@
 
   <section id="view-session" hidden>
     <div class="roombar">
-      <svg class="rb-logo" viewBox="0 0 200 250" aria-hidden="true">
+      <svg class="rb-logo" viewBox="0 0 200 250" aria-hidden="true" data-heat="fire" data-fv="now">
         <defs>
-          <radialGradient id="rbg" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#FF8A66"/><stop offset=".38" stop-color="#EE4A2C"/><stop offset=".78" stop-color="#C42A17"/><stop offset="1" stop-color="#8A1A0C"/></radialGradient>
-          <radialGradient id="rbw" cx="50%" cy="100%" r="62%"><stop offset="0" stop-color="#FFC24A" stop-opacity=".95"/><stop offset=".55" stop-color="#FF7A2A" stop-opacity=".45"/><stop offset="1" stop-color="#FF7A2A" stop-opacity="0"/></radialGradient>
-          <radialGradient id="rbs" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-          <linearGradient id="rbf1" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E8361C"/><stop offset=".55" stop-color="#F7682A"/><stop offset="1" stop-color="#FF9A3C" stop-opacity=".2"/></linearGradient>
-          <linearGradient id="rbf2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF8A1E"/><stop offset="1" stop-color="#FFC247"/></linearGradient>
-          <linearGradient id="rbf3" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFE07A"/><stop offset="1" stop-color="#FFF6D2"/></linearGradient>
-          <radialGradient id="rbh" cx="50%" cy="85%" r="60%"><stop offset="0" stop-color="#FFB347" stop-opacity=".7"/><stop offset="1" stop-color="#FF6A1A" stop-opacity="0"/></radialGradient>
-          <linearGradient id="rbl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FBF52"/><stop offset="1" stop-color="#2E7A34"/></linearGradient>
-          <linearGradient id="rbk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7A4A2A"/><stop offset="1" stop-color="#4A2A16"/></linearGradient>
-          <clipPath id="rbc"><ellipse cx="100" cy="102" rx="68" ry="60"/></clipPath>
-          <path id="rbfl" d="M0 0C-21 0-26-19-17-35-12-44-5-50-3-72 7-58 19-47 21-30 23-13 15 0 0 0Z"/>
+          <radialGradient id="rbh" cx="50%" cy="80%" r="60%"><stop offset="0" stop-color="#FFB347" stop-opacity=".6"/><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"/></radialGradient>
+          <radialGradient id="rbhb" cx="50%" cy="80%" r="60%"><stop offset="0" stop-color="#7FE4FF" stop-opacity=".6"/><stop offset="1" stop-color="#4AD8FF" stop-opacity="0"/></radialGradient>
+          <linearGradient id="rbk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A6238"/><stop offset="1" stop-color="#5E361E"/></linearGradient>
+          <linearGradient id="rbgl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#BFDCE8"/><stop offset=".35" stop-color="#EAF6FA"/><stop offset="1" stop-color="#9CC2D2"/></linearGradient>
+          <linearGradient id="rbbr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#B07A2A"/><stop offset=".35" stop-color="#F2C66A"/><stop offset="1" stop-color="#9A6420"/></linearGradient>
+          <linearGradient id="rbcl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#B98459"/><stop offset=".35" stop-color="#E2B486"/><stop offset="1" stop-color="#9C6A42"/></linearGradient>
+          <linearGradient id="rbmt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8E98A6"/><stop offset=".35" stop-color="#E4EAF0"/><stop offset="1" stop-color="#76808E"/></linearGradient>
+          <path id="rbf3" d="M58 234C46 216 52 196 64 184 64 196 70 204 78 206 74 186 84 168 100 152 102 172 112 182 120 194 124 186 128 182 134 178 146 194 150 216 142 234Z"/>
+          <path id="rbfr" d="M100 154C108 170 130 180 136 204 140 224 124 238 100 238 76 238 60 224 64 204 68 188 80 182 86 168 92 176 96 178 100 154Z"/>
+          <path id="rbfs" d="M100 146C106 170 124 192 124 212 124 230 112 238 100 238 88 238 76 230 76 212 76 192 94 170 100 146Z"/>
+          <path id="rbft" d="M0 0C-9 0-12-7-10-13-8-19-3-22 0-34 3-22 8-19 10-13 12-7 9 0 0 0Z"/>
         </defs>
-        <!-- 爐火的光 -->
-        <ellipse class="rb-halo" cx="100" cy="212" rx="96" ry="52" fill="url(#rbh)"/>
-        <!-- 後排火焰 -->
-        <g class="rb-fire">
-          <g transform="translate(40 240) scale(.85)"><use class="fl fa" href="#rbfl" fill="url(#rbf1)"/></g>
-          <g transform="translate(160 240) scale(.85)"><use class="fl fb" href="#rbfl" fill="url(#rbf1)"/></g>
-          <g transform="translate(70 238) scale(1.15)"><use class="fl fc" href="#rbfl" fill="url(#rbf1)"/><g transform="scale(.66)"><use class="fl fb" href="#rbfl" fill="url(#rbf2)"/></g></g>
-          <g transform="translate(132 238) scale(1.1)"><use class="fl fa" href="#rbfl" fill="url(#rbf1)"/><g transform="scale(.66)"><use class="fl fc" href="#rbfl" fill="url(#rbf2)"/></g></g>
-          <g transform="translate(101 240) scale(1.4)"><use class="fl fb" href="#rbfl" fill="url(#rbf1)"/><g transform="scale(.7)"><use class="fl fa" href="#rbfl" fill="url(#rbf2)"/></g><g transform="scale(.38)"><use class="fl fc" href="#rbfl" fill="url(#rbf3)"/></g></g>
+        <ellipse class="rb-halo" cx="100" cy="214" rx="96" ry="50" fill="url(#rbh)"/>
+        <!-- 壁爐的柴火（我家、圖書館、雪山小屋、森林小屋、頂樓） -->
+        <g class="h h-fire">
+          <g class="fw">
+            <g class="fv fv-now"><use class="fl fa" href="#rbf3" fill="#F28A1E"/><g transform="translate(100 234) scale(.72) translate(-100 -234)"><use class="fl fb" href="#rbf3" fill="#FFB43A"/></g><g transform="translate(100 234) scale(.42 .48) translate(-100 -234)"><use class="fl fc" href="#rbf3" fill="#FFEFC2"/></g></g>
+            <g class="fv fv-round"><use class="fl fa" href="#rbfr" fill="#F7A23A" stroke="#E2661C" stroke-width="7" stroke-linejoin="round"/><g transform="translate(100 238) scale(.66) translate(-100 -238)"><use class="fl fb" href="#rbfr" fill="#FFD067"/></g><g transform="translate(100 238) scale(.38 .44) translate(-100 -238)"><use class="fl fc" href="#rbfr" fill="#FFF4D4"/></g></g>
+            <g class="fv fv-low"><g transform="translate(64 236)"><use class="fl fa" href="#rbft" fill="#F28A1E"/><g transform="scale(.5)"><use class="fl fa" href="#rbft" fill="#FFE7A8"/></g></g><g transform="translate(82 236) scale(1.2)"><use class="fl fb" href="#rbft" fill="#F28A1E"/><g transform="scale(.5)"><use class="fl fb" href="#rbft" fill="#FFE7A8"/></g></g><g transform="translate(100 236) scale(1.35)"><use class="fl fc" href="#rbft" fill="#F28A1E"/><g transform="scale(.5)"><use class="fl fc" href="#rbft" fill="#FFE7A8"/></g></g><g transform="translate(118 236) scale(1.2)"><use class="fl fa" href="#rbft" fill="#F28A1E"/><g transform="scale(.5)"><use class="fl fa" href="#rbft" fill="#FFE7A8"/></g></g><g transform="translate(136 236)"><use class="fl fb" href="#rbft" fill="#F28A1E"/><g transform="scale(.5)"><use class="fl fb" href="#rbft" fill="#FFE7A8"/></g></g></g>
+            <g class="fv fv-soft"><ellipse cx="100" cy="206" rx="34" ry="44" fill="#FFB347" opacity=".35"/><use class="fl fa" href="#rbfs" fill="#FF8A24"/><g transform="translate(100 238) scale(.7 .78) translate(-100 -238)"><use class="fl fb" href="#rbfs" fill="#FFC25A"/></g><g transform="translate(100 238) scale(.36 .5) translate(-100 -238)"><use class="fl fc" href="#rbfs" fill="#FFF6DC"/></g></g>
+          </g>
+          <ellipse class="emb" cx="100" cy="238" rx="40" ry="6" fill="#FFB347"/>
+          <g transform="rotate(9 100 240)"><rect x="42" y="233" width="104" height="15" rx="7.5" fill="url(#rbk)"/><circle cx="48" cy="240.5" r="8" fill="#F0CF9A"/><circle cx="48" cy="240.5" r="4.2" fill="none" stroke="#C99A60" stroke-width="1.6"/></g>
+          <g transform="rotate(-9 100 240)"><rect x="54" y="233" width="104" height="15" rx="7.5" fill="url(#rbk)"/><circle cx="152" cy="240.5" r="8" fill="#F0CF9A"/><circle cx="152" cy="240.5" r="4.2" fill="none" stroke="#C99A60" stroke-width="1.6"/></g>
         </g>
-        <!-- 炭和木柴 -->
-        <g class="rb-coal">
-          <g transform="rotate(10 100 238)"><rect x="40" y="231" width="106" height="15" rx="7.5" fill="url(#rbk)"/><ellipse cx="46" cy="238.5" rx="5.5" ry="7.5" fill="#C98A55"/><ellipse cx="46" cy="238.5" rx="2.6" ry="3.6" fill="#8A5530"/></g>
-          <g transform="rotate(-10 100 238)"><rect x="54" y="231" width="106" height="15" rx="7.5" fill="url(#rbk)"/><ellipse cx="154" cy="238.5" rx="5.5" ry="7.5" fill="#C98A55"/><ellipse cx="154" cy="238.5" rx="2.6" ry="3.6" fill="#8A5530"/></g>
-          <circle class="emb e1" cx="76" cy="236" r="3" fill="#FFB347"/><circle class="emb e2" cx="100" cy="237" r="3.6" fill="#FFD36B"/><circle class="emb e3" cx="124" cy="236" r="3" fill="#FF9A3C"/>
+        <!-- 酒精燈（K 書中心、教室；咖啡廳是黃銅的） -->
+        <g class="h h-lamp">
+          <g class="fw"><g transform="translate(100 200) scale(1.25 1.4)"><use class="fl fa" href="#rbft" fill="#FF9A2E"/></g><g transform="translate(100 200) scale(.6 .8)"><use class="fl fb" href="#rbft" fill="#FFF0C4"/></g><ellipse cx="100" cy="199" rx="5" ry="3" fill="#6FA8FF" opacity=".8"/></g>
+          <rect x="97" y="196" width="6" height="6" rx="2" fill="#F4EEE2"/>
+          <rect class="lp-cap" x="86" y="200" width="28" height="12" rx="4" fill="url(#rbmt)"/>
+          <path class="lp-body" d="M90 210h20c4 0 6 3 8 6l14 18c4 6 0 14-8 14H76c-8 0-12-8-8-14l14-18c2-3 4-6 8-6Z" fill="url(#rbgl)" opacity=".92"/>
+          <path class="lp-liq" d="M72 230h56l6 7c3 5 0 11-8 11H74c-8 0-11-6-8-11Z" fill="#8EC8E0" opacity=".75"/>
+          <path d="M80 222l-6 9" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+        </g>
+        <!-- 小炭爐（和室、超商、海邊） -->
+        <g class="h h-grill">
+          <g class="fw"><g transform="translate(74 206) scale(.8)"><use class="fl fa" href="#rbft" fill="#FF8A2A"/></g><g transform="translate(100 206) scale(1.05)"><use class="fl fb" href="#rbft" fill="#FF8A2A"/><g transform="scale(.5)"><use class="fl fb" href="#rbft" fill="#FFE7A8"/></g></g><g transform="translate(126 206) scale(.8)"><use class="fl fc" href="#rbft" fill="#FF8A2A"/></g></g>
+          <ellipse cx="100" cy="208" rx="50" ry="9" fill="#3A2418"/>
+          <ellipse class="emb" cx="100" cy="208" rx="42" ry="6" fill="#FF7A2A"/>
+          <g stroke="#2E2A28" stroke-width="2.6" stroke-linecap="round"><line x1="58" y1="208" x2="142" y2="208"/><line x1="64" y1="203.5" x2="136" y2="203.5"/><line x1="64" y1="212.5" x2="136" y2="212.5"/><line x1="80" y1="200" x2="80" y2="216"/><line x1="100" y1="199" x2="100" y2="217"/><line x1="120" y1="200" x2="120" y2="216"/></g>
+          <path class="gr-body" d="M52 210h96l-6 32c-1 5-5 8-10 8H68c-5 0-9-3-10-8Z" fill="url(#rbcl)"/>
+          <rect class="gr-band" x="54" y="216" width="92" height="6" fill="#5A3A26" opacity=".55"/>
+          <rect x="88" y="228" width="24" height="12" rx="3" fill="#3A1E12"/><rect class="emb" x="91" y="231" width="18" height="7" rx="2" fill="#FF8A2A"/>
+        </g>
+        <!-- 推進器（太空站） -->
+        <g class="h h-jet">
+          <g class="fw"><g transform="translate(100 214) scale(.8 .78) translate(-100 -238)"><use class="fl fa" href="#rbfs" fill="#4AD8FF"/></g><g transform="translate(100 214) scale(.5 .58) translate(-100 -238)"><use class="fl fb" href="#rbfs" fill="#B8F4FF"/></g><g transform="translate(100 214) scale(.24 .4) translate(-100 -238)"><use class="fl fc" href="#rbfs" fill="#FFFFFF"/></g></g>
+          <path d="M70 212h60l-8 30c-1 4-4 6-8 6H86c-4 0-7-2-8-6Z" fill="url(#rbmt)"/>
+          <ellipse cx="100" cy="212" rx="30" ry="6" fill="#3C4656"/><ellipse class="emb" cx="100" cy="212" rx="22" ry="4" fill="#7FE4FF"/>
+          <g fill="#5E6A7C"><rect x="74" y="224" width="52" height="4" rx="2"/><rect x="77" y="234" width="46" height="4" rx="2"/></g>
         </g>
         <!-- 往上飄的火星 -->
-        <g class="rb-spark"><circle class="sp s1" cx="62" cy="200" r="3" fill="#FFD36B"/><circle class="sp s2" cx="140" cy="196" r="2.6" fill="#FFB347"/><circle class="sp s3" cx="96" cy="206" r="2.2" fill="#FFE9A0"/><circle class="sp s4" cx="120" cy="204" r="2.8" fill="#FFC247"/></g>
-        <!-- 番茄 -->
-        <g class="rb-tom"><g class="rb-tom-in">
-          <ellipse cx="100" cy="102" rx="68" ry="60" fill="url(#rbg)"/>
-          <g clip-path="url(#rbc)">
-            <!-- 底下被火照亮的暖光 -->
-            <ellipse class="rb-warm" cx="100" cy="166" rx="74" ry="52" fill="url(#rbw)"/>
-            <!-- 烤痕 -->
-            <g class="rb-char" stroke-linecap="round" fill="none">
-              <g stroke="#3A140A" stroke-width="10" opacity=".72"><path d="M26 150Q62 112 100 62"/><path d="M60 164Q96 124 134 72"/><path d="M98 172Q132 134 166 86"/></g>
-              <g stroke="#FF9E6E" stroke-width="2.4" opacity=".45"><path d="M33 152Q68 116 105 66"/><path d="M67 166Q102 128 139 76"/><path d="M105 173Q138 137 170 92"/></g>
-            </g>
-          </g>
-          <!-- 亮面 -->
-          <ellipse cx="72" cy="72" rx="22" ry="12" fill="url(#rbs)" opacity=".75" transform="rotate(-32 72 72)"/>
-          <circle cx="90" cy="60" r="4" fill="#fff" opacity=".85"/>
-          <!-- 冒出的小油泡 -->
-          <circle class="rb-bub b1" cx="134" cy="112" r="3.2" fill="#FFD0B8" opacity="0"/><circle class="rb-bub b2" cx="76" cy="134" r="2.6" fill="#FFD0B8" opacity="0"/>
-          <!-- 蒂和葉子 -->
-          <g transform="translate(100 46)">
-            <g fill="url(#rbl)" stroke="#245F2A" stroke-width="1.5" stroke-linejoin="round">
-              <path d="M0 0C-8-2-20 2-30 12-18 10-8 8 0 4Z"/><path d="M0 0C8-2 20 2 30 12 18 10 8 8 0 4Z"/>
-              <path d="M0 2C-6 6-12 14-14 22-6 16-1 10 0 4Z"/><path d="M0 2C6 6 12 14 14 22 6 16 1 10 0 4Z"/>
-              <path d="M0 0C-4-6-12-10-20-10-12-4-6 0 0 2Z"/><path d="M0 0C4-6 12-10 20-10 12-4 6 0 0 2Z"/>
-            </g>
-            <path d="M-3 2C-4-8-2-18 6-24" stroke="#2F6E35" stroke-width="7" stroke-linecap="round" fill="none"/>
-            <path d="M-3 -2C-3-9-1-15 4-20" stroke="#7CC860" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7"/>
-          </g>
-        </g></g>
+        <g class="rb-spark"><circle class="sp s1" cx="62" cy="196" r="3" fill="#FFD36B"/><circle class="sp s2" cx="140" cy="192" r="2.6" fill="#FFB347"/><circle class="sp s3" cx="92" cy="200" r="2.2" fill="#FFE9A0"/><circle class="sp s4" cx="122" cy="198" r="2.8" fill="#FFC247"/></g>
+        <!-- 番茄公仔：跟角色一樣的軟膠材質，圓圓實心眼睛，休息時笑眼 -->
+        <g class="rb-tom">
+          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261229v" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261229v" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261229v" x="6" y="0" width="188" height="176"/>
+        </g>
         <!-- 熱氣 -->
-        <g class="rb-steam" fill="none" stroke="#E2CDBD" stroke-width="4.5" stroke-linecap="round"><path class="st t1" d="M60 36C52 26 66 18 58 6"/><path class="st t2" d="M146 40C138 30 152 22 144 10"/></g>
+        <g class="rb-steam" fill="none" stroke-width="5" stroke-linecap="round"><path class="st t1" d="M58 34C50 24 64 16 56 4"/><path class="st t2" d="M146 38C138 28 152 20 144 8"/></g>
       </svg>
       <div class="rb-main"><div class="rb-top"><b id="rb-phase"></b><span id="rb-time">25:00</span></div><div class="rb-track"><div class="rb-fill" id="rb-fill"></div></div>
         <div class="rb-room"><span id="s-label"></span><span class="code" id="s-code"></span><span class="net" id="s-net"></span></div></div>
@@ -2100,12 +2106,16 @@
     cabin: ["#2E3A26", "#F0E6D0", "#B9B08F", "#46543A", "#E8944A"], beach: ["#DFF3F1", "#1F4A52", "#4F7F86", "#BCE3E0", "#E08A3A"],
     rooftop: ["#1F2226", "#F2EEF4", "#A8A4B4", "#3A3E46", "#FF6AB0"], lodge: ["#7A1F1A", "#F8F1E4", "#E6BEB0", "#972F27", "#FFE6C8"]
   };
+  // 左上角烤番茄底下的火：有壁爐的房間用跟壁爐同款的火（vinyl.js 的 FIRE_BY），其他房間換成符合主題的小火源
+  var RB_HEAT = { home: ["fire", "now", ""], cabin: ["fire", "now", ""], library: ["fire", "round", ""], lodge: ["fire", "low", ""], rooftop: ["fire", "soft", ""],
+    study: ["lamp", "", "glass"], school: ["lamp", "", "glass"], cafe: ["lamp", "", "brass"], washitsu: ["grill", "", "clay"], konbini: ["grill", "", "metal"], beach: ["grill", "", "metal"], space: ["jet", "", ""] };
   // 進房後整頁（計時列、下面的音樂和設定）都換成房間主題的顏色，離開房間就換回來
   var rbTheme = null, ROOM_TOK = ["--paper", "--surface", "--sunk", "--ink", "--muted", "--line", "--accent", "--accent-text"];
   function hexMix(a, b, t) { var x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); var ch = function (s) { return Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t); }; return "#" + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1); }
   function applyRoomBar() {
     var th = session && current === "session" ? session.theme || "home" : "", root = document.documentElement, rb = document.querySelector(".roombar");
     if (th === rbTheme) return; rbTheme = th;
+    var lg = rb.querySelector(".rb-logo"), hk = RB_HEAT[(th || "home").replace("+", "")] || RB_HEAT.home; if (lg) { lg.dataset.heat = hk[0]; lg.dataset.fv = hk[1]; lg.dataset.tone = hk[2]; }
     var c = RB_PAL[th];
     if (!c) { ROOM_TOK.forEach(function (k) { root.style.removeProperty(k); }); root.style.removeProperty("color-scheme"); rb.style.removeProperty("--rb-acc"); return; }
     var dark = parseInt(c[0].slice(1, 3), 16) + parseInt(c[0].slice(3, 5), 16) + parseInt(c[0].slice(5, 7), 16) < 384;
