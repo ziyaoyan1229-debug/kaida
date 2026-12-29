@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../shared/kaida-app.css">
 <link rel="stylesheet" href="friends.css?v=20261230e">
 <link rel="stylesheet" href="team.css?v=20261230e">
+<link rel="stylesheet" href="journal.css?v=20261230e">
 <style>
   /* 國旗字型：Windows 的 Chrome/Edge 沒有國旗表情，只會顯示「TW」字母，所以自帶一份（只用在國旗字元） */
   @font-face { font-family: "Twemoji Country Flags"; src: url("vendor/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
@@ -895,6 +896,7 @@
     <button role="tab" id="tab-team" aria-selected="false" data-i18n="tab.team">團隊</button>
     <button role="tab" id="tab-shop" aria-selected="false" data-i18n="tab.shop">商店</button>
     <button role="tab" id="tab-me" aria-selected="false" data-i18n="tab.me">小日誌</button>
+    <button role="tab" id="tab-pet" aria-selected="false" data-i18n="tab.pet">寵物</button>
   </nav>
 
   <section id="view-rooms">
@@ -1020,22 +1022,15 @@
   <section id="view-team" hidden></section>
 
   <section id="view-me" hidden>
-    <div class="card cal" id="cal"></div>
-    <div class="stats">
-      <div class="stat"><div class="n" id="st-today-min">0</div><div class="l" data-i18n="st.todaymin">今天專注分鐘</div></div>
-      <div class="stat"><div class="n" id="st-today-pomo">0</div><div class="l" data-i18n="st.todaypomo">今天完成番茄</div></div>
-      <div class="stat"><div class="n" id="st-streak">0</div><div class="l" data-i18n="st.streak">連續專注天數</div></div>
-    </div>
-    <h2 data-i18n="g.h">我的成長</h2>
-    <div class="card grow" id="grow"></div>
-    <div class="card motto" id="motto"></div>
-    <h2 data-i18n="st.week">最近 7 天（分鐘）</h2>
-    <div class="card"><div class="week" id="week"></div><p class="small muted" style="margin:8px 0 0" id="week-total"></p></div>
-    <h2 data-i18n="st.notes">休息時留的話</h2>
+    <div id="jx-top"></div>
+    <div id="jx-chart"></div>
+    <div class="jx-card jx-motto" id="motto"></div>
+    <div id="jx-rec"></div>
     <div id="notes"></div>
-    <p class="small muted" data-i18n="st.privacy">紀錄只存在這個瀏覽器裡，不會上傳。換手機或清除瀏覽資料就會不見。</p>
-    <button class="btn danger" id="clear" type="button" data-i18n="st.clear">清除我的所有紀錄</button>
+    <button class="jx-clear" id="clear" type="button" data-i18n="st.clear">清除我的所有紀錄</button>
   </section>
+
+  <section id="view-pet" hidden></section>
 
   <header class="topbar bottom" id="topbar"></header>
   <footer class="foot">
@@ -2026,7 +2021,7 @@
     document.body.classList.toggle("in-room", v === "session");
     applyRoomBar();
     if (v !== "session") { document.getElementById("rchat").hidden = true; document.getElementById("fov").hidden = true; }
-    ["rooms", "session", "me", "friends", "char", "team", "shop"].forEach(function (x) { document.getElementById("view-" + x).hidden = x !== v; });
+    ["rooms", "session", "me", "pet", "friends", "char", "team", "shop"].forEach(function (x) { document.getElementById("view-" + x).hidden = x !== v; });
     document.getElementById("tab-rooms").setAttribute("aria-selected", v === "rooms" || v === "session");
     document.getElementById("tab-char").setAttribute("aria-selected", v === "char");
     document.getElementById("tab-friends").setAttribute("aria-selected", v === "friends");
@@ -2037,6 +2032,8 @@
     if (v === "team") { if (teams) teams.start(); if (clubs) clubs.start(); teamSync(); cxSync(); renderTeam(); if (tx.view !== "club") txSeen(); }
     document.getElementById("tab-me").setAttribute("aria-selected", v === "me");
     if (v === "me") renderMe();
+    document.getElementById("tab-pet").setAttribute("aria-selected", v === "pet");
+    if (v === "pet") renderPet(); else renderPetTab();
     if (v === "friends") { if (session) creditUntil(Date.now()); renderFriends(); }
     if (v === "char") renderChar();
     renderQuotes();
@@ -2594,8 +2591,8 @@
     if (shopTry.set) wearItem(PL, S.item(shopTry.set));
     Object.keys(shopTry).forEach(function (k) { if (k === "set") return; if (S.STACK.indexOf(k) >= 0) { if (!S.has(PL[k], shopTry[k])) PL[k] = S.toggle(PL[k], shopTry[k]); } else PL[k] = shopTry[k]; });
     // 上面（預覽、種子、分類）固定不動，只有下面的商品可以滑
-    var CATS2 = [{ id: "skin", slots: [] }, { id: "hair", slots: [] }].concat(S.CATS);
-    var cat = CATS2.filter(function (c) { return c.id === shopCat; })[0] || S.CATS[0];
+    var CATS2 = [{ id: "skin", slots: [] }, { id: "hair", slots: [] }].concat(S.CATS.filter(function (c) { return c.id !== "pet"; })); // 寵物搬到自己的分頁
+    var cat = CATS2.filter(function (c) { return c.id === shopCat; })[0] || CATS2[2];
     var inCat = S.ITEMS.filter(function (it) { return cat.slots.indexOf(it.slot) >= 0; });
     var owned = inCat.filter(function (it) { return data.owned.indexOf(it.id) >= 0; });
     var shop = inCat.filter(function (it) { return data.owned.indexOf(it.id) < 0 && !it.setOnly; });
@@ -2721,12 +2718,195 @@
     return n;
   }
 
-  var mottoEdit = false;
+  /* ===== 小日誌（2026-12 改版）：今天目標、週／月／年圖表、個人紀錄、里程碑、留言板、休息時留的話。
+     class 一律 jx- 開頭；寵物頁是 px- 開頭；CSS 在 journal.css。時數全部讀 data.days，跟讀書房記的一樣 ===== */
+  K.addStrings({
+    zh: {
+      "tab.pet": "寵物",
+      "jx.today": "今天", "jx.min": "分鐘", "jx.hr": "小時", "jx.h": "{h} 小時", "jx.hm": "{h} 小時 {m} 分", "jx.m": "{m} 分鐘",
+      "jx.goal": "目標 {g}", "jx.goalH": "每天想讀多久？", "jx.goalLeft": "再 {m}，就達成今天的目標", "jx.goalDone": "今天的目標達成了，好厲害！", "jx.goalZero": "今天還沒開始，進讀書房讀一顆番茄吧",
+      "jx.keep": "今天讀 1 分鐘，就能保住 {n} 天連續紀錄", "jx.date": "{m} 月 {d} 日 · 星期{w}",
+      "jx.kPomo": "今天番茄", "jx.kStreak": "連續天數", "jx.kWeek": "本週", "jx.unitP": "顆", "jx.unitD": "天",
+      "jx.vWeek": "週", "jx.vMonth": "月", "jx.vYear": "年", "jx.thisWeek": "本週", "jx.lastWeek": "上週", "jx.range": "{a} – {b}", "jx.md": "{m}/{d}",
+      "jx.up": "比上週多 {h}", "jx.down": "比上週少 {h}", "jx.same": "跟上週一樣", "jx.goalLine": "每日目標",
+      "jx.mTot": "總計", "jx.mDays": "讀書天數", "jx.mAvg": "讀書日平均", "jx.yTot": "{y} 年總計", "jx.yBest": "最多的月份", "jx.yTap": "點月份看那個月的月曆",
+      "jx.dayNone": "這天沒有專注紀錄", "jx.dayP": "{n} 顆番茄", "jx.dayNotes": "這天留的話", "jx.tapDay": "點一天看詳細",
+      "jx.recH": "我的紀錄", "jx.rTot": "累積專注", "jx.rPomo": "完成番茄", "jx.rLong": "最長連續", "jx.rBest": "單日最多", "jx.rSince": "{d} 開始讀",
+      "jx.msH": "里程碑", "jx.msHr": "累積 {n} 小時", "jx.msSt": "連續 {n} 天", "jx.msP": "{n} 顆番茄", "jx.msGot": "達成", "jx.msNext": "下一個：{n}",
+      "jx.notesAll": "看全部 {n} 則", "jx.notesLess": "收起來", "jx.wk": "日,一,二,三,四,五,六",
+      "px.h": "我的寵物", "px.mood.ok": "心情很好", "px.mood.happy": "吃飽好開心", "px.mood.hungry": "肚子餓了", "px.mood.sad": "有點難過", "px.mood.away": "離家出走了",
+      "px.growH": "成長", "px.careH": "飽足度", "px.fedToday": "今天吃過飯了", "px.fedAgo": "{d} 天沒吃飯了", "px.careHint": "在讀書房休息時，下方會出現「換飼料」按鈕，2 顆番茄種子餵一次。7 天沒吃會離家出走。",
+      "px.mine": "我的夥伴", "px.with": "陪伴中", "px.swap": "換牠陪我", "px.swapped": "換成{p}陪你讀書", "px.adoptH": "領養新夥伴", "px.adopt": "{n} 顆領養", "px.need": "還差 {n} 顆", "px.adopted": "{p}來到你身邊了！",
+      "px.allMine": "所有寵物都領養了！", "px.lock": "專注中不能換寵物或領養，休息時再來", "px.none": "還沒有寵物", "px.noneP": "領養一隻寵物，牠會跟著你的讀書時數從幼年長到成年。", "px.hrs": "{h} 小時",
+      "g.noPet": "到寵物頁領養一隻寵物，牠會跟著你的讀書時數長大。", "g.canPet": "種子夠了！到寵物頁把{p}帶回家吧"
+    },
+    en: {
+      "tab.pet": "Pets",
+      "jx.today": "Today", "jx.min": "min", "jx.hr": "hours", "jx.h": "{h} h", "jx.hm": "{h} h {m} min", "jx.m": "{m} min",
+      "jx.goal": "Goal {g}", "jx.goalH": "How long do you want to study each day?", "jx.goalLeft": "{m} more to hit today's goal", "jx.goalDone": "You hit today's goal. Amazing!", "jx.goalZero": "Nothing yet today. Hop into a room for one pomodoro.",
+      "jx.keep": "Study 1 minute today to keep your {n}-day streak", "jx.date": "{W}, {M} {d}",
+      "jx.kPomo": "Pomodoros", "jx.kStreak": "Streak", "jx.kWeek": "This week", "jx.unitP": "", "jx.unitD": "d",
+      "jx.vWeek": "Week", "jx.vMonth": "Month", "jx.vYear": "Year", "jx.thisWeek": "This week", "jx.lastWeek": "Last week", "jx.range": "{a} – {b}", "jx.md": "{M} {d}",
+      "jx.up": "{h} more than last week", "jx.down": "{h} less than last week", "jx.same": "Same as last week", "jx.goalLine": "Daily goal",
+      "jx.mTot": "Total", "jx.mDays": "Study days", "jx.mAvg": "Avg per study day", "jx.yTot": "{y} total", "jx.yBest": "Best month", "jx.yTap": "Tap a month to see its calendar",
+      "jx.dayNone": "No focus time this day", "jx.dayP": "{n} pomodoros", "jx.dayNotes": "Notes from this day", "jx.tapDay": "Tap a day for details",
+      "jx.recH": "My records", "jx.rTot": "Total focus", "jx.rPomo": "Pomodoros", "jx.rLong": "Longest streak", "jx.rBest": "Best day", "jx.rSince": "Since {d}",
+      "jx.msH": "Milestones", "jx.msHr": "{n} hours", "jx.msSt": "{n}-day streak", "jx.msP": "{n} pomodoros", "jx.msGot": "Done", "jx.msNext": "Next: {n}",
+      "jx.notesAll": "See all {n}", "jx.notesLess": "Show less", "jx.wk": "Sun,Mon,Tue,Wed,Thu,Fri,Sat",
+      "px.h": "My pet", "px.mood.ok": "Feeling good", "px.mood.happy": "Full and happy", "px.mood.hungry": "Hungry", "px.mood.sad": "A little sad", "px.mood.away": "Ran away",
+      "px.growH": "Growth", "px.careH": "Fullness", "px.fedToday": "Ate today", "px.fedAgo": "Hasn't eaten for {d} days", "px.careHint": "On a break in a study room, a \"Trade for food\" button shows up at the bottom. Each meal is 2 seeds. After 7 days without food, your pet runs away.",
+      "px.mine": "My buddies", "px.with": "With you", "px.swap": "Bring along", "px.swapped": "{p} will study with you now", "px.adoptH": "Adopt a new buddy", "px.adopt": "Adopt for {n}", "px.need": "{n} more", "px.adopted": "{p} came home with you!",
+      "px.allMine": "You've adopted every pet!", "px.lock": "No swapping or adopting during focus. Come back on your break.", "px.none": "No pet yet", "px.noneP": "Adopt a pet and it grows from baby to adult with your study hours.", "px.hrs": "{h} h",
+      "g.noPet": "Adopt a pet on the Pets tab and it will grow with your study hours.", "g.canPet": "You have enough seeds! Adopt a {p} on the Pets tab"
+    }
+  });
+  var mottoEdit = false, jx = { view: "week", wOff: 0, mOff: 0, yOff: 0, sel: K.dayKey(), allNotes: false, goalEdit: false };
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var WDN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var JX_GOALS = [30, 60, 90, 120, 180, 240, 360];
+  function jxGoal() { return JX_GOALS.indexOf(data.opts.goal) >= 0 ? data.opts.goal : 120; }
+  function dayV(k) { var v = data.days[k]; return { min: v && v.min || 0, pomo: v && v.pomo || 0 }; }
+  function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  function jxDur(m) { m = Math.floor(m); var h = Math.floor(m / 60), r = m % 60; return h ? (r ? t("jx.hm", { h: h, m: r }) : t("jx.h", { h: h })) : t("jx.m", { m: m }); }
+  function jxShort(m) { return m >= 60 ? Math.floor(m / 60) + "h" + (Math.floor(m % 60) ? Math.floor(m % 60) : "") : m >= 1 ? Math.floor(m) + "" : ""; }
+  function jxHrs(m) { return Math.round(m / 6) / 10; }
+  function jxDate(k) { var d = new Date(k + "T00:00"); return t("jx.date", { m: d.getMonth() + 1, M: MON[d.getMonth()], d: d.getDate(), w: t("jx.wk").split(",")[d.getDay()], W: WDN[d.getDay()] }); }
+  function jxMd(d) { return t("jx.md", { m: d.getMonth() + 1, M: MON[d.getMonth()], d: d.getDate() }); }
+  function calMin(m) { return jxShort(m); }
+  var JX_IC = {
+    tom: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" fill="#e0533d"/><path d="M12 6.5c-1.6-1.8-3.6-1.9-4.6-1.2 1.4.4 2.4 1.3 2.8 2.2M12 6.5c1.4-1.6 3.4-2 4.8-1.3-1.4.5-2.6 1.4-3 2.4" fill="none" stroke="#4f8a4c" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="9.2" cy="11" rx="1.6" ry="1" fill="#fff" opacity=".55"/></svg>',
+    fire: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.6 3.4 4.8 5.6 4.8 10.2A4.8 4.8 0 0 1 12 18a4.8 4.8 0 0 1-4.8-4.8c0-2.3 1.2-3.6 2.2-4.6.2 1.5.9 2.4 1.8 2.8C11 9 11 5.8 12 3Z" fill="#f08a2a"/><path d="M12 11.5c.3 1.6 2.2 2.4 2.2 4.2a2.2 2.2 0 0 1-4.4 0c0-1.3.8-2 1.4-2.6.1.6.4 1 .8 1.1-.3-.9-.3-1.8 0-2.7Z" fill="#ffd36b"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#6a9a5a"/><path d="M12 7.6V12l3 2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M13.5 6.5l4 4"/></svg>',
+    l: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>',
+    r: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>'
+  };
+  function jxStats() {
+    var tot = 0, pomo = 0, best = null, run = 0, longest = 0, prev = null, first = null;
+    Object.keys(data.days).sort().forEach(function (k) {
+      var v = data.days[k], m = v.min || 0; tot += m; pomo += v.pomo || 0;
+      if (m <= 0) return;
+      if (!first) first = k;
+      if (!best || m > best.m) best = { k: k, m: m };
+      var d = new Date(k + "T00:00"); run = prev && Math.round((d - prev) / 86400000) === 1 ? run + 1 : 1; prev = d; longest = Math.max(longest, run);
+    });
+    return { tot: tot, pomo: pomo, best: best, longest: longest, first: first };
+  }
+  function weekSum(off) { var s = addDays(weekStart(), off * 7), m = 0; for (var i = 0; i < 7; i++) m += dayV(K.dayKey(addDays(s, i))).min; return m; }
+
+  /* 上方：今天的圓環 + 三個數字 */
+  function jxHero() {
+    var today = dayV(K.dayKey()), g = jxGoal(), m = today.min, pct = Math.min(1, m / g), st = streak(), C = 2 * Math.PI * 50;
+    var big = m >= 60 ? (Math.floor(m / 6) / 10) + "" : Math.floor(m) + "", unit = t(m >= 60 ? "jx.hr" : "jx.min");
+    var msg = m >= g ? t("jx.goalDone") : m <= 0 && st > 0 ? t("jx.keep", { n: st }) : m <= 0 ? t("jx.goalZero") : t("jx.goalLeft", { m: jxDur(g - m) });
+    var ring = '<div class="jx-ring' + (m >= g ? " done" : "") + '"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" class="jx-rt"/><circle cx="60" cy="60" r="50" class="jx-rb" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '" transform="rotate(-90 60 60)"/></svg>' +
+      '<div class="jx-rc"><b>' + big + '</b><span>' + K.esc(unit) + '</span></div></div>';
+    var goal = jx.goalEdit ? '<div class="jx-goals" role="group" aria-label="' + K.esc(t("jx.goalH")) + '">' + JX_GOALS.map(function (x) { return '<button type="button" data-goal="' + x + '" aria-pressed="' + (x === g) + '">' + K.esc(jxDur(x)) + '</button>'; }).join("") + '</div>' : "";
+    var wk = weekSum(0);
+    return '<div class="jx-hero">' + ring + '<div class="jx-hi"><span class="jx-dt">' + K.esc(jxDate(K.dayKey())) + '</span><b>' + K.esc(t("jx.today")) + '</b><p>' + K.esc(msg) + '</p>' +
+      '<button type="button" class="jx-gb" data-act="goal" aria-expanded="' + jx.goalEdit + '">' + K.esc(t("jx.goal", { g: jxDur(g) })) + JX_IC.pen + '</button></div></div>' + goal +
+      '<div class="jx-kpis"><div class="jx-kpi">' + JX_IC.tom + '<b>' + today.pomo + '<small>' + K.esc(t("jx.unitP")) + '</small></b><span>' + K.esc(t("jx.kPomo")) + '</span></div>' +
+      '<div class="jx-kpi">' + JX_IC.fire + '<b>' + st + '<small>' + K.esc(t("jx.unitD")) + '</small></b><span>' + K.esc(t("jx.kStreak")) + '</span></div>' +
+      '<div class="jx-kpi">' + JX_IC.clock + '<b>' + jxHrs(wk) + '<small>h</small></b><span>' + K.esc(t("jx.kWeek")) + '</span></div></div>';
+  }
+  /* 中間：週／月／年切換的圖表，點一天看那天的番茄和留言 */
+  function jxBars(cols, max, goal, sel) {
+    var gl = goal && goal <= max ? '<div class="jx-gl" style="bottom:' + (goal / max * 100).toFixed(1) + '%"><span>' + K.esc(t("jx.goalLine")) + '</span></div>' : "";
+    return '<div class="jx-bars"><div class="jx-plot">' + gl + cols.map(function (c) {
+      var h = c.v > 0 ? Math.max(3, c.v / max * 100) : 0;
+      return '<button type="button" class="jx-col' + (c.cur ? " cur" : "") + (c.key === sel ? " sel" : "") + (c.hit ? " hit" : "") + (c.fut ? " fut" : "") + '"' + (c.fut ? " disabled" : "") + ' data-' + c.kind + '="' + c.key + '" aria-label="' + K.esc(c.aria) + '">' +
+        '<em>' + K.esc(c.lab) + '</em><i style="height:' + h.toFixed(1) + '%"></i></button>';
+    }).join("") + '</div><div class="jx-xs">' + cols.map(function (c) { return '<span class="' + (c.cur ? "cur" : "") + '">' + K.esc(c.x) + '</span>'; }).join("") + '</div></div>';
+  }
+  function jxNav(label, canPrev, canNext, sub) {
+    return '<div class="jx-nav"><button type="button" class="jx-arr" data-nav="-1" aria-label="' + K.esc(t("cal.prev")) + '"' + (canPrev ? "" : " disabled") + '>' + JX_IC.l + '</button>' +
+      '<div class="jx-nl"><b>' + K.esc(label) + '</b>' + (sub ? '<span>' + sub + '</span>' : "") + '</div>' +
+      '<button type="button" class="jx-arr" data-nav="1" aria-label="' + K.esc(t("cal.next")) + '"' + (canNext ? "" : " disabled") + '>' + JX_IC.r + '</button></div>';
+  }
+  function jxOldest() { var ks = Object.keys(data.days).filter(function (k) { return data.days[k].min > 0; }).sort(); return ks[0] || K.dayKey(); }
+  function jxWeek() {
+    var s = addDays(weekStart(), jx.wOff * 7), todayK = K.dayKey(), cols = [], max = jxGoal(), tot = 0, wd = t("wd").split(",");
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(s, i), k = K.dayKey(d), v = dayV(k); tot += v.min; max = Math.max(max, v.min);
+      cols.push({ kind: "day", key: k, v: v.min, lab: jxShort(v.min), x: wd[d.getDay()], cur: k === todayK, fut: k > todayK, hit: v.min >= jxGoal(), aria: v.min > 0 ? t("cal.day", { m: d.getMonth() + 1, M: MON[d.getMonth()], d: d.getDate(), n: Math.floor(v.min), p: v.pomo }) : t("cal.none", { m: d.getMonth() + 1, M: MON[d.getMonth()], d: d.getDate() }) });
+    }
+    var prev = weekSum(jx.wOff - 1), diff = tot - prev, cmp = Math.abs(diff) < 6 ? t("jx.same") : t(diff > 0 ? "jx.up" : "jx.down", { h: jxDur(Math.abs(diff)) });
+    var label = jx.wOff === 0 ? t("jx.thisWeek") : jx.wOff === -1 ? t("jx.lastWeek") : t("jx.range", { a: jxMd(s), b: jxMd(addDays(s, 6)) });
+    var sub = K.esc(jx.wOff >= -1 ? t("jx.range", { a: jxMd(s), b: jxMd(addDays(s, 6)) }) : "");
+    return jxNav(label, K.dayKey(s) > jxOldest(), jx.wOff < 0, sub) +
+      '<div class="jx-sum"><b>' + K.esc(jxDur(tot)) + '</b><span class="jx-cmp ' + (Math.abs(diff) < 6 ? "" : diff > 0 ? "up" : "dn") + '">' + K.esc(cmp) + '</span></div>' +
+      jxBars(cols, max * 1.12, jxGoal(), jx.sel);
+  }
+  function jxMonth() {
+    var now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + jx.mOff, 1), y = first.getFullYear(), mo = first.getMonth();
+    var nd = new Date(y, mo + 1, 0).getDate(), todayK = K.dayKey(now), wd = t("wd").split(","), g = jxGoal();
+    var cells = wd.map(function (w) { return '<div class="jx-cw">' + K.esc(w) + '</div>'; }).join("");
+    for (var b = 0; b < first.getDay(); b++) cells += "<div></div>";
+    var mTot = 0, mDays = 0;
+    for (var d = 1; d <= nd; d++) {
+      var dt = new Date(y, mo, d), k = K.dayKey(dt), v = dayV(k), m = v.min;
+      var fut = k > todayK, lv = m <= 0 ? 0 : m < g * .25 ? 1 : m < g * .5 ? 2 : m < g ? 3 : 4;
+      if (m > 0) { mTot += m; mDays++; }
+      cells += '<button type="button" class="jx-cd l' + lv + (k === todayK ? " today" : "") + (k === jx.sel ? " sel" : "") + (fut ? " fut" : "") + '" data-day="' + k + '"' + (fut ? " disabled" : "") +
+        ' aria-label="' + K.esc(m > 0 ? t("cal.day", { m: mo + 1, M: MON[mo], d: d, n: Math.floor(m), p: v.pomo }) : t("cal.none", { m: mo + 1, M: MON[mo], d: d })) + '"><span>' + d + '</span><em>' + jxShort(m) + '</em></button>';
+    }
+    var canPrev = jxOldest() < K.dayKey(first);
+    return jxNav(t("cal.ym", { y: y, m: mo + 1, M: MON[mo] }), canPrev, jx.mOff < 0, "") +
+      '<div class="jx-trio"><div><b>' + jxHrs(mTot) + '<small>h</small></b><span>' + K.esc(t("jx.mTot")) + '</span></div><div><b>' + mDays + '<small>' + K.esc(t("jx.unitD")) + '</small></b><span>' + K.esc(t("jx.mDays")) + '</span></div><div><b>' + K.esc(mDays ? jxShort(mTot / mDays) || "0" : "0") + '</b><span>' + K.esc(t("jx.mAvg")) + '</span></div></div>' +
+      '<div class="jx-cal">' + cells + '</div>' +
+      '<div class="jx-leg"><span>0</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>' + K.esc(jxDur(g)) + '+</span></div>';
+  }
+  function jxYear() {
+    var y = new Date().getFullYear() + jx.yOff, nowM = new Date().getMonth(), cols = [], max = 60, tot = 0, best = null;
+    for (var mo = 0; mo < 12; mo++) {
+      var nd = new Date(y, mo + 1, 0).getDate(), m = 0;
+      for (var d = 1; d <= nd; d++) m += dayV(K.dayKey(new Date(y, mo, d))).min;
+      tot += m; max = Math.max(max, m); if (m > 0 && (!best || m > best.m)) best = { mo: mo, m: m };
+      var cur = jx.yOff === 0 && mo === nowM, fut = jx.yOff === 0 && mo > nowM;
+      cols.push({ kind: "mon", key: mo, v: m, lab: m >= 60 ? Math.round(m / 60) + "h" : jxShort(m), x: String(mo + 1), cur: cur, fut: fut, aria: t("cal.ym", { y: y, m: mo + 1, M: MON[mo] }) + " " + jxDur(m) });
+    }
+    return jxNav(String(y), jxOldest().slice(0, 4) < String(y), jx.yOff < 0, "") +
+      '<div class="jx-sum"><b>' + K.esc(jxDur(tot)) + '</b><span class="jx-cmp">' + K.esc(best ? t("jx.yBest") + " · " + t("cal.ym", { y: y, m: best.mo + 1, M: MON[best.mo] }) : t("jx.yTap")) + '</span></div>' +
+      jxBars(cols, max * 1.12, 0, null) + '<p class="jx-tip">' + K.esc(t("jx.yTap")) + '</p>';
+  }
+  function jxDay() {
+    if (jx.view === "year") return "";
+    if (!jx.sel) return '<p class="jx-tip">' + K.esc(t("jx.tapDay")) + '</p>';
+    var v = dayV(jx.sel), ns = data.notes.filter(function (n) { return K.dayKey(new Date(n.at)) === jx.sel; });
+    return '<div class="jx-day"><div class="jx-dh"><b>' + K.esc(jxDate(jx.sel)) + '</b>' + (v.min > 0 ? '<span>' + K.esc(jxDur(v.min)) + ' · ' + K.esc(t("jx.dayP", { n: v.pomo })) + '</span>' : '<span>' + K.esc(t("jx.dayNone")) + '</span>') + '</div>' +
+      (v.min > 0 ? '<div class="jx-dbar"><i style="width:' + Math.min(100, v.min / jxGoal() * 100).toFixed(1) + '%"></i></div>' : "") +
+      (ns.length ? '<ul class="jx-dn">' + ns.map(function (n) { return '<li><time>' + clock(n.at) + '</time>' + K.esc(n.text) + '</li>'; }).join("") + '</ul>' : "") + '</div>';
+  }
+  function jxChart() {
+    var seg = '<div class="fx-lbt tx-seg jx-seg" role="group">' + ["week", "month", "year"].map(function (v) { return '<button type="button" data-jv="' + v + '" aria-pressed="' + (jx.view === v) + '">' + K.esc(t("jx.v" + v.charAt(0).toUpperCase() + v.slice(1))) + '</button>'; }).join("") + '</div>';
+    return seg + '<div class="jx-card jx-chart">' + (jx.view === "month" ? jxMonth() : jx.view === "year" ? jxYear() : jxWeek()) + jxDay() + '</div>';
+  }
+  /* 個人紀錄和里程碑 */
+  function jxRecords() {
+    var s = jxStats(), st = streak();
+    var rec = '<h2 class="jx-h">' + K.esc(t("jx.recH")) + '</h2><div class="jx-recs">' +
+      '<div class="jx-rec"><span>' + K.esc(t("jx.rTot")) + '</span><b>' + jxHrs(s.tot) + '<small>h</small></b><em>' + (s.first ? K.esc(t("jx.rSince", { d: jxMd(new Date(s.first + "T00:00")) })) : "") + '</em></div>' +
+      '<div class="jx-rec"><span>' + K.esc(t("jx.rPomo")) + '</span><b>' + s.pomo + '</b><em>' + JX_IC.tom + '</em></div>' +
+      '<div class="jx-rec"><span>' + K.esc(t("jx.rLong")) + '</span><b>' + s.longest + '<small>' + K.esc(t("jx.unitD")) + '</small></b><em>' + JX_IC.fire + '</em></div>' +
+      '<div class="jx-rec"><span>' + K.esc(t("jx.rBest")) + '</span><b>' + (s.best ? K.esc(jxShort(s.best.m)) : "0") + '</b><em>' + (s.best ? K.esc(jxMd(new Date(s.best.k + "T00:00"))) : "") + '</em></div></div>';
+    var hrs = s.tot / 60, MS = [
+      { v: s.pomo, n: 1, ty: "p", ic: "tom" }, { v: hrs, n: 10, ty: "h", ic: "clock" }, { v: s.longest, n: 3, ty: "s", ic: "fire" }, { v: hrs, n: 50, ty: "h", ic: "clock" },
+      { v: s.longest, n: 7, ty: "s", ic: "fire" }, { v: s.pomo, n: 100, ty: "p", ic: "tom" }, { v: hrs, n: 100, ty: "h", ic: "clock" }, { v: s.longest, n: 30, ty: "s", ic: "fire" },
+      { v: hrs, n: 300, ty: "h", ic: "clock" }, { v: s.pomo, n: 1000, ty: "p", ic: "tom" }, { v: s.longest, n: 100, ty: "s", ic: "fire" }, { v: hrs, n: 1000, ty: "h", ic: "clock" }
+    ];
+    var got = MS.filter(function (x) { return x.v >= x.n; }).length;
+    var ms = '<h2 class="jx-h">' + K.esc(t("jx.msH")) + '<span>' + got + ' / ' + MS.length + '</span></h2><div class="jx-ms">' + MS.map(function (x) {
+      var ok = x.v >= x.n, p = Math.min(1, x.v / x.n), C = 2 * Math.PI * 25;
+      return '<div class="jx-m ' + x.ty + (ok ? " ok" : "") + '"><div class="jx-mb"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="25" class="jx-mt"/>' + (ok ? "" : '<circle cx="30" cy="30" r="25" class="jx-mp" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - p)).toFixed(1) + '" transform="rotate(-90 30 30)"/>') + '</svg>' + JX_IC[x.ic] + '</div>' +
+        '<b>' + K.esc(t(x.ty === "h" ? "jx.msHr" : x.ty === "s" ? "jx.msSt" : "jx.msP", { n: x.n })) + '</b><span>' + (ok ? K.esc(t("jx.msGot")) : Math.floor(p * 100) + "%") + '</span></div>';
+    }).join("") + '</div>';
+    return rec + ms;
+  }
   function renderMotto() {
     var el = document.getElementById("motto"), txt = data.motto || t("me.mottoDef");
-    el.innerHTML = '<div class="motto-head"><span class="small muted">' + K.esc(t("me.mottoH")) + '</span>' +
-      (mottoEdit ? "" : '<button class="linkbtn" type="button" data-motto="edit">' + K.esc(t("me.mottoEdit")) + '</button>') + '</div>' +
-      (mottoEdit ? '<textarea id="motto-in" maxlength="80" rows="2">' + K.esc(data.motto || "") + '</textarea><div class="btn-row" style="margin-top:8px"><button class="btn" type="button" data-motto="save">' + K.esc(t("me.mottoSave")) + '</button><button class="btn ghost" type="button" data-motto="cancel">' + K.esc(t("f.cancel")) + '</button></div>'
+    el.innerHTML = '<div class="motto-head"><span>' + K.esc(t("me.mottoH")) + '</span>' +
+      (mottoEdit ? "" : '<button class="jx-ed" type="button" data-motto="edit" aria-label="' + K.esc(t("me.mottoEdit")) + '">' + JX_IC.pen + '</button>') + '</div>' +
+      (mottoEdit ? '<textarea id="motto-in" maxlength="80" rows="2">' + K.esc(data.motto || "") + '</textarea><div class="btn-row" style="margin-top:10px"><button class="fx-btn pri sm" type="button" data-motto="save">' + K.esc(t("me.mottoSave")) + '</button><button class="fx-btn soft sm" type="button" data-motto="cancel">' + K.esc(t("f.cancel")) + '</button></div>'
                  : '<p class="motto-txt">' + K.esc(txt) + '</p>');
     if (mottoEdit) { var i = document.getElementById("motto-in"); i.placeholder = t("me.mottoDef"); i.focus(); }
   }
@@ -2736,79 +2916,109 @@
     if (a === "save") { data.motto = document.getElementById("motto-in").value.trim().slice(0, 80); persist(); }
     mottoEdit = a === "edit"; renderMotto();
   });
-  function renderGrowth() {
-    var tot = myTotal(), gr = S.growth(tot), h = tot / 60, pk = data.look.pet, from = [0, 10, 50][gr.stage];
-    var pct = gr.next ? Math.round(Math.min(1, (h - from) / (gr.next - from)) * 100) : 100;
-    // 還沒有寵物：顯示一隻剪影，告訴玩家還差多少種子就能領養最便宜的那隻
-    var want = null; if (!pk) S.ITEMS.forEach(function (it) { if (it.slot === "pet" && data.owned.indexOf(it.id) < 0 && (!want || it.price < want.price)) want = it; });
-    var pet = pk && !ranAway() ? '<svg class="grow-pet" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(pk, 0, 0, gr.stage, myMood()) + '</svg>' : want ? '<svg class="grow-pet want" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(want.id, 0, 0, 2) + '</svg>' : "";
-    var wn = want ? K.nm(want.zh, want.en) : "", need = want ? Math.max(0, want.price - data.wood) : 0;
-    var note = !pk && want ? (need ? t("g.wantPet", { n: need, h: Math.ceil(need / 12 * 10) / 10, p: wn }) : t("g.canPet", { p: wn })) : !pk ? t("g.noPet") : ranAway() ? t("pet.away", { p: petName() }) : hungryDays() >= 3 ? t("pet.hungry", { p: petName(), d: hungryDays() }) : gr.next ? t("g.next", { h: Math.max(0.1, Math.ceil((gr.next - h) * 10) / 10), p: petName() }) : t("g.max", { p: petName() });
-    document.getElementById("grow").innerHTML = pet + '<div class="grow-b"><div class="grow-lv"><b>' + K.esc(pk ? petName() : hrs(tot)) + '</b>' +
-      (pk ? '<span class="grow-st">' + K.esc((petName() !== petKind() ? petKind() + " · " : "") + t("g.stage" + gr.stage)) + '</span><button type="button" class="linkbtn" data-petname="1">✏️ ' + K.esc(t("pet.name")) + '</button>' : "") + '</div>' +
-      '<div class="grow-bar" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
-      '<p class="small muted">' + K.esc(t("g.tot", { h: hrs(tot) })) + '</p><p class="small">' + K.esc(note) + '</p></div>';
+  function jxNotes() {
+    var all = data.notes.slice().reverse(), list = jx.allNotes ? all : all.slice(0, 5), last = "";
+    var html = '<h2 class="jx-h">' + K.esc(t("st.notes")) + (all.length ? '<span>' + all.length + '</span>' : "") + '</h2>';
+    if (!all.length) return html + '<div class="jx-card jx-empty">' + K.esc(t("st.nonotes")) + '</div>';
+    html += '<div class="jx-card jx-tl">' + list.map(function (n) {
+      var k = K.dayKey(new Date(n.at)), hd = k !== last ? '<div class="jx-td">' + K.esc(jxDate(k)) + '</div>' : ""; last = k;
+      return hd + '<div class="jx-tn"><time>' + clock(n.at) + '</time><p>' + K.esc(n.text) + '</p></div>';
+    }).join("") + (all.length > 5 ? '<button type="button" class="jx-more" data-act="notes">' + K.esc(t(jx.allNotes ? "jx.notesLess" : "jx.notesAll", { n: all.length })) + '</button>' : "") + '</div>';
+    return html;
   }
-  /* 小日誌最上方的月曆：每天的專注分鐘，顏色越深讀越久，點一天看那天的紀錄 */
-  var calOff = 0, calSel = null;
-  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  function calMin(m) { return m >= 1 ? (m >= 60 ? Math.floor(m / 60) + "h" + (Math.floor(m % 60) ? Math.floor(m % 60) : "") : Math.floor(m) + "") : ""; }
-  function renderCal() {
-    var el = document.getElementById("cal"); if (!el) return;
-    var now = new Date(), y = now.getFullYear(), mo = now.getMonth() + calOff;
-    var first = new Date(y, mo, 1); y = first.getFullYear(); mo = first.getMonth();
-    var nd = new Date(y, mo + 1, 0).getDate(), todayK = K.dayKey(now), wd = t("wd").split(",");
-    var oldest = Object.keys(data.days).sort()[0], canPrev = !!oldest && oldest < K.dayKey(first);
-    var cells = wd.map(function (w) { return '<div class="cal-w">' + K.esc(w) + '</div>'; }).join("");
-    for (var b = 0; b < first.getDay(); b++) cells += "<div></div>";
-    var mTot = 0, mDays = 0;
-    for (var d = 1; d <= nd; d++) {
-      var dt = new Date(y, mo, d), k = K.dayKey(dt), v = data.days[k] || { min: 0, pomo: 0 }, m = v.min || 0;
-      var fut = k > todayK, lv = m <= 0 ? 0 : m < 30 ? 1 : m < 60 ? 2 : m < 120 ? 3 : 4;
-      if (m > 0) { mTot += m; mDays++; }
-      cells += '<button type="button" class="cal-d l' + lv + (k === todayK ? " today" : "") + (k === calSel ? " sel" : "") + (fut ? " fut" : "") + '" data-cal="' + k + '"' + (fut ? " disabled" : "") +
-        ' aria-label="' + K.esc(m > 0 ? t("cal.day", { m: mo + 1, M: MON[mo], d: d, n: Math.floor(m), p: v.pomo || 0 }) : t("cal.none", { m: mo + 1, M: MON[mo], d: d })) + '"><i></i><span>' + d + '</span><em>' + calMin(m) + '</em></button>';
-    }
-    var sum;
-    if (calSel && calSel.slice(0, 7) === K.dayKey(first).slice(0, 7)) {
-      var sv = data.days[calSel] || { min: 0, pomo: 0 }, sd = +calSel.slice(8, 10);
-      sum = sv.min > 0 ? t("cal.day", { m: mo + 1, M: MON[mo], d: sd, n: Math.floor(sv.min), p: sv.pomo || 0 }) : t("cal.none", { m: mo + 1, M: MON[mo], d: sd });
-    } else sum = t("cal.month", { h: hrs(mTot), d: mDays });
-    el.innerHTML = '<div class="cal-hd"><button type="button" data-calm="-1" aria-label="' + K.esc(t("cal.prev")) + '"' + (canPrev ? "" : " disabled") + '>‹</button><b>' +
-      K.esc(t("cal.ym", { y: y, m: mo + 1, M: MON[mo] })) + '</b><button type="button" data-calm="1" aria-label="' + K.esc(t("cal.next")) + '"' + (calOff < 0 ? "" : " disabled") + '>›</button></div>' +
-      '<div class="cal-g">' + cells + '</div><p class="small muted cal-sum">' + K.esc(sum) + '</p>';
-  }
-  document.getElementById("cal").addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b || b.disabled) return;
-    if (b.dataset.calm) { calOff = Math.min(0, calOff + (+b.dataset.calm)); calSel = null; }
-    else if (b.dataset.cal) calSel = calSel === b.dataset.cal ? null : b.dataset.cal;
-    renderCal();
-  });
+  function renderCal() { renderMe(); }
   function renderMe() {
-    renderCal();
+    var y = window.scrollY;
+    document.getElementById("jx-top").innerHTML = jxHero();
+    document.getElementById("jx-chart").innerHTML = jxChart();
+    document.getElementById("jx-rec").innerHTML = jxRecords();
+    document.getElementById("notes").innerHTML = jxNotes();
     renderMotto();
-    renderGrowth();
-    var today = data.days[K.dayKey()] || { min: 0, pomo: 0 };
-    document.getElementById("st-today-min").textContent = Math.floor(today.min);
-    document.getElementById("st-today-pomo").textContent = today.pomo;
-    document.getElementById("st-streak").textContent = streak();
-    var wd = t("wd").split(","), days = [], max = 1, totM = 0, totP = 0;
-    for (var i = 6; i >= 0; i--) {
-      var d = new Date(); d.setDate(d.getDate() - i);
-      var v = data.days[K.dayKey(d)] || { min: 0, pomo: 0 };
-      days.push({ d: d, v: v, today: i === 0 }); max = Math.max(max, v.min); totM += v.min; totP += v.pomo;
-    }
-    document.getElementById("week").innerHTML = days.map(function (x) {
-      return '<div class="col' + (x.today ? " today" : "") + '"><span class="v">' + Math.floor(x.v.min) + '</span>' +
-        '<div class="b" style="height:' + Math.round(x.v.min / max * 80) + '%"></div><span class="d">' + wd[x.d.getDay()] + '</span></div>';
-    }).join("");
-    document.getElementById("week-total").textContent = t("st.weektotal", { m: Math.floor(totM), p: totP });
-    var notes = data.notes.slice().reverse();
-    document.getElementById("notes").innerHTML = notes.length ? notes.map(function (n) {
-      var d = new Date(n.at);
-      return '<div class="note"><div class="when mono">' + K.dayKey(d) + " " + clock(n.at) + '</div><div>' + K.esc(n.text) + '</div></div>';
-    }).join("") : '<p class="small muted">' + K.esc(t("st.nonotes")) + '</p>';
+    if (current === "me") window.scrollTo(0, y);
   }
+  document.getElementById("view-me").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.disabled || b.closest("#motto")) return;
+    var ds = b.dataset;
+    if (ds.act === "goal") jx.goalEdit = !jx.goalEdit;
+    else if (ds.goal) { data.opts.goal = +ds.goal; jx.goalEdit = false; persist(); }
+    else if (ds.jv) { jx.view = ds.jv; if (jx.view !== "year" && !jx.sel) jx.sel = K.dayKey(); }
+    else if (ds.nav) { var n = +ds.nav; if (jx.view === "week") jx.wOff = Math.min(0, jx.wOff + n); else if (jx.view === "month") jx.mOff = Math.min(0, jx.mOff + n); else jx.yOff = Math.min(0, jx.yOff + n); }
+    else if (ds.day) jx.sel = jx.sel === ds.day && jx.view === "month" ? null : ds.day;
+    else if (ds.mon != null) { var now = new Date(); jx.view = "month"; jx.mOff = (now.getFullYear() + jx.yOff - now.getFullYear()) * 12 + (+ds.mon) - now.getMonth(); jx.sel = null; }
+    else if (ds.act === "notes") jx.allNotes = !jx.allNotes;
+    else return;
+    renderMe();
+  });
+
+  /* ===== 寵物頁：從小日誌的「我的成長」和商店的寵物分類搬出來，放在上方分類最右邊 ===== */
+  function petMoodKey() { if (!data.look.pet) return ""; if (ranAway()) return "away"; if (myMood() === "sad") return "sad"; if (hungryDays() >= 3) return "hungry"; if (myMood() === "happy") return "happy"; return "ok"; }
+  function petAlert() { return !!data.look.pet && (ranAway() || hungryDays() >= 3); }
+  function renderPetTab() { var b = document.getElementById("tab-pet"); if (b) b.innerHTML = K.esc(t("tab.pet")) + (petAlert() ? '<span class="dot">!</span>' : ""); }
+  function renderGrowth() { renderPetTab(); if (current === "pet") renderPet(); }
+  function petArt(id, stage, mood, cls) { return '<svg class="' + (cls || "") + '" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(id, 0, 0, stage, mood) + '</svg>'; }
+  function renderPet() {
+    var el = document.getElementById("view-pet"), y = window.scrollY;
+    var tot = myTotal(), h = tot / 60, gr = S.growth(tot), pk = data.look.pet, mk = petMoodKey();
+    var pets = S.ITEMS.filter(function (it) { return it.slot === "pet"; });
+    var mine = pets.filter(function (it) { return data.owned.indexOf(it.id) >= 0; }), rest = pets.filter(function (it) { return data.owned.indexOf(it.id) < 0; }).sort(function (a, b) { return a.price - b.price; });
+    var html = "";
+    if (pk) {
+      var away = ranAway(), hd = hungryDays(), full = Math.max(0, 7 - hd);
+      // 成長軌道：幼年 0h → 少年 10h → 成年 50h，兩段各佔一半
+      var pos = h >= 50 ? 100 : h >= 10 ? 50 + (h - 10) / 40 * 50 : h / 10 * 50;
+      var left = gr.next ? Math.max(0.1, Math.ceil((gr.next - h) * 10) / 10) : 0;
+      html += '<div class="px-hero ' + mk + '"><div class="px-stage">' + (away ? petArt(pk, gr.stage, "", "px-big gone") : petArt(pk, gr.stage, myMood(), "px-big")) + '<span class="px-mood">' + K.esc(t("px.mood." + mk)) + '</span></div>' +
+        '<div class="px-id"><b>' + K.esc(petName()) + '</b><button type="button" class="jx-ed" data-petname="1" aria-label="' + K.esc(t("pet.name")) + '">' + JX_IC.pen + '</button></div>' +
+        '<div class="px-sub">' + K.esc((petName() !== petKind() ? petKind() + " · " : "") + t("g.stage" + gr.stage)) + '</div>' +
+        (away ? '<p class="px-warn">' + K.esc(t("pet.away", { p: petName() })) + '</p>' : hd >= 3 ? '<p class="px-warn">' + K.esc(t("pet.hungry", { p: petName(), d: hd })) + '</p>' : "") + '</div>';
+      html += '<div class="px-two"><div class="jx-card px-grow"><div class="px-ch"><b>' + K.esc(t("px.growH")) + '</b><span>' + K.esc(t("px.hrs", { h: Math.floor(h * 10) / 10 })) + '</span></div>' +
+        '<div class="px-track"><i style="width:' + pos.toFixed(1) + '%"></i>' + [0, 1, 2].map(function (s) { return '<span class="px-node' + (gr.stage >= s ? " on" : "") + '" style="left:' + (s * 50) + '%"></span>'; }).join("") + '</div>' +
+        '<div class="px-sts">' + [0, 1, 2].map(function (s) { return '<span class="' + (gr.stage === s ? "cur" : "") + '"><b>' + K.esc(t("g.stage" + s)) + '</b>' + [0, 10, 50][s] + 'h</span>'; }).join("") + '</div>' +
+        '<p class="px-note">' + K.esc(gr.next ? t("g.next", { h: left, p: petName() }) : t("g.max", { p: petName() })) + '</p></div>' +
+        '<div class="jx-card px-care"><div class="px-ch"><b>' + K.esc(t("px.careH")) + '</b><span class="' + (hd >= 3 ? "bad" : "") + '">' + K.esc(hd ? t("px.fedAgo", { d: hd }) : t("px.fedToday")) + '</span></div>' +
+        '<div class="px-pips" aria-label="' + full + '/7">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<i class="' + (i < full ? (full <= 2 ? "low" : "on") : "") + '"></i>'; }).join("") + '</div>' +
+        '<p class="px-note">' + K.esc(t("px.careHint")) + '</p></div></div>';
+    } else {
+      var want = rest[0], need = want ? Math.max(0, want.price - data.wood) : 0;
+      html += '<div class="px-hero none"><div class="px-stage">' + (want ? petArt(want.id, 2, "", "px-big want") : "") + '</div><div class="px-id"><b>' + K.esc(t("px.none")) + '</b></div><p class="px-sub">' + K.esc(t("px.noneP")) + '</p>' +
+        (want ? '<p class="px-note c">' + K.esc(need ? t("g.wantPet", { n: need, h: Math.ceil(need / 12 * 10) / 10, p: K.nm(want.zh, want.en) }) : t("g.canPet", { p: K.nm(want.zh, want.en) })) + '</p>' : "") + '</div>';
+    }
+    if (mine.length) html += '<h2 class="jx-h">' + K.esc(t("px.mine")) + '<span>' + mine.length + ' / ' + pets.length + '</span></h2><div class="px-grid">' + mine.map(function (it) {
+      var on = it.id === pk, nm = (data.petNames && data.petNames[it.id]) || K.nm(it.zh, it.en);
+      return '<div class="px-card' + (on ? " on" : "") + '"><div class="px-th">' + petArt(it.id, gr.stage, "") + '</div><b>' + K.esc(nm) + '</b>' +
+        (on ? '<span class="tx-tag me">' + K.esc(t("px.with")) + '</span>' : '<button type="button" class="fx-btn soft sm" data-pswap="' + it.id + '">' + K.esc(t("px.swap")) + '</button>') + '</div>';
+    }).join("") + '</div>';
+    html += '<h2 class="jx-h">' + K.esc(t("px.adoptH")) + '<span class="px-wallet">' + SEED_IC + data.wood + '</span></h2>';
+    html += rest.length ? '<div class="px-grid">' + rest.map(function (it) {
+      var ok = data.wood >= it.price;
+      return '<div class="px-card"><div class="px-th">' + petArt(it.id, 2, "") + '</div><b>' + K.esc(K.nm(it.zh, it.en)) + '</b>' +
+        (ok ? '<button type="button" class="fx-btn pri sm" data-padopt="' + it.id + '">' + SEED_IC + K.esc(t("px.adopt", { n: it.price })) + '</button>' : '<button type="button" class="fx-btn soft sm" disabled>' + SEED_IC + K.esc(t("px.need", { n: it.price - data.wood })) + '</button>') + '</div>';
+    }).join("") + '</div>' : '<div class="jx-card jx-empty">' + K.esc(t("px.allMine")) + '</div>';
+    el.innerHTML = html; renderPetTab();
+    window.scrollTo(0, y);
+  }
+  document.getElementById("view-pet").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.disabled) return;
+    var ds = b.dataset;
+    if (ds.petname) {
+      var n = prompt(t("pet.namePrompt", { p: petKind() }), data.petNames && data.petNames[data.look.pet] || "");
+      if (n == null) return;
+      if (!data.petNames) data.petNames = {};
+      n = n.trim().slice(0, 10); if (n) data.petNames[data.look.pet] = n; else delete data.petNames[data.look.pet];
+    } else if ((ds.pswap || ds.padopt) && session && !session.away && phaseAt("cur", Date.now(), roomOrigin()).focus) { K.toast(t("px.lock")); return;
+    } else if (ds.pswap) {
+      if (data.owned.indexOf(ds.pswap) < 0) return;
+      data.look.pet = ds.pswap; K.toast(t("px.swapped", { p: petName() }));
+    } else if (ds.padopt) {
+      var it = S.item(ds.padopt);
+      if (!it || it.slot !== "pet" || data.wood < it.price || data.owned.indexOf(it.id) >= 0) return;
+      var had = !!data.look.pet && !ranAway();
+      data.wood -= it.price; data.owned.push(it.id); data.look.pet = it.id; updateWood();
+      if (!had) { data.fedAt = Date.now(); data.petSad = false; } // 新來的夥伴是吃飽的
+      K.toast(t("px.adopted", { p: K.nm(it.zh, it.en) }));
+    } else return;
+    persist(); syncMe(); renderChip(); renderPet();
+  });
 
   function renderTasks() {
     var bt = document.getElementById("beta-tasks"); if (!bt) return;
@@ -4950,6 +5160,7 @@
   document.getElementById("tab-friends").addEventListener("click", function () { show("friends"); });
   document.getElementById("tab-shop").addEventListener("click", function () { show("shop"); });
   document.getElementById("tab-team").addEventListener("click", function () { show("team"); });
+  document.getElementById("tab-pet").addEventListener("click", function () { if (session) creditUntil(Date.now()); show("pet"); window.scrollTo(0, 0); });
   document.getElementById("tab-me").addEventListener("click", function () { if (session) creditUntil(Date.now()); show("me"); });
   document.getElementById("note-save").addEventListener("click", function () {
     var el = document.getElementById("note-text"), v = el.value.trim();
@@ -5015,15 +5226,7 @@
   });
   renderLayoutOpt();
   if (!data.fedAt) data.fedAt = Date.now();
-  document.getElementById("grow").addEventListener("click", function (e) {
-    if (!e.target.closest("[data-petname]")) return;
-    var n = prompt(t("pet.namePrompt", { p: petKind() }), data.petNames && data.petNames[data.look.pet] || "");
-    if (n == null) return;
-    if (!data.petNames) data.petNames = {};
-    n = n.trim().slice(0, 10); if (n) data.petNames[data.look.pet] = n; else delete data.petNames[data.look.pet];
-    persist(); renderGrowth();
-  });
-  checkGrowth(true); persist();
+  checkGrowth(true); persist(); renderPetTab();
   // 說明
   document.addEventListener("click", function (e) {
     if (!e.target.closest("[data-help]")) return;
