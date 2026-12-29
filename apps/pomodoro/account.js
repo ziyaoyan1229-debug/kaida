@@ -53,7 +53,7 @@ let fb = null, auth = null, db = null, user = null, busy = false, state = "idle"
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261229r");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20261229s");
   const app = fb.initializeApp(CONFIG);
   // iPhone App 裡 getAuth 會去載 Google 的登入 iframe 而卡住，改用 initializeAuth、只用 IndexedDB 存登入狀態
   auth = NATIVE && fb.initializeAuth ? fb.initializeAuth(app, { persistence: fb.indexedDBLocalPersistence }) : fb.getAuth(app); db = fb.getDatabase(app);
@@ -285,8 +285,8 @@ function render() {
 render();
 document.getElementById("lg-go").onclick = signIn;
 document.getElementById("lg-apple").onclick = signInApple;
-document.getElementById("lg-lang").onclick = () => K.setLang(K.lang() === "en" ? "zh" : "en");
-function langBtn() { document.getElementById("lg-lang").textContent = K.lang() === "en" ? "中文" : "English"; }
+document.getElementById("lg-lang").onclick = () => window.KaidaLangPick && window.KaidaLangPick();
+function langBtn() { document.getElementById("lg-lang").textContent = "🌐 " + K.LANG_NAMES[K.lang()]; }
 langBtn(); K.onLang(langBtn);
 boot().catch(fail);
 if (IAB) document.getElementById("lg-err").textContent = t("lg.iab0");

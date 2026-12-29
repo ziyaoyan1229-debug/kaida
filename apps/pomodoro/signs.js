@@ -2,13 +2,16 @@
    每一項：[畫法, 寬, 高, x, y, z, 方向, 自己會亮]；方向 "back" 後牆、"left" 左牆，或直接給轉的角度 */
 const tx = (lines, o) => ({ w: o.w || 256, h: o.h || 128, draw(g, w, h) {
   g.fillStyle = o.bg || "#2f3a34"; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle";
-  lines.forEach(([t, s, c, b, y], i) => { g.fillStyle = c || o.fg || "#f3efe6"; g.font = (b ? "bold " : "") + s + "px " + FONT; if (o.glow) { g.shadowColor = c || o.fg; g.shadowBlur = 14; } g.fillText(t, w / 2, y || (h / (lines.length + 1)) * (i + 1)); });
+  lines.forEach(([t, s, c, b, y], i) => { g.fillStyle = c || o.fg || "#f3efe6"; g.font = (b ? "bold " : "") + s + "px " + FONT; if (o.glow) { g.shadowColor = c || o.fg; g.shadowBlur = 14; } g.fillText(T(t), w / 2, y || (h / (lines.length + 1)) * (i + 1), w - 16); });
 } });
 const pic = (w, h, draw) => ({ w, h, draw });
-const FONT = '"PingFang TC","Noto Sans TC",system-ui,sans-serif';
+const FONT = '"PingFang TC","Noto Sans TC","Hiragino Sans","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+// 招牌上的字跟著介面語言換（翻譯在 lang/ 和 index.html 的對照表）；字太長就壓窄，不超出招牌
+const T = (s) => (window.Kaida && window.Kaida.nm ? window.Kaida.nm(s) : s);
+const fit = (g, x, al) => { const W = g.canvas.width; return Math.max(20, (al === "left" ? W - x : al === "right" ? x : Math.min(x, W - x) * 2) - 12); };
 const dots = (g, w, h, n, col, a) => { g.fillStyle = col; for (let i = 0; i < n; i++) { g.globalAlpha = a * (0.4 + ((i * 37) % 10) / 10); g.fillRect((i * 97.3) % w, (i * 53.7) % h, 2, 2); } g.globalAlpha = 1; };
 const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-const say = (g, t, x, y, s, c, b, al) => { g.fillStyle = c; g.textAlign = al || "center"; g.textBaseline = "middle"; g.font = (b ? "bold " : "") + s + "px " + FONT; g.fillText(t, x, y); };
+const say = (g, t, x, y, s, c, b, al, mw) => { g.fillStyle = c; g.textAlign = al || "center"; g.textBaseline = "middle"; g.font = (b ? "bold " : "") + s + "px " + FONT; g.fillText(typeof t === "string" ? T(t) : t, x, y, mw || fit(g, x, al)); };
 const stick = (g, x, y0, y1) => { g.fillStyle = "#e8d3a4"; g.fillRect(x - 3, y0, 6, y1 - y0); };
 const oval = (g, x, y, a, b, r, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
 
@@ -32,7 +35,7 @@ export const SIGNS = {
     [pic(200, 220, (g, w) => { say(g, "距離考試", w / 2, 34, 24, "#3d4854", 1); say(g, 12 + (new Date().getDate() % 18), w / 2, 106, 92, "#cf5a45", 1); say(g, "天", w / 2 + 74, 134, 22, "#3d4854", 1); g.fillStyle = "#e6dcc6"; g.fillRect(24, 164, w - 48, 3); say(g, "一起加油！", w / 2, 192, 22, "#5f7f9e", 1); }), 0.8, 0.88, -4.9, 1.95, -1.03, "left"],
     [pic(560, 120, (g, w) => { say(g, "專心的你，最好看", w / 2, 46, 56, "#5b7690", 1); say(g, "KAIDA STUDY ROOM", w / 2, 100, 20, "#a9875a", 1); }), 2.8, 0.6, -4.945, 2.46, 2.3, "left"],
     [tx([["請保持安靜", 34, 0, 1], ["QUIET ZONE", 17, "#cfdbe2"]], { bg: "#3d4854", h: 116 }), 0.96, 0.435, -4.9, 1.95, 5.6, "left"],
-    [pic(300, 144, (g, w, h) => { g.fillStyle = "#3d4854"; g.fillRect(0, 0, w, h); say(g, "自助咖啡", 24, 30, 27, "#ffe3b0", 1, "left"); say(g, "請自備杯子", w - 24, 31, 16, "#cfdbe2", 0, "right"); g.fillStyle = "#6b7884"; g.fillRect(24, 54, w - 48, 2); [["美式", "拿鐵"], ["可可", "熱茶"]].forEach((r, j) => r.forEach((t, i) => { disc(g, 38 + i * 134, 80 + j * 34, 6, ["#c98a4a", "#f0dcb8", "#8a5536", "#a9c79a"][j * 2 + i]); say(g, t, 54 + i * 134, 81 + j * 34, 21, "#f3efe6", 0, "left"); })); }), 0.98, 0.47, 2.55, 1.9, -3.922, "back"],
+    [pic(300, 144, (g, w, h) => { g.fillStyle = "#3d4854"; g.fillRect(0, 0, w, h); say(g, "自助咖啡", 24, 30, 27, "#ffe3b0", 1, "left", 140); say(g, "請自備杯子", w - 24, 31, 16, "#cfdbe2", 0, "right", 105); g.fillStyle = "#6b7884"; g.fillRect(24, 54, w - 48, 2); [["美式", "拿鐵"], ["可可", "熱茶"]].forEach((r, j) => r.forEach((t, i) => { disc(g, 38 + i * 134, 80 + j * 34, 6, ["#c98a4a", "#f0dcb8", "#8a5536", "#a9c79a"][j * 2 + i]); say(g, t, 54 + i * 134, 81 + j * 34, 21, "#f3efe6", 0, "left", 112); })); }), 0.98, 0.47, 2.55, 1.9, -3.922, "back"],
     [tx([["開放時間", 26, 0, 1], ["08:00 – 22:00", 24, "#5f7f9e", 1], ["每 50 分鐘休息 10 分", 17, "#8a7a62"]], { bg: "#fbf6e8", fg: "#3d4854", h: 140 }), 0.92, 0.5, 5.55, 2.14, -3.93, "back"]
   ],
   space: () => [
@@ -47,7 +50,7 @@ export const SIGNS = {
     const chalk = (g, c, w = 4) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; };
     return [
       [pic(512, 316, (g) => {
-        say(g, (d.getMonth() + 1) + " 月 " + d.getDate() + " 日　星期" + "日一二三四五六"[d.getDay()], 30, 40, 30, CH[0], 0, "left"); say(g, "今天的目標", 30, 108, 30, CH[1], 1, "left"); say(g, "專心讀書！", 250, 176, 66, CH[0], 1);
+        say(g, window.Kaida && window.Kaida.lang() !== "zh" ? d.toLocaleDateString(window.Kaida.locale(), { month: "long", day: "numeric", weekday: "long" }) : (d.getMonth() + 1) + " 月 " + d.getDate() + " 日　星期" + "日一二三四五六"[d.getDay()], 30, 40, 30, CH[0], 0, "left"); say(g, "今天的目標", 30, 108, 30, CH[1], 1, "left"); say(g, "專心讀書！", 250, 176, 66, CH[0], 1);
         chalk(g, CH[2], 5); g.beginPath(); for (let x = 90; x <= 412; x += 6) g.lineTo(x, 226 + Math.sin(x / 11) * 5); g.stroke(); say(g, "值日生：小熊、Mia", 30, 282, 27, CH[3], 0, "left");
         disc(g, 440, 266, 17, "rgba(255,185,194,.95)"); for (let k = 0; k < 6; k++) disc(g, 440 + Math.cos(k * 1.047) * 25, 266 + Math.sin(k * 1.047) * 25, 13, "rgba(251,246,230,.95)"); disc(g, 440, 266, 13, CH[1]);
       }), 1.95, 1.2, -4.918, 1.86, 3.05, "left"],
@@ -66,13 +69,13 @@ export const SIGNS = {
     return [
       // 冷藏櫃和鮮食櫃上面的燈箱字
       [pic(1500, 62, (g) => [["冷藏飲料", "#ffffff", 1], ["茶", "#bfe6c8"], ["果汁", "#ffd98a"], ["鮮乳", "#ffffff"], ["咖啡", "#f0c8a0"], ["汽水", "#ffb3a8"], ["氣泡水", "#bfe0f6"], ["能量飲", "#ffe27a"]].forEach(([t, c, b], i) => say(g, t, 94 + i * 187.5, 32, 32, c, b || 1))), 6.8, 0.28, -4.36, 2.27, 0.14, "left"],
-      [pic(480, 74, (g) => { say(g, "鮮食", 34, 38, 42, "#ffffff", 1, "left"); say(g, "飯糰・三明治・便當", 446, 39, 27, "#e2f6e8", 1, "right"); }), 2.0, 0.308, -3.2, 2.19, -3.32, "back"],
+      [pic(480, 74, (g) => { say(g, "鮮食", 34, 38, 42, "#ffffff", 1, "left", 150); say(g, "飯糰・三明治・便當", 446, 39, 27, "#e2f6e8", 1, "right", 250); }), 2.0, 0.308, -3.2, 2.19, -3.32, "back"],
       // 櫃台上方的菜單
-      [pic(600, 164, (g, w, h) => { g.fillStyle = "#313d49"; g.fillRect(0, 0, w, h); say(g, "KAIDA CAFÉ", 26, 32, 28, "#ffd98a", 1, "left"); say(g, "現煮・外帶杯", w - 26, 33, 20, "#cfdbe2", 0, "right"); g.fillStyle = "#54616d"; g.fillRect(26, 56, w - 52, 2);
-        [["美式咖啡", 45], ["拿鐵", 55], ["焦糖拿鐵", 65], ["關東煮", 20], ["熱包子", 25], ["烤番薯", 39]].forEach(([t, n], i) => { const x = 26 + (i % 3) * 190, y = 86 + (i / 3 | 0) * 44; say(g, t, x, y, 24, "#fbf6ea", 1, "left"); say(g, n, x + 164, y, 24, "#8fe0b0", 1, "right"); }); }), 1.84, 0.503, 2.53, 1.93, -3.9, "back", 1],
+      [pic(600, 164, (g, w, h) => { g.fillStyle = "#313d49"; g.fillRect(0, 0, w, h); say(g, "KAIDA CAFÉ", 26, 32, 28, "#ffd98a", 1, "left"); say(g, "現煮・外帶杯", w - 26, 33, 20, "#cfdbe2", 0, "right", 280); g.fillStyle = "#54616d"; g.fillRect(26, 56, w - 52, 2);
+        [["美式咖啡", 45], ["拿鐵", 55], ["焦糖拿鐵", 65], ["關東煮", 20], ["熱包子", 25], ["烤番薯", 39]].forEach(([t, n], i) => { const x = 26 + (i % 3) * 190, y = 86 + (i / 3 | 0) * 44; say(g, t, x, y, 24, "#fbf6ea", 1, "left", 128); say(g, n, x + 164, y, 24, "#8fe0b0", 1, "right"); }); }), 1.84, 0.503, 2.53, 1.93, -3.9, "back", 1],
       [tx([["KAIDA MART", 44, "#ffffff", 1, 42], ["24H・讀書補給站", 21, "#ffe9a8", 1, 84]], { bg: "#2f9a6a", w: 360, h: 108 }), 1.7, 0.51, 6.2, 2.4, -3.93, "back", 1],
       // 特價堆頭的橫幅、冰櫃
-      [pic(400, 82, (g, w) => { say(g, "考生加油！", 20, 42, 40, "#d8473a", 1, "left"); say(g, "第二件六折", w - 18, 43, 29, "#e0862e", 1, "right"); }), 1.24, 0.254, -1.65, 1.46, 4.772, "back"],
+      [pic(400, 82, (g, w) => { say(g, "考生加油！", 20, 42, 40, "#d8473a", 1, "left", 205); say(g, "第二件六折", w - 18, 43, 29, "#e0862e", 1, "right", 150); }), 1.24, 0.254, -1.65, 1.46, 4.772, "back"],
       [pic(260, 76, (g, w) => { say(g, "冰品", w / 2 - 58, 39, 46, "#3a78c8", 1); say(g, "ICE", w / 2 + 62, 40, 46, "#f0705c", 1); }), 0.84, 0.246, 6.31, 0.42, 4.226, "back"],
       // 左牆的海報
       ...[["#e2694c", "暖暖的", "關東煮", "2 串 35 元", (g) => { stick(g, 100, 100, 200); [["#f0c27a", 118], ["#fbf0d6", 146], ["#c98a4a", 174]].forEach(([c, y], i) => { if (i === 1) disc(g, 100, y, 17, c); else { g.fillStyle = c; g.beginPath(); g.roundRect(80, y - 13, 40, 26, 7); g.fill(); } }); }],
@@ -87,7 +90,7 @@ export const SIGNS = {
       g.fillStyle = "#5f7a66"; g.fillRect(0, 0, w, h); g.strokeStyle = "#7d9680"; g.lineWidth = 1; for (let y = 6; y < h; y += 15) for (let x = (y / 15 | 0) % 2 ? 4 : 12; x < w; x += 16) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.closePath(); g.stroke(); }
       g.fillStyle = "#c9a862"; g.fillRect(16, 66, w - 32, h - 132); g.fillStyle = "#f6eeda"; g.fillRect(24, 74, w - 48, h - 148); g.save(); g.beginPath(); g.rect(24, 74, w - 48, h - 148); g.clip();
       disc(g, 164, 122, 22, "#d8644a"); [["#c9d2c8", 330, 60, 0.6], ["#a9b8ae", 362, 46, 2.1], ["#8a9d93", 392, 30, 4]].forEach(([c, y0, a, f]) => { g.fillStyle = c; g.beginPath(); g.moveTo(24, h); for (let x = 24; x <= w - 24; x += 4) g.lineTo(x, y0 - a * Math.pow(Math.sin(x / 62 + f), 2)); g.lineTo(w - 24, h); g.fill(); });
-      g.restore(); g.fillStyle = "#23201d"; g.font = 'bold 104px "Kaiti TC","BiauKai","Songti TC","Noto Serif TC",serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("靜", 104, 184); g.fillText("心", 104, 292);
+      g.restore(); g.fillStyle = "#23201d"; g.font = 'bold 104px "Kaiti TC","BiauKai","Songti TC","Noto Serif TC",serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(T("靜"), 104, 184); g.fillText(T("心"), 104, 292);
       g.fillStyle = "#c2392c"; g.fillRect(172, 338, 24, 24); g.fillStyle = "#f6eeda"; g.font = "bold 15px serif"; g.fillText("番茄", 184, 351, 20);
       g.fillStyle = "#4a6351"; [70, w - 80].forEach((x) => g.fillRect(x, 0, 10, 66));
     }), 0.86, 1.76, -4.928, 1.565, 4.88, "left"],
@@ -98,7 +101,7 @@ export const SIGNS = {
     [pic(300, 160, (g, w, h) => {
       g.fillStyle = "#efe0bc"; g.fillRect(0, 0, w, h); dots(g, w, h, 500, "#8a6a3a", 0.15); [[60, 60, 30], [120, 110, 26], [230, 50, 34], [200, 120, 22]].forEach(([x, y, r]) => disc(g, x, y, r, "#7aa070")); oval(g, 160, 70, 26, 14, 0.3, "#6aa0c8");
       g.strokeStyle = "#c2302a"; g.setLineDash([6, 5]); g.lineWidth = 3; g.beginPath(); g.moveTo(20, 140); g.quadraticCurveTo(90, 60, 150, 100); g.quadraticCurveTo(220, 140, 270, 30); g.stroke(); g.setLineDash([]);
-      g.fillStyle = "#3a2414"; g.font = "bold 18px " + FONT; g.fillText("步道地圖", 12, 24); g.font = "14px " + FONT; g.fillText("▲ 山頂", 248, 22); g.fillText("🏠 你在這裡", 16, 155);
+      g.fillStyle = "#3a2414"; g.font = "bold 18px " + FONT; g.fillText(T("步道地圖"), 12, 24); g.font = "14px " + FONT; g.fillText(T("▲ 山頂"), 248, 22); g.fillText(T("🏠 你在這裡"), 16, 155);
     }), 1.8, 0.95, ...L],
     [pic(128, 160, (g, w, h) => { g.fillStyle = "#f4ecd8"; g.fillRect(0, 0, w, h); [["#c25a2a", 40, 50, 0.4], ["#e0a030", 88, 70, -0.5], ["#6a8a3a", 60, 115, 0.1]].forEach(([c, x, y, r]) => { g.save(); g.translate(x, y); g.rotate(r); oval(g, 0, 0, 14, 28, 0, c); g.strokeStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.moveTo(0, -26); g.lineTo(0, 34); g.stroke(); g.restore(); }); }), 0.6, 0.75, -1.58, 1.72, -3.925, "back"]
   ],

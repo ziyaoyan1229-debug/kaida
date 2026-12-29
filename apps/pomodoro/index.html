@@ -30,6 +30,23 @@
   .pals .dot2 { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); }
   .pals button[aria-pressed="true"] .dot2 { border: 3px solid var(--ink); }
   :root { --f-body: "Twemoji Country Flags", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  /* 簡中、日文、韓文用手機內建字型，不用另外下載 */
+  :root:lang(zh-Hans-CN) { --f-body: "Twemoji Country Flags", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
+  :root:lang(ja) { --f-body: "Twemoji Country Flags", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, system-ui, sans-serif; }
+  :root:lang(ko) { --f-body: "Twemoji Country Flags", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
+  .langpick { display: none; position: fixed; inset: 0; z-index: 10000; background: var(--paper); color: var(--ink); place-items: center; padding: 24px; }
+  .need-lang .langpick { display: grid; }
+  .need-lang body { overflow: hidden; }
+  .lp-card { width: min(360px, 100%); text-align: center; }
+  .lp-card h2 { font-size: 24px; margin: 0 0 18px; }
+  .lp-card h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 6px; letter-spacing: .02em; }
+  .lp-list { display: grid; gap: 10px; }
+  .lp-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; text-align: left; }
+  .lp-list button span { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .lp-list button.on { border-color: var(--signal, #c2453b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal, #c2453b) 18%, transparent); }
+  .lp-list button:lang(ja) { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; }
+  .lp-list button:lang(ko) { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  .lp-list button:lang(zh-Hans-CN) { font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; }
   button, input, select, textarea { font-family: inherit; }
   body.in-room .hero, body.in-room nav.tabs { display: none; }
   /* 手機像 app 一樣：整頁不能縮放、不會被拉出橡皮筋 */
@@ -619,6 +636,9 @@
 
   /* ===== A4 書刊排版：襯線標題、細線分隔、大字時間 ===== */
   :root { --f-display: "Noto Serif TC", "Songti TC", serif; --h-weight: 700; }
+  :root:lang(zh-Hans-CN) { --f-display: "Songti SC", "Noto Serif SC", serif; }
+  :root:lang(ja) { --f-display: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; }
+  :root:lang(ko) { --f-display: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", serif; }
   .hero { gap: 10px; padding-bottom: 12px; margin-bottom: 0; }
   .hero img { width: 60px; height: 60px; border-radius: 12px; }
   .hero h1 { font-family: var(--f-display); font-weight: 700; letter-spacing: .12em; font-size: clamp(22px, 6.6vw, 34px); }
@@ -816,8 +836,12 @@
 </head>
 <body>
 <div class="hop" id="hop" hidden role="status" aria-live="polite"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="hop-t" data-i18n="hop.t">準備房間中</div></div>
+<div class="langpick" id="langpick" role="dialog" aria-modal="true" aria-labelledby="lp-t"><div class="lp-card">
+  <h2 id="lp-t">選擇語言<small>Language · 言語 · 언어 · 语言</small></h2>
+  <div class="lp-list" id="lp-list"></div>
+</div></div>
 <div class="login" id="login" role="dialog" aria-modal="true" aria-labelledby="lg-t"><div class="lg-3d" id="lg-3d" aria-hidden="true"></div><div class="lg-mo" aria-hidden="true"><div class="lg-row r1"><i style="background-image:url(thumbs/cafe.jpg)"></i><i style="background-image:url(thumbs/library.jpg)"></i><i style="background-image:url(thumbs/space.jpg)"></i><i style="background-image:url(thumbs/beach.jpg)"></i><i style="background-image:url(thumbs/cabin.jpg)"></i><i style="background-image:url(thumbs/washitsu.jpg)"></i><i style="background-image:url(thumbs/cafe.jpg)"></i><i style="background-image:url(thumbs/library.jpg)"></i><i style="background-image:url(thumbs/space.jpg)"></i><i style="background-image:url(thumbs/beach.jpg)"></i><i style="background-image:url(thumbs/cabin.jpg)"></i><i style="background-image:url(thumbs/washitsu.jpg)"></i></div><div class="lg-row r2"><i style="background-image:url(thumbs/school.jpg)"></i><i style="background-image:url(thumbs/rooftop.jpg)"></i><i style="background-image:url(thumbs/lodge.jpg)"></i><i style="background-image:url(thumbs/konbini.jpg)"></i><i style="background-image:url(thumbs/study.jpg)"></i><i style="background-image:url(thumbs/home.jpg)"></i><i style="background-image:url(thumbs/school.jpg)"></i><i style="background-image:url(thumbs/rooftop.jpg)"></i><i style="background-image:url(thumbs/lodge.jpg)"></i><i style="background-image:url(thumbs/konbini.jpg)"></i><i style="background-image:url(thumbs/study.jpg)"></i><i style="background-image:url(thumbs/home.jpg)"></i></div></div><div class="login-in">
-  <h1 id="lg-t">Pomodorm<small>番茄讀書會</small></h1>
+  <h1 id="lg-t">Pomodorm<small data-i18n="lg.sub">番茄讀書會</small></h1>
   <p class="lg-p" data-i18n="lg.p">挑一間讀書房，跟大家一起專注</p>
   <button type="button" class="lg-apple" id="lg-apple"><svg viewBox="0 0 17 20" width="17" height="20" aria-hidden="true"><path fill="currentColor" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.5 1.3 0 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.4 0 2.2-1.2 3-2.5 1-1.4 1.3-2.8 1.4-2.8-.1 0-2.4-.9-2.4-4.1zM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg><span data-i18n="lg.apple">用 Apple 登入</span></button>
   <button type="button" class="lg-g" id="lg-go"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span data-i18n="ac.in">Google 登入</span></button>
@@ -965,23 +989,34 @@
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="../shared/kaida-app.js"></script>
+<script src="../shared/kaida-app.js?v=20261229s"></script>
+<script>/* 語言：繁中、英文寫在這頁；簡中、日文、韓文放 lang/，只載入選到的那一種。老玩家沒選過就當作繁中，不再問 */
+(function (K) {
+  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261229s"; };
+  var l = K.lang(); if (l !== "zh" && l !== "en") document.write('<script src="' + K.langSrc(l) + '"><\/script>');
+  if (!K.langChosen()) {
+    var old = false; try { old = !!(localStorage.getItem("kaida-acct") || localStorage.getItem("kaida-pomodoro-v1")); } catch (e) {}
+    if (old) { try { localStorage.setItem("kaida-lang", "zh"); } catch (e) {} } else document.documentElement.classList.add("need-lang");
+  }
+})(window.Kaida);</script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261229r"></script>
-<script src="net.js?v=20261229r"></script>
-<script src="music.js?v=20261229r"></script>
-<script type="module" src="scene3d.js?v=20261229r" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261229r"></script>
-<script type="module" src="portrait.js?v=20261229r"></script>
-<script src="books.js?v=20261229r"></script>
-<script type="module" src="account.js?v=20261229r"></script>
+<script src="scene.js?v=20261229s"></script>
+<script src="net.js?v=20261229s"></script>
+<script src="music.js?v=20261229s"></script>
+<script type="module" src="scene3d.js?v=20261229s" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261229s"></script>
+<script type="module" src="portrait.js?v=20261229s"></script>
+<script src="books.js?v=20261229s"></script>
+<script type="module" src="account.js?v=20261229s"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
 
   K.addStrings({
     zh: {
-      "app.title": "番茄讀書會", "app.reload": "重新整理",
+      "app.title": "番茄讀書會", "app.reload": "重新整理", "lg.sub": "番茄讀書會", "lp.t": "選擇語言", "lp.ok": "開始",
+      "s.saysF": "專心！|快寫完了|撐住|再一頁", "u.h": " 小時", "u.minDot": "分 · ",
+      "s.botReply": "哈囉！|我剛讀完一章，好累😪|你今天讀什麼？|等等一起再一顆番茄嗎？|我去倒杯水💧|加油！我們一起撐住💪|休息完要回來喔|哈哈哈 對啊|晚點要去吃飯了|你好認真欸👍",
       "app.lede": "打開就能加入一間安靜的讀書房。同一間房的每個人都照同一個時鐘開始、一起休息，不用註冊。",
       "tab.team": "團隊", "tm.modeH": "加入方式", "tm.modeOpen": "直接加入", "tm.modeReview": "需要審核", "tm.apply": "申請加入", "tm.applied": "已送出申請，等隊長同意", "tm.applyWait": "申請中，等隊長同意", "tm.cancelApply": "取消申請",
       "tm.approved": "「{n}」同意你加入了！", "tm.rejected": "「{n}」這次沒有通過你的申請", "tm.reqH": "加入申請", "tm.ok": "同意", "tm.no": "拒絕", "tm.studyingN": "讀書中", "tm.reading": "讀書中",
@@ -1089,7 +1124,9 @@
       "toast.doneShare": "完成一顆番茄！到「好友」把新成績傳給朋友"
     },
     en: {
-      "app.title": "Pomodorm", "app.reload": "Reload",
+      "app.title": "Pomodorm", "app.reload": "Reload", "lg.sub": "番茄讀書會", "lp.t": "Choose your language", "lp.ok": "Start",
+      "s.saysF": "Focus!|Almost done|Hang in there|One more page", "u.h": " h", "u.minDot": "min · ",
+      "s.botReply": "Hi!|Just finished a chapter, so tired😪|What are you studying today?|One more pomodoro together later?|Grabbing some water💧|You got this! Let's hang in there💪|Come back after the break!|Haha yeah|Going to eat soon|You're working so hard👍",
       "app.lede": "Join a quiet study room in one tap. Everyone in a room follows the same clock, so you focus and take breaks together. No sign-up.",
       "tab.team": "Teams", "tm.modeH": "How people join", "tm.modeOpen": "Open", "tm.modeReview": "Approval needed", "tm.apply": "Ask to join", "tm.applied": "Request sent. Waiting for the captain.", "tm.applyWait": "Request pending", "tm.cancelApply": "Cancel request",
       "tm.approved": "“{n}” accepted you!", "tm.rejected": "“{n}” didn't accept your request this time", "tm.reqH": "Join requests", "tm.ok": "Accept", "tm.no": "Decline", "tm.studyingN": "Studying now", "tm.reading": "studying",
@@ -1198,6 +1235,8 @@
     }
   });
 
+  // 房間招牌、黑板、菜單的英文（簡中、日文、韓文在 lang/）
+  K.addNames({ en: {"美式咖啡 ……… 60":"Americano ……… 60","拿鐵 ………… 80":"Latte ………… 80","焦糖瑪奇朵 … 95":"Caramel macchiato 95","抹茶歐蕾 …… 85":"Matcha latte …… 85","今日蛋糕 …… 70":"Cake of the day 70","每天 7:00 – 23:00":"Daily 7:00 – 23:00","請保持安靜":"Please keep quiet","距離考試":"Exam in","天":"days","一起加油！":"Let's do this!","專心的你，最好看":"You look best when you focus","自助咖啡":"Self-serve coffee","請自備杯子":"Bring your own cup","美式":"Americano","拿鐵":"Latte","可可":"Cocoa","熱茶":"Hot tea","開放時間":"Opening hours","每 50 分鐘休息 10 分":"10 min break every 50 min","今天的目標":"Today's goal","專心讀書！":"Study hard!","值日生：小熊、Mia":"On duty: Bear, Mia","加油，你可以的！":"You can do it!","三年二班":"Class 3-2","自然科學角":"Science corner","冷藏飲料":"Cold drinks","茶":"Tea","果汁":"Juice","鮮乳":"Milk","咖啡":"Coffee","汽水":"Soda","氣泡水":"Sparkling","能量飲":"Energy","鮮食":"Fresh food","飯糰・三明治・便當":"Rice balls・Sandwiches・Bento","現煮・外帶杯":"Fresh brewed・To go","美式咖啡":"Americano","焦糖拿鐵":"Caramel latte","關東煮":"Oden","熱包子":"Steamed buns","烤番薯":"Roast sweet potato","24H・讀書補給站":"24H・Study fuel stop","考生加油！":"Good luck on exams!","第二件六折":"2nd item 40% off","冰品":"Frozen","暖暖的":"Warm and cozy","2 串 35 元":"2 for $35","現做":"Freshly made","御飯糰":"Rice balls","第二件 6 折":"2nd 40% off","夏日":"Summer","霜淇淋":"Soft serve","49 元":"$49","靜":"靜","心":"心","一期一會":"Once in a lifetime","森林小屋":"Forest Cabin","歡迎光臨 · 慢慢讀":"Welcome · Read slowly","步道地圖":"Trail map","▲ 山頂":"▲ Top","🏠 你在這裡":"🏠 You are here","夜讀俱樂部":"Night Reading Club","熱可可 ☕":"Hot cocoa ☕","雪屋限定 · 暖暖讀書":"Lodge special · Cozy reading","鬆餅":"Pancakes","今天也加油":"Keep it up today"} });
   var MIN = 60000;
   var S = window.KaidaScene;
   // iPhone App 第一版先不放「家」（之後 2.0 再開）；網頁加 ?nohome=1 可以預覽
@@ -1471,7 +1510,7 @@
       this.timer = setInterval(function () {
         if (!session || session.kind !== "sim") { clearInterval(self.timer); return; }
         var p = phaseAt("cur", Date.now(), roomOrigin());
-        var lines = (p.focus ? (K.lang() === "en" ? "Focus!|Almost done|Hang in there|One more page" : "專心！|快寫完了|撐住|再一頁") : t("s.says")).split("|");
+        var lines = (p.focus ? t("s.saysF") : t("s.says")).split("|");
         var b = BOTS[Math.floor(Math.random() * BOTS.length)];
         // 模擬其他人按「休息一下／我回來了」：休息時間比較常起來走動
         var ub = BOTS[Math.floor(Math.random() * BOTS.length)];
@@ -1985,7 +2024,7 @@
   var readerSpec = null, readerPlay = null;
   // 照片出來之後再拍會動的版本，拍好直接換上去；主頁重畫時會自己跟過去
   function readerLive() {
-    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261229r").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
+    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261229s").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
   }
   var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
@@ -2413,7 +2452,7 @@
   // 套裝：上衣加褲子一起換
   function wearItem(L, it) { if (it.parts) Object.assign(L, it.parts); else if (it.slot === "top") L.top = it.id; else if (S.STACK.indexOf(it.slot) >= 0) { if (!S.has(L[it.slot], it.id)) L[it.slot] = S.toggle(L[it.slot], it.id); } else L[it.slot] = it.id; }
   function isOn(L, it) { return it.parts ? Object.keys(it.parts).every(function (k) { return L[k] === it.parts[k]; }) : S.STACK.indexOf(it.slot) >= 0 ? S.has(L[it.slot], it.id) : L[it.slot] === it.id; }
-  function countryName(c) { try { return new Intl.DisplayNames([K.lang() === "en" ? "en" : "zh-TW"], { type: "region" }).of(c); } catch (er) { return c; } }
+  function countryName(c) { try { return new Intl.DisplayNames([K.locale()], { type: "region" }).of(c); } catch (er) { return c; } }
   var PALS = [["kraft", "#F2ECE1", "#2A2620"], ["tomato", "#F6EDE3", "#C23B22"], ["matcha", "#EDF0E4", "#3F6B44"], ["night", "#14161B", "#F0694A"], ["sea", "#E9EFF3", "#2E6696"]];
   function applyPal() {
     var ok = PALS.some(function (pl) { return pl[0] === data.pal; }); if (!ok) data.pal = "night";
@@ -2476,7 +2515,7 @@
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261229r").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20261229s").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2498,7 +2537,7 @@
     var owned = inCat.filter(function (it) { return data.owned.indexOf(it.id) >= 0; });
     var shop = inCat.filter(function (it) { return data.owned.indexOf(it.id) < 0 && !it.setOnly; });
     function card(it, own) {
-      var on = isOn(L, it), name = K.lang() === "en" ? it.en : it.zh;
+      var on = isOn(L, it), name = K.nm(it.zh, it.en);
       var btn = own ? (it.slot === "top" || it.parts ? (on ? '<button class="btn ghost" type="button" disabled>' + K.esc(t("c.wearing")) + '</button>' : '<button class="btn ghost" type="button" data-wear="' + it.id + '">' + K.esc(t("c.wear")) + '</button>')
                     : '<button class="btn ' + (on ? "ghost" : "") + '" type="button" data-wear="' + it.id + '">' + K.esc(t(on ? "c.off" : "c.wear")) + '</button>')
         : (data.wood >= it.price ? '<button class="btn" type="button" data-buy="' + it.id + '">' + SEED_IC + ' ' + K.esc(t("c.buy", { n: it.price })) + '</button>'
@@ -2570,7 +2609,7 @@
       data.wood -= bi.price; data.owned.push(bi.id); updateWood(); untry(bi);
       if (bi.parts) Object.keys(bi.parts).forEach(function (k) { if (data.owned.indexOf(bi.parts[k]) < 0) data.owned.push(bi.parts[k]); });
       wearItem(L, bi);
-      K.toast(t("c.bought", { n: K.lang() === "en" ? bi.en : bi.zh }));
+      K.toast(t("c.bought", { n: K.nm(bi.zh, bi.en) }));
     } else if (ds.pal) { data.pal = ds.pal; applyPal();
     } else if (ds.flag) { data.me.flag = ds.flag;
     } else if (ds.act === "save-char") {
@@ -2624,7 +2663,7 @@
     // 還沒有寵物：顯示一隻剪影，告訴玩家還差多少種子就能領養最便宜的那隻
     var want = null; if (!pk) S.ITEMS.forEach(function (it) { if (it.slot === "pet" && data.owned.indexOf(it.id) < 0 && (!want || it.price < want.price)) want = it; });
     var pet = pk && !ranAway() ? '<svg class="grow-pet" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(pk, 0, 0, gr.stage, myMood()) + '</svg>' : want ? '<svg class="grow-pet want" viewBox="-16 -34 32 38" aria-hidden="true">' + S.pet(want.id, 0, 0, 2) + '</svg>' : "";
-    var wn = want ? (K.lang() === "en" ? want.en : want.zh) : "", need = want ? Math.max(0, want.price - data.wood) : 0;
+    var wn = want ? K.nm(want.zh, want.en) : "", need = want ? Math.max(0, want.price - data.wood) : 0;
     var note = !pk && want ? (need ? t("g.wantPet", { n: need, h: Math.ceil(need / 12 * 10) / 10, p: wn }) : t("g.canPet", { p: wn })) : !pk ? t("g.noPet") : ranAway() ? t("pet.away", { p: petName() }) : hungryDays() >= 3 ? t("pet.hungry", { p: petName(), d: hungryDays() }) : gr.next ? t("g.next", { h: Math.max(0.1, Math.ceil((gr.next - h) * 10) / 10), p: petName() }) : t("g.max", { p: petName() });
     document.getElementById("grow").innerHTML = pet + '<div class="grow-b"><div class="grow-lv"><b>' + K.esc(pk ? petName() : hrs(tot)) + '</b>' +
       (pk ? '<span class="grow-st">' + K.esc((petName() !== petKind() ? petKind() + " · " : "") + t("g.stage" + gr.stage)) + '</span><button type="button" class="linkbtn" data-petname="1">✏️ ' + K.esc(t("pet.name")) + '</button>' : "") + '</div>' +
@@ -2738,9 +2777,9 @@
   ];
   var qi = Math.floor(Math.random() * QUOTES.length);
   function renderQuotes() {
-    var q = QUOTES[qi % QUOTES.length], en = K.lang() === "en";
-    var html = '<button class="linkbtn" type="button" data-act="next-quote">' + K.esc(t("q.next")) + '</button><p>「' + K.esc(en ? q.en : q.zh) + '」</p><cite>— ' + K.esc(en ? q.es : q.zs) + '</cite>';
-    if (en) html = html.replace("「", "“").replace("」", "”");
+    var q = QUOTES[qi % QUOTES.length];
+    var html = '<button class="linkbtn" type="button" data-act="next-quote">' + K.esc(t("q.next")) + '</button><p>「' + K.esc(K.nm(q.zh, q.en)) + '」</p><cite>— ' + K.esc(K.nm(q.zs, q.es)) + '</cite>';
+    if (K.lang() === "en" || K.lang() === "ko") html = html.replace("「", "“").replace("」", "”");
     document.getElementById("quote-rooms").innerHTML = html;
     document.getElementById("quote-session").innerHTML = html;
   }
@@ -2827,7 +2866,7 @@
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261229r").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261229s").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }
@@ -2847,7 +2886,7 @@
     { name: "程式自學社", en: "Self-taught Coders", n: 7, h: 296 }
   ];
   // 成長：寵物跟著累積時數長大
-  function petKind() { var it = data.look.pet && S.item(data.look.pet); return it ? it[K.lang() === "en" ? "en" : "zh"] : ""; }
+  function petKind() { var it = data.look.pet && S.item(data.look.pet); return it ? K.nm(it.zh, it.en) : ""; }
   function petName() { return (data.petNames && data.petNames[data.look.pet]) || petKind(); }
   // 餓肚子：5 天沒餵會難過，7 天沒餵就離家出走，休息時用種子換飼料就回來
   function hungryDays() { return data.look.pet && data.fedAt ? Math.floor((Date.now() - data.fedAt) / 86400000) : 0; }
@@ -3023,7 +3062,7 @@
     if (homeEdit) {
       bar.innerHTML = (homeSel >= 0 ? b("rotate", "h.rotate") + b("store", "h.store") : "") + b("shop", "h.shop") + b("done", "h.done", "");
       var ks = Object.keys(data.home.store).filter(function (k) { return data.home.store[k] > 0; });
-      st.innerHTML = ks.length ? '<p class="small muted" style="margin:4px 0">' + K.esc(t("h.storeH")) + '</p><div class="hstore">' + ks.map(function (k) { var f = H() && H().FURN[k]; return f ? '<button type="button" data-hput="' + k + '">' + f.ic + " " + K.esc(K.lang() === "en" ? f.en : f.zh) + " ×" + data.home.store[k] + '</button>' : ""; }).join("") + '</div>' : "";
+      st.innerHTML = ks.length ? '<p class="small muted" style="margin:4px 0">' + K.esc(t("h.storeH")) + '</p><div class="hstore">' + ks.map(function (k) { var f = H() && H().FURN[k]; return f ? '<button type="button" data-hput="' + k + '">' + f.ic + " " + K.esc(K.nm(f.zh, f.en)) + " ×" + data.home.store[k] + '</button>' : ""; }).join("") + '</div>' : "";
     } else {
       bar.innerHTML = b("shop", "h.shop") + b("edit", "h.edit") + b("invite", "h.invite");
       st.innerHTML = "";
@@ -3082,20 +3121,20 @@
     fl.splice(i, 1); data.home.store[it.k] = (data.home.store[it.k] || 0) + 1; homePick = "s:" + it.k;
     persist(); publishHome(); homeSel = -1; renderHome(); K.toast(t("h.lifted", { f: furnName(it.k) }));
   }
-  function furnName(k) { var f = H() && H().FURN[k]; return f ? (K.lang() === "en" ? f.en : f.zh) : k; }
+  function furnName(k) { var f = H() && H().FURN[k]; return f ? K.nm(f.zh, f.en) : k; }
   // 家具商店分成好幾類；牆壁漆和地板是整層換，買一次之後每層都可以用
   var FCATS = ["mine", "desk", "chair", "paint", "floor", "rug", "plant", "decor", "elec", "gallery", "shelf", "lamp", "table", "bedroom", "curtain", "outdoor", "pet", "fest", "books"], furnCat = "mine";
   function surfOwned(kind, id, spec) { return !spec.price || !!(data.home.owned && data.home.owned[kind + ":" + id]); }
   function showFurnShop() {
     var h = H(), F = h && h.FURN; if (!F) return;
     var card = document.getElementById("modal-card"); card.className = "card";
-    var nm = function (o) { return K.lang() === "en" ? o.en : o.zh; }, body = "";
+    var nm = function (o) { return K.nm(o.zh, o.en); }, body = "";
     if (furnCat === "mine") {
       body = mineList(F, "");
     } else if (furnCat === "books") {
       // 書店：沒有版權的經典節選，買了放上書櫃，點書櫃就能讀
       body = (window.KaidaBooks || []).map(function (bk) { var own = myBooks().indexOf(bk.id) >= 0;
-        return '<button type="button" class="fi" data-hbook="' + bk.id + '"' + (!own && data.wood < BOOK_PRICE ? " disabled" : "") + '><span class="bk" style="background:' + bk.c + '"></span><b>' + K.esc(K.lang() === "en" ? bk.en : bk.t) + '</b><span class="small muted">' + K.esc(bk.by) + ' · ' + (own ? K.esc(t("h.bookOwn")) : SEED_IC + " " + BOOK_PRICE) + '</span></button>';
+        return '<button type="button" class="fi" data-hbook="' + bk.id + '"' + (!own && data.wood < BOOK_PRICE ? " disabled" : "") + '><span class="bk" style="background:' + bk.c + '"></span><b>' + K.esc(K.nm(bk.t, bk.en)) + '</b><span class="small muted">' + K.esc(bk.by) + ' · ' + (own ? K.esc(t("h.bookOwn")) : SEED_IC + " " + BOOK_PRICE) + '</span></button>';
       }).join("");
     } else if (furnCat === "paint" || furnCat === "floor") {
       var map = furnCat === "paint" ? h.PAINTS : h.TILES, key = furnCat === "paint" ? "paint" : "tile";
@@ -3137,7 +3176,7 @@
     if (myBooks().indexOf(id) >= 0) { readBook(id); return; }
     if (data.wood < BOOK_PRICE) { K.toast(t("h.needWood", { n: BOOK_PRICE - data.wood })); return; }
     data.wood -= BOOK_PRICE; updateWood(); myBooks().push(id); persist();
-    K.toast(t("h.bookBought", { b: K.lang() === "en" ? bk.en : bk.t })); showFurnShop();
+    K.toast(t("h.bookBought", { b: K.nm(bk.t, bk.en) })); showFurnShop();
   }
   function readBook(id) {
     var bk = bookOf(id); if (!bk) return;
@@ -3151,7 +3190,7 @@
   function showShelf() {
     var card = document.getElementById("modal-card"), list = myBooks().map(bookOf).filter(Boolean); card.className = "card";
     card.innerHTML = '<h2 style="margin:0 0 4px">📚 ' + K.esc(t("h.shelfH")) + '</h2><p class="small muted" style="margin:0 0 10px">' + K.esc(t(list.length ? "h.shelfP" : "h.shelfEmpty")) + '</p>' +
-      (list.length ? '<div class="fshop">' + list.map(function (bk) { return '<button type="button" class="fi" data-hread="' + bk.id + '"><span class="bk" style="background:' + bk.c + '"></span><b>' + K.esc(K.lang() === "en" ? bk.en : bk.t) + '</b><span class="small muted">' + K.esc(bk.by) + '</span></button>'; }).join("") + '</div>' : "") +
+      (list.length ? '<div class="fshop">' + list.map(function (bk) { return '<button type="button" class="fi" data-hread="' + bk.id + '"><span class="bk" style="background:' + bk.c + '"></span><b>' + K.esc(K.nm(bk.t, bk.en)) + '</b><span class="small muted">' + K.esc(bk.by) + '</span></button>'; }).join("") + '</div>' : "") +
       '<button class="btn block" type="button" data-hbookshop="1" style="margin-top:12px">📖 ' + K.esc(t("h.toBookshop")) + '</button>' +
       '<button class="btn ghost block" type="button" data-act="close-modal" style="margin-top:8px">' + K.esc(t("tm.close")) + '</button>';
     document.getElementById("modal").hidden = false;
@@ -3284,7 +3323,7 @@
       rows.push({ id: id, name: tm.name, n: st.all, tot: st.tot, week: st.week, on: st.on, review: tm.mode === "review" });
     });
     if (rows.length < 5) DEMO_TEAMS.forEach(function (d, i) {
-      rows.push({ id: "demo" + i, demo: true, name: K.lang() === "en" ? d.en : d.name, n: d.n, tot: d.h * 60, week: Math.round(d.h * 60 / 9), on: (d.n * 7 + Math.floor(Date.now() / 600000)) % Math.max(1, Math.ceil(d.n / 2)), review: i % 2 === 1 });
+      rows.push({ id: "demo" + i, demo: true, name: K.nm(d.name, d.en), n: d.n, tot: d.h * 60, week: Math.round(d.h * 60 / 9), on: (d.n * 7 + Math.floor(Date.now() / 600000)) % Math.max(1, Math.ceil(d.n / 2)), review: i % 2 === 1 });
     });
     rows.sort(function (a, b) { return b.tot - a.tot || b.n - a.n; });
     return rows;
@@ -3295,7 +3334,7 @@
     teams.publish(data.team.id, data.me.id, { n: data.me.name, fl: data.me.flag, w: weekKey(), m: myWeek().m, tot: Math.max(0, myTotal() - data.team.base), f: myFocus() });
   }
   function hnum(min) { return String(Math.round(min / 6) / 10); }
-  function hrs(min) { return (Math.round(min / 6) / 10) + (K.lang() === "en" ? " h" : " 小時"); }
+  function hrs(min) { return (Math.round(min / 6) / 10) + t("u.h"); }
   var teamNewMode = "open", teamView = null;
   function teamReqHtml(tm) {
     if (!tm || tm.owner !== data.me.id || !tm.reqs) return "";
@@ -3534,7 +3573,6 @@
   data.chats = data.chats || {}; data.unread = data.unread || {};
   var social = window.KaidaNet && window.KaidaNet.Social ? new window.KaidaNet.Social() : null;
   var chatWith = null;
-  var BOT_REPLY = "哈囉！|我剛讀完一章，好累😪|你今天讀什麼？|等等一起再一顆番茄嗎？|我去倒杯水💧|加油！我們一起撐住💪|休息完要回來喔|哈哈哈 對啊|晚點要去吃飯了|你好認真欸👍";
   function isBot(id) { return /^bot\d$/.test(id); }
   // 模擬好友的本週成績：照星期幾和時間慢慢增加
   var SIM_AV = ["🐼", "🎧", "🦊", "🍵", "🐱"], SIM_RATE = [70, 55, 48, 36, 25];
@@ -3658,7 +3696,7 @@
     if (!session) return;
     var m = sceneMembers().filter(function (x) { return x.id === e.detail.id; })[0]; if (!m) return;
     var card = document.getElementById("modal-card");
-    var lang = K.lang() === "en" ? "en" : "zh-TW", cn = "";
+    var lang = K.locale(), cn = "";
     try { cn = m.fl ? new Intl.DisplayNames([lang], { type: "region" }).of(m.fl) : ""; } catch (er) { cn = m.fl || ""; }
     var jt = m.joined ? new Date(m.joined) : null, row = function (k, v) { return '<div class="pc-row"><span>' + K.esc(t(k)) + '</span><b>' + v + '</b></div>'; };
     card.className = "card pcard";
@@ -3723,7 +3761,7 @@
     pushChat(to, { me: true, text: text, t: now });
     renderChat();
     if (isBot(to)) setTimeout(function () {
-      var lines = BOT_REPLY.split("|");
+      var lines = t("s.botReply").split("|");
       receive({ type: "chat", from: to, n: data.friends[to] ? data.friends[to].n : "?", av: "🍅", text: lines[Math.floor(Math.random() * lines.length)], t: Date.now() });
     }, 1200 + Math.random() * 1800);
   }
@@ -3861,7 +3899,7 @@
       if (!r.me) { var fs = friendState(r.id); sub += " · " + t("c." + fs); }
       return '<li class="' + (r.me ? "me" : "") + '"><span class="rk' + (i < 3 && r.m > 0 ? " top" : "") + '">' + (i < 3 && r.m > 0 ? medals[i] : i + 1) + '</span>' +
         '<span class="av">' + (r.me ? avOf("me") : avOf(r.id, r.a)) + '</span><span class="who"><b>' + K.esc(r.n) + '</b><span>' + K.esc(sub) + (r.s ? " · 🔥" + r.s : "") + '</span></span>' +
-        '<span class="min">' + r.m + '<small>' + (K.lang() === "en" ? "min · " : "分 · ") + K.esc(t("f.pomos", { n: r.p })) + '</small></span>' +
+        '<span class="min">' + r.m + '<small>' + t("u.minDot") + K.esc(t("f.pomos", { n: r.p })) + '</small></span>' +
         (r.me ? "" : '<span class="acts"><button class="btn ghost" type="button" data-chat="' + K.esc(r.id) + '">' + K.esc(t("c.chat")) + (data.unread[r.id] ? " (" + data.unread[r.id] + ")" : "") + '</button><button class="btn ghost" type="button" data-cheer="' + K.esc(r.id) + '">' + K.esc(t("f.cheer")) + '</button>' + (NO_HOME ? "" : '<button class="btn ghost" type="button" data-visit="' + K.esc(r.id) + '">' + K.esc(t("h.visit")) + '</button>') + '</span>') + '</li>';
     }).join("") + '</ol>' + (rows.length === 1 ? '<p class="small muted" style="margin:8px 0 0">' + K.esc(t("f.boardEmpty")) + '</p>' : "") + '</div>';
 
@@ -4171,7 +4209,29 @@
   // 語言切換放在個人設定旁邊
   // 寬螢幕時，房間畫面黏在房間列下方，高度扣掉房間列
   (function () { var rb = document.querySelector(".roombar"); if (!rb || !window.ResizeObserver) return; new ResizeObserver(function () { document.documentElement.style.setProperty("--rb-h", (rb.offsetHeight + 10) + "px"); }).observe(rb); })();
-  (function () { var lb = document.getElementById("k-lang"), slot = document.getElementById("set-lang-slot"); if (lb && slot) slot.appendChild(lb); })();
+  (function () {
+    var lb = document.getElementById("k-lang"), slot = document.getElementById("set-lang-slot"); if (lb) lb.remove(); if (!slot) return;
+    var sel = document.createElement("select"); sel.id = "k-lang"; sel.setAttribute("aria-label", "Language");
+    sel.innerHTML = K.LANGS.map(function (l) { return '<option value="' + l + '">' + K.LANG_NAMES[l] + '</option>'; }).join("");
+    sel.value = K.lang(); sel.addEventListener("change", function () { K.setLang(sel.value); });
+    K.onLang(function () { sel.value = K.lang(); });
+    slot.appendChild(sel);
+  })();
+  // 第一次打開 App：先選語言（預設照手機語言），選完才看到登入畫面
+  (function () {
+    var box = document.getElementById("langpick"), list = document.getElementById("lp-list"), HL = { zh: "zh-Hant-TW", sc: "zh-Hans-CN", ja: "ja", ko: "ko", en: "en" };
+    var SUB = { zh: "台灣・香港", sc: "中国大陆・新加坡", ja: "日本", ko: "대한민국", en: "English" };
+    function draw(cur) {
+      list.innerHTML = K.LANGS.map(function (l) { return '<button type="button" lang="' + HL[l] + '" data-lp="' + l + '"' + (l === cur ? ' class="on"' : "") + '>' + K.LANG_NAMES[l] + '<span>' + SUB[l] + '</span></button>'; }).join("");
+    }
+    list.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-lp]"); if (!b) return;
+      K.setLang(b.getAttribute("data-lp"));
+      document.documentElement.classList.remove("need-lang");
+    });
+    window.KaidaLangPick = function () { draw(K.lang()); document.documentElement.classList.add("need-lang"); };
+    if (document.documentElement.classList.contains("need-lang")) draw(K.guessLang());
+  })();
   // 設定：番茄種子左邊和房間計時列各有一個齒輪
   (function () {
     var sh = document.getElementById("settings"), from = null;
@@ -4185,7 +4245,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sh.hidden) close(); });
   })();
   K.applyStatic();
-  K.onLang(function () { lastSig = ""; show(current); updateBadge(); });
+  K.onLang(function () { lastSig = ""; show(current); updateBadge(); renderSetPals(); });
 
   // 把網頁或 App 關掉再打開：一律從主頁開始，上次的房間在離開那一刻結束（沒結算的照規則不算）
   if (session && liveNow !== liveKey(session)) {
