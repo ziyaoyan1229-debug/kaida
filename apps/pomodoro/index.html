@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../shared/kaida-app.css">
-<link rel="stylesheet" href="friends.css?v=20261230e">
-<link rel="stylesheet" href="team.css?v=20261230e">
+<link rel="stylesheet" href="friends.css?v=20261230f">
+<link rel="stylesheet" href="team.css?v=20261230f">
 <style>
   /* 國旗字型：Windows 的 Chrome/Edge 沒有國旗表情，只會顯示「TW」字母，所以自帶一份（只用在國旗字元） */
   @font-face { font-family: "Twemoji Country Flags"; src: url("vendor/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
@@ -824,7 +824,7 @@
   <h2 id="lp-t">選擇語言<small>Language · 言語 · 언어 · 语言</small></h2>
   <div class="lp-list" id="lp-list"></div>
 </div></div>
-<div class="intro-s" id="intro" aria-hidden="true"><video id="intro-v" playsinline webkit-playsinline preload="auto" src="sounds/intro.mp4?v=20261230e"></video></div>
+<div class="intro-s" id="intro" aria-hidden="true"><video id="intro-v" playsinline webkit-playsinline preload="auto" src="sounds/intro.mp4?v=20261230f"></video></div>
 <script>
 /* 開場畫面：播開場影片，播完淡出；點一下可以跳過。瀏覽器不准有聲自動播放時改成靜音播 */
 (function () {
@@ -832,7 +832,7 @@
   function end() { if (done) return; done = true; clearTimeout(window.pomoIntro.t); try { v.pause(); } catch (e) {} el.classList.add("out"); setTimeout(function () { root.classList.remove("intro"); el.classList.remove("out"); window.dispatchEvent(new Event("kaida-intro-end")); }, 480); }
   window.pomoIntro = function () {
     if (!el || !v) return; done = false; root.classList.add("intro"); el.classList.remove("out");
-    var src = "sounds/" + (innerWidth >= innerHeight ? "intro-wide.mp4" : "intro.mp4") + "?v=20261230e";
+    var src = "sounds/" + (innerWidth >= innerHeight ? "intro-wide.mp4" : "intro.mp4") + "?v=20261230f";
     if (v.getAttribute("src") !== src) v.setAttribute("src", src);
     try { v.currentTime = 0; } catch (e) {}
     v.muted = false; v.classList.remove("on");
@@ -963,9 +963,9 @@
         <g class="rb-spark"><circle class="sp s1" cx="62" cy="196" r="3" fill="#FFD36B"/><circle class="sp s2" cx="140" cy="192" r="2.6" fill="#FFB347"/><circle class="sp s3" cx="92" cy="200" r="2.2" fill="#FFE9A0"/><circle class="sp s4" cx="122" cy="198" r="2.8" fill="#FFC247"/></g>
         <!-- 番茄公仔：跟角色一樣的軟膠材質，圓圓實心眼睛，休息時笑眼 -->
         <g class="rb-tom">
-          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261230e" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261230e" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261230e" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261230f" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261230f" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261230f" x="6" y="0" width="188" height="176"/>
         </g>
         <!-- 熱氣 -->
         <g class="rb-steam" fill="none" stroke-width="5" stroke-linecap="round"><path class="st t1" d="M58 34C50 24 64 16 56 4"/><path class="st t2" d="M146 38C138 28 152 20 144 8"/></g>
@@ -1047,12 +1047,12 @@
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="../shared/kaida-app.js?v=20261230e"></script>
+<script src="../shared/kaida-app.js?v=20261230f"></script>
 <script>/* 語言：繁中、英文寫在這頁；簡中、日文、韓文放 lang/，只載入選到的那一種。老玩家沒選過就當作繁中，不再問 */
 (function (K) {
   /* 「我的家」2026-12-29 從正式版拿掉。no-home 讓說明、登入畫面用沒有家的句子（lang/ 的 A 也看它） */
   document.documentElement.classList.add("no-home");
-  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261230e"; };
+  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261230f"; };
   var l = K.lang(); if (l !== "zh" && l !== "en") document.write('<script src="' + K.langSrc(l) + '"><\/script>');
   if (!K.langChosen()) {
     var old = false; try { old = !!(localStorage.getItem("kaida-acct") || localStorage.getItem("kaida-pomodoro-v1")); } catch (e) {}
@@ -1060,13 +1060,13 @@
   }
 })(window.Kaida);</script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261230e"></script>
-<script src="net.js?v=20261230e"></script>
-<script src="music.js?v=20261230e"></script>
-<script>var FX_V = "20261230e";</script>
-<script type="module" src="scene3d.js?v=20261230e" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="portrait.js?v=20261230e"></script>
-<script type="module" src="account.js?v=20261230e"></script>
+<script src="scene.js?v=20261230f"></script>
+<script src="net.js?v=20261230f"></script>
+<script src="music.js?v=20261230f"></script>
+<script>var FX_V = "20261230f";</script>
+<script type="module" src="scene3d.js?v=20261230f" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="portrait.js?v=20261230f"></script>
+<script type="module" src="account.js?v=20261230f"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -2090,7 +2090,7 @@
   var readerSpec = null, readerPlay = null;
   // 照片出來之後再拍會動的版本，拍好直接換上去；主頁重畫時會自己跟過去
   function readerLive() {
-    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261230e").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
+    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261230f").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
   }
   var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
@@ -2582,7 +2582,7 @@
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261230e").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20261230f").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2642,7 +2642,7 @@
     if (!shopCv) { shopCv = document.createElement("canvas"); shopCv.width = 344; shopCv.height = 480; shopCv.tabIndex = 0; shopCv.setAttribute("role", "img"); }
     shopCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(shopCv);
     if (shopLive) { shopLive.wear(look); return; } if (shopWait) return; shopWait = true;
-    import("./mood.js?v=20261230e").then(function (m) { shopWait = false; if (current === "shop") shopLive = m.live(shopCv, look); }).catch(function () { shopWait = false; });
+    import("./mood.js?v=20261230f").then(function (m) { shopWait = false; if (current === "shop") shopLive = m.live(shopCv, look); }).catch(function () { shopWait = false; });
   }
   function shopStop() { if (shopLive) { shopLive.stop(); shopLive = null; } if (shopCv) shopCv.classList.remove("on"); }
   function syncMe() {
@@ -2948,7 +2948,7 @@
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261230e").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261230f").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }
@@ -4089,8 +4089,6 @@
       var ap = teamOf(data.teamApply.id) || { id: data.teamApply.id, name: data.teamApply.name };
       h += '<div class="tx-pend">' + txEm(ap, 48) + '<span class="fx-who"><b>' + K.esc(t("tx.applied", { n: data.teamApply.name })) + '</b><span><i class="tx-spin"></i>' + K.esc(t("tx.appliedP")) + '</span></span><button class="fx-btn soft sm" type="button" data-tx="unapply">' + K.esc(t("f.cancel")) + '</button></div>';
     }
-    h += '<div class="tx-tiles"><button class="tx-tile" type="button" data-tx="code"><span class="tx-ic">' + TXI.key + '</span><b>' + K.esc(t("tx.enterCode")) + '</b><span>' + K.esc(t("tx.enterCodeP")) + '</span></button>' +
-      '<button class="tx-tile dark" type="button" data-tx="create"><span class="tx-ic">' + FXI.plus + '</span><b>' + K.esc(t("tx.create")) + '</b><span>' + K.esc(t("tx.createP")) + '</span></button></div>';
     var FT = txFriendTeams();
     if (FT.length) h += '<div class="fx-sh"><h2>' + K.esc(t("tx.friendTeams")) + '</h2><span>' + K.esc(t("tx.nTeams", { n: FT.length })) + '</span></div>' + FT.map(function (x) {
       var L = txMem(x.tm), names = x.ids.slice(0, 2).map(function (id) { return data.friends[id].n; }).join("、"), on = L.filter(function (m) { return m.st === "busy"; }).length;
@@ -4583,8 +4581,6 @@
     h += '<div class="fx-sh"><h2>' + K.esc(t("cx.mine")) + '</h2><span>' + mine.length + ' / ' + CX_MAX + '</span></div>';
     if (mine.length) h += '<div class="fx-list">' + mine.map(function (r) { return cxTr(r, true); }).join("") + '</div>';
     else h += '<div class="tx-practice"><span class="fx-who"><b>' + K.esc(t("cx.introH")) + '</b><span>' + K.esc(t("cx.introP")) + '</span></span></div>';
-    h += '<div class="tx-tiles"><button class="tx-tile" type="button" data-cx="code"><span class="tx-ic">' + TXI.key + '</span><b>' + K.esc(t("tx.enterCode")) + '</b><span>' + K.esc(t("cx.codeTileP")) + '</span></button>' +
-      '<button class="tx-tile dark" type="button" data-cx="create"><span class="tx-ic">' + FXI.plus + '</span><b>' + K.esc(t("cx.create")) + '</b><span>' + K.esc(t("cx.createP")) + '</span></button></div>';
     var hot = rows.filter(function (r) { return !cxMy(r.id); }).sort(function (a, b) { return b.n - a.n || b.wk - a.wk; }).slice(0, 20);
     if (hot.length) h += '<div class="fx-sh"><h2>' + K.esc(t("cx.hot")) + '</h2><span>' + K.esc(t("cx.nClubs", { n: hot.length })) + '</span></div><div class="fx-list">' + hot.map(function (r) { return cxTr(r, false); }).join("") + '</div>';
     return h + '<p class="fx-hint">' + K.esc(t("cx.hint")) + '</p>';
