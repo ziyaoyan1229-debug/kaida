@@ -371,7 +371,7 @@
     return { s: Math.floor(+m.s), k: m.k, f: uidOk(m.f) ? m.f : "", n: String(m.n || "").slice(0, 16), t: String(m.t || "").slice(0, 80), to: uidOk(m.to) ? m.to : "", tn: String(m.tn || "").slice(0, 16),
       v: Math.max(0, Math.min(1e5, Math.floor(+m.v || 0))), c: Math.max(0, Math.min(99, Math.floor(+m.c || 0))), w: String(m.w || "").slice(0, 10), lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null, ts: +m.ts || 0 };
   }
-  function Teams() { this.client = null; this.teams = {}; this.onUpdate = function () {}; this.onReply = function () {}; this.onFeed = function () {}; this.pending = []; this.mine = null; }
+  function Teams(ns, len) { this.P = PREFIX + (ns || ""); this.idRe = new RegExp("^[a-z0-9]{" + (len || 5) + "}$"); this.client = null; this.teams = {}; this.onUpdate = function () {}; this.onReply = function () {}; this.onFeed = function () {}; this.pending = []; this.mine = null; }
   Teams.prototype.team = function (tid) { return this.teams[tid] || (this.teams[tid] = { id: tid, name: "", members: {}, reqs: {}, feed: {}, re: {} }); };
   Teams.prototype.start = function () {
     if (!window.mqtt || this.client) return;
@@ -380,13 +380,13 @@
       this.client = window.mqtt.connect(BROKER, { clientId: "kt_" + Math.random().toString(36).slice(2, 10), clean: true, keepalive: 30, reconnectPeriod: 6000, connectTimeout: 9000 });
     } catch (e) { this.client = null; return; }
     this.client.on("connect", function () {
-      self.client.subscribe([PREFIX + "lb/+/+", PREFIX + "team/+/info", PREFIX + "team/+/req/+", PREFIX + "team/+/ok/+"], { qos: 1 });
-      if (self.mine) self.client.subscribe([PREFIX + "team/" + self.mine + "/feed/+", PREFIX + "team/" + self.mine + "/re/+"], { qos: 1 });
+      self.client.subscribe([self.P + "lb/+/+", self.P + "team/+/info", self.P + "team/+/req/+", self.P + "team/+/ok/+"], { qos: 1 });
+      if (self.mine) self.client.subscribe([self.P + "team/" + self.mine + "/feed/+", self.P + "team/" + self.mine + "/re/+"], { qos: 1 });
       var q = self.pending; self.pending = []; q.forEach(function (f) { f(); });
     });
     this.client.on("message", function (topic, payload) {
-      var parts = topic.slice(PREFIX.length).split("/"), m = parse(payload);
-      var tid = parts[1]; if (!/^[a-z0-9]{5}$/.test(tid || "")) return;
+      var parts = topic.slice(self.P.length).split("/"), m = parse(payload);
+      var tid = parts[1]; if (!self.idRe.test(tid || "")) return;
       var tm = self.team(tid);
       if (parts[0] === "team" && parts[2] === "info") {
         if (m && typeof m.name === "string") {
@@ -413,7 +413,7 @@
     });
   };
   Teams.prototype.run = function (f) { if (this.client && this.client.connected) f(); else { this.pending.push(f); this.start(); } };
-  Teams.prototype.pub = function (topic, obj) { var c = this; this.run(function () { c.client.publish(PREFIX + topic, obj == null ? "" : JSON.stringify(obj), { retain: true, qos: 1 }); }); };
+  Teams.prototype.pub = function (topic, obj) { var c = this; this.run(function () { c.client.publish(c.P + topic, obj == null ? "" : JSON.stringify(obj), { retain: true, qos: 1 }); }); };
   // 團隊資料（隊名、加入方式、隊長、隊徽 e、顏色 c、每週目標 g 小時、隊長的話 note、請出的人 out）
   Teams.prototype.setInfo = function (tid, info) {
     var o = { name: String(info.name || "").slice(0, 20), mode: info.mode === "review" ? "review" : "open", owner: info.owner || "", e: TEAM_EM.indexOf(info.e) >= 0 ? info.e : "", c: info.c >= 0 && info.c < 8 ? info.c : 0,
@@ -450,8 +450,8 @@
     if (this.mine === tid) return;
     var old = this.mine, c = this; this.mine = tid || null;
     this.run(function () {
-      if (old) c.client.unsubscribe([PREFIX + "team/" + old + "/feed/+", PREFIX + "team/" + old + "/re/+"]);
-      if (tid) c.client.subscribe([PREFIX + "team/" + tid + "/feed/+", PREFIX + "team/" + tid + "/re/+"], { qos: 1 });
+      if (old) c.client.unsubscribe([c.P + "team/" + old + "/feed/+", c.P + "team/" + old + "/re/+"]);
+      if (tid) c.client.subscribe([c.P + "team/" + tid + "/feed/+", c.P + "team/" + tid + "/re/+"], { qos: 1 });
     });
   };
   Teams.prototype.lastFeed = function (tid) {

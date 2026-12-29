@@ -1,7 +1,7 @@
 /* 番茄讀書會：軟膠玩具風的材質和小零件（原本放在 home3d.js，2026-12-29「我的家」拿掉後搬來這裡）。portrait.js、mood.js 用 */
 import * as THREE from "./vendor/three.module.min.js";
-import { mat as mat0, box as box0, cyl as cyl0, sph as sph0 } from "./scene3d.js?v=20261230c"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261230c";
+import { mat as mat0, box as box0, cyl as cyl0, sph as sph0 } from "./scene3d.js?v=20261230d"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261230d";
 
 /* ===== 軟膠玩具風的材質 =====
    家具可以搬，不能先烘光：靠近地板的地方用算的壓暗一點，底下再墊一片柔和的影子；木頭色的零件加上順著長邊的木紋 */

@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../shared/kaida-app.css">
-<link rel="stylesheet" href="friends.css?v=20261230c">
-<link rel="stylesheet" href="team.css?v=20261230c">
+<link rel="stylesheet" href="friends.css?v=20261230d">
+<link rel="stylesheet" href="team.css?v=20261230d">
 <style>
   /* 國旗字型：Windows 的 Chrome/Edge 沒有國旗表情，只會顯示「TW」字母，所以自帶一份（只用在國旗字元） */
   @font-face { font-family: "Twemoji Country Flags"; src: url("vendor/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
@@ -824,7 +824,7 @@
   <h2 id="lp-t">選擇語言<small>Language · 言語 · 언어 · 语言</small></h2>
   <div class="lp-list" id="lp-list"></div>
 </div></div>
-<div class="intro-s" id="intro" aria-hidden="true"><video id="intro-v" playsinline webkit-playsinline preload="auto" src="sounds/intro.mp4?v=20261230c"></video></div>
+<div class="intro-s" id="intro" aria-hidden="true"><video id="intro-v" playsinline webkit-playsinline preload="auto" src="sounds/intro.mp4?v=20261230d"></video></div>
 <script>
 /* 開場畫面：播開場影片，播完淡出；點一下可以跳過。瀏覽器不准有聲自動播放時改成靜音播 */
 (function () {
@@ -832,7 +832,7 @@
   function end() { if (done) return; done = true; clearTimeout(window.pomoIntro.t); try { v.pause(); } catch (e) {} el.classList.add("out"); setTimeout(function () { root.classList.remove("intro"); el.classList.remove("out"); }, 480); }
   window.pomoIntro = function () {
     if (!el || !v) return; done = false; root.classList.add("intro"); el.classList.remove("out");
-    var src = "sounds/" + (innerWidth / Math.max(1, innerHeight) > 0.65 ? "intro-wide.mp4" : "intro.mp4") + "?v=20261230c";
+    var src = "sounds/" + (innerWidth / Math.max(1, innerHeight) > 0.65 ? "intro-wide.mp4" : "intro.mp4") + "?v=20261230d";
     if (v.getAttribute("src") !== src) v.setAttribute("src", src);
     try { v.currentTime = 0; } catch (e) {}
     v.muted = false;
@@ -958,9 +958,9 @@
         <g class="rb-spark"><circle class="sp s1" cx="62" cy="196" r="3" fill="#FFD36B"/><circle class="sp s2" cx="140" cy="192" r="2.6" fill="#FFB347"/><circle class="sp s3" cx="92" cy="200" r="2.2" fill="#FFE9A0"/><circle class="sp s4" cx="122" cy="198" r="2.8" fill="#FFC247"/></g>
         <!-- 番茄公仔：跟角色一樣的軟膠材質，圓圓實心眼睛，休息時笑眼 -->
         <g class="rb-tom">
-          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261230c" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261230c" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261230c" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261230d" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261230d" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261230d" x="6" y="0" width="188" height="176"/>
         </g>
         <!-- 熱氣 -->
         <g class="rb-steam" fill="none" stroke-width="5" stroke-linecap="round"><path class="st t1" d="M58 34C50 24 64 16 56 4"/><path class="st t2" d="M146 38C138 28 152 20 144 8"/></g>
@@ -1042,12 +1042,12 @@
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="../shared/kaida-app.js?v=20261230c"></script>
+<script src="../shared/kaida-app.js?v=20261230d"></script>
 <script>/* 語言：繁中、英文寫在這頁；簡中、日文、韓文放 lang/，只載入選到的那一種。老玩家沒選過就當作繁中，不再問 */
 (function (K) {
   /* 「我的家」2026-12-29 從正式版拿掉。no-home 讓說明、登入畫面用沒有家的句子（lang/ 的 A 也看它） */
   document.documentElement.classList.add("no-home");
-  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261230c"; };
+  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261230d"; };
   var l = K.lang(); if (l !== "zh" && l !== "en") document.write('<script src="' + K.langSrc(l) + '"><\/script>');
   if (!K.langChosen()) {
     var old = false; try { old = !!(localStorage.getItem("kaida-acct") || localStorage.getItem("kaida-pomodoro-v1")); } catch (e) {}
@@ -1055,13 +1055,13 @@
   }
 })(window.Kaida);</script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261230c"></script>
-<script src="net.js?v=20261230c"></script>
-<script src="music.js?v=20261230c"></script>
-<script>var FX_V = "20261230c";</script>
-<script type="module" src="scene3d.js?v=20261230c" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="portrait.js?v=20261230c"></script>
-<script type="module" src="account.js?v=20261230c"></script>
+<script src="scene.js?v=20261230d"></script>
+<script src="net.js?v=20261230d"></script>
+<script src="music.js?v=20261230d"></script>
+<script>var FX_V = "20261230d";</script>
+<script type="module" src="scene3d.js?v=20261230d" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="portrait.js?v=20261230d"></script>
+<script type="module" src="account.js?v=20261230d"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -1075,7 +1075,7 @@
       "tab.team": "團隊", "tm.modeH": "加入方式", "tm.modeOpen": "直接加入", "tm.modeReview": "需要審核", "tm.apply": "申請加入", "tm.applied": "已送出申請，等隊長同意", "tm.applyWait": "申請中，等隊長同意", "tm.cancelApply": "取消申請",
       "tm.approved": "「{n}」同意你加入了！", "tm.rejected": "「{n}」這次沒有通過你的申請", "tm.reqH": "加入申請", "tm.ok": "同意", "tm.no": "拒絕", "tm.studyingN": "讀書中", "tm.reading": "讀書中",
       "tm.inTeam": "你已經在「{n}」了，要先退出才能加入別隊。", "tm.demoNote": "這是示範團隊，不能加入。", "tm.cap": "{n}/30 人", "tm.tap": "點團隊可以看成員和狀態。", "tm.owner": "隊長", "tm.yours": "這是你的團隊", "tm.close": "關閉", "tm.view": "查看成員狀態", "tm.weekTot": "本週 {w} · 累積 {t}", "tm.noMem": "還沒有成員資料",
-      "chip.set": "個人設定", "chip.new": "建立角色", "tm.offline": "團隊排行需要網路連線", "tm.joinH": "加入團隊", "tm.joinP": "輸入朋友給你的五碼團隊代碼。", "tm.join": "加入", "tm.newH": "建立團隊", "tm.newP": "取個隊名，會拿到團隊代碼，傳給朋友就能一起衝排行。每隊最多 30 人。", "tm.nameph": "例如：夜貓讀書團", "tm.create": "建立", "tm.code": "團隊代碼", "tm.members": "{n} 位成員", "tm.rank": "全球第 {n} 名", "tm.score": "累積小時", "tm.total": "本週小時", "tm.bonus": "成員", "tm.invite": "邀請隊友", "tm.quit": "退出團隊", "tm.boardH": "全球團隊排行", "tm.boardP": "比全隊累積的讀書小時（從加入團隊後開始算），隊友越多累積越快。", "tm.demo": "示範", "tm.rowInfo": "{n} 人 · 本週 {h}", "tm.full": "這個團隊已經滿了（30 人）", "tm.joined": "加入了「{n}」", "tm.needName": "請先取個隊名", "tm.created": "團隊建立好了，邀請朋友加入吧", "tm.badCode": "團隊代碼是五個英數字", "tm.finding": "找團隊中…", "tm.notfound": "找不到這個團隊，請確認代碼", "tm.inviteText": "來加入我的讀書團隊「{n}」一起衝排行！團隊代碼 {c}：", "tm.quitConfirm": "確定要退出「{n}」嗎？", "tab.rooms": "讀書房", "tab.me": "小日誌",
+      "chip.set": "個人設定", "chip.new": "建立角色", "tm.offline": "團隊排行需要網路連線", "tm.joinH": "加入團隊", "tm.joinP": "輸入朋友給你的五碼團隊代碼。", "tm.join": "加入", "tm.newH": "建立團隊", "tm.newP": "取個隊名，會拿到團隊代碼，傳給朋友就能一起衝排行。每隊最多 50 人。", "tm.nameph": "例如：夜貓讀書團", "tm.create": "建立", "tm.code": "團隊代碼", "tm.members": "{n} 位成員", "tm.rank": "全球第 {n} 名", "tm.score": "累積小時", "tm.total": "本週小時", "tm.bonus": "成員", "tm.invite": "邀請隊友", "tm.quit": "退出團隊", "tm.boardH": "全球團隊排行", "tm.boardP": "比全隊累積的讀書小時（從加入團隊後開始算），隊友越多累積越快。", "tm.demo": "示範", "tm.rowInfo": "{n} 人 · 本週 {h}", "tm.full": "這個團隊已經滿了（50 人）", "tm.joined": "加入了「{n}」", "tm.needName": "請先取個隊名", "tm.created": "團隊建立好了，邀請朋友加入吧", "tm.badCode": "團隊代碼是五個英數字", "tm.finding": "找團隊中…", "tm.notfound": "找不到這個團隊，請確認代碼", "tm.inviteText": "來加入我的讀書團隊「{n}」一起衝排行！團隊代碼 {c}：", "tm.quitConfirm": "確定要退出「{n}」嗎？", "tab.rooms": "讀書房", "tab.me": "小日誌",
       "rooms.how": "讀書房照「整點」排程：整點房每半小時一輪（25 分專注、5 分休息），深度房每小時一輪（50 分專注、10 分休息）。任何人在同一時間打開，看到的倒數都一樣。",
       "room.hour.name": "整點房", "room.hour.desc": "25 分專注 · 5 分休息 · 每個 :00 和 :30 開始",
       "room.deep.name": "深度房", "room.deep.desc": "50 分專注 · 10 分休息 · 每個整點開始",
@@ -1178,7 +1178,7 @@
       "tab.team": "Teams", "tm.modeH": "How people join", "tm.modeOpen": "Open", "tm.modeReview": "Approval needed", "tm.apply": "Ask to join", "tm.applied": "Request sent. Waiting for the captain.", "tm.applyWait": "Request pending", "tm.cancelApply": "Cancel request",
       "tm.approved": "“{n}” accepted you!", "tm.rejected": "“{n}” didn't accept your request this time", "tm.reqH": "Join requests", "tm.ok": "Accept", "tm.no": "Decline", "tm.studyingN": "Studying now", "tm.reading": "studying",
       "tm.inTeam": "You're already in “{n}”. Leave it first to join another team.", "tm.demoNote": "This is a demo team and can't be joined.", "tm.cap": "{n}/30", "tm.tap": "Tap a team to see its members and status.", "tm.owner": "captain", "tm.yours": "This is your team", "tm.close": "Close", "tm.view": "Member status", "tm.weekTot": "Week {w} · total {t}", "tm.noMem": "No member data yet",
-      "chip.set": "Profile", "chip.new": "Set up", "tm.offline": "Team rankings need an internet connection", "tm.joinH": "Join a team", "tm.joinP": "Enter the 5-character team code a friend sent you.", "tm.join": "Join", "tm.newH": "Start a team", "tm.newP": "Pick a team name and get a code to share. Up to 30 members.", "tm.nameph": "e.g. Night Owls", "tm.create": "Create", "tm.code": "Team code", "tm.members": "{n} members", "tm.rank": "#{n} worldwide", "tm.score": "Total hours", "tm.total": "This week", "tm.bonus": "Members", "tm.invite": "Invite", "tm.quit": "Leave team", "tm.boardH": "Global team ranking", "tm.boardP": "Teams compete on total study hours since members joined. More teammates, faster hours.", "tm.demo": "Demo", "tm.rowInfo": "{n} people · {h} this week", "tm.full": "This team is full (30 people)", "tm.joined": "Joined “{n}”", "tm.needName": "Give your team a name first", "tm.created": "Team created. Invite your friends!", "tm.badCode": "Team codes are 5 letters or digits", "tm.finding": "Looking for the team…", "tm.notfound": "Couldn't find that team. Check the code.", "tm.inviteText": "Join my study team “{n}” and climb the ranking! Team code {c}:", "tm.quitConfirm": "Leave “{n}”?", "tab.rooms": "Rooms", "tab.me": "Journal",
+      "chip.set": "Profile", "chip.new": "Set up", "tm.offline": "Team rankings need an internet connection", "tm.joinH": "Join a team", "tm.joinP": "Enter the 5-character team code a friend sent you.", "tm.join": "Join", "tm.newH": "Start a team", "tm.newP": "Pick a team name and get a code to share. Up to 50 members.", "tm.nameph": "e.g. Night Owls", "tm.create": "Create", "tm.code": "Team code", "tm.members": "{n} members", "tm.rank": "#{n} worldwide", "tm.score": "Total hours", "tm.total": "This week", "tm.bonus": "Members", "tm.invite": "Invite", "tm.quit": "Leave team", "tm.boardH": "Global team ranking", "tm.boardP": "Teams compete on total study hours since members joined. More teammates, faster hours.", "tm.demo": "Demo", "tm.rowInfo": "{n} people · {h} this week", "tm.full": "This team is full (50 people)", "tm.joined": "Joined “{n}”", "tm.needName": "Give your team a name first", "tm.created": "Team created. Invite your friends!", "tm.badCode": "Team codes are 5 letters or digits", "tm.finding": "Looking for the team…", "tm.notfound": "Couldn't find that team. Check the code.", "tm.inviteText": "Join my study team “{n}” and climb the ranking! Team code {c}:", "tm.quitConfirm": "Leave “{n}”?", "tab.rooms": "Rooms", "tab.me": "Journal",
       "rooms.how": "Rooms run on the clock: the Half-hour room starts every :00 and :30 (25 min focus, 5 min break), the Deep room starts every hour (50 min focus, 10 min break). Anyone opening a room at the same moment sees the same countdown.",
       "room.hour.name": "Half-hour room", "room.hour.desc": "25 focus · 5 break · starts at :00 and :30",
       "room.deep.name": "Deep room", "room.deep.desc": "50 focus · 10 break · starts every hour",
@@ -1950,6 +1950,7 @@
     session = null;
     document.body.classList.remove("pet-play");
     if (data.team) teamSync();
+    cxSync();
     persist();
     releaseWake();
     document.title = t("app.title");
@@ -1997,7 +1998,7 @@
       if (current === "session") { renderSession(now, p); renderScene(); }
     }
     // 團隊頁的「讀書中」靠每 2 分鐘回報一次
-    if (session && data.team && !data.team.sim && (!teamSync.at || now - teamSync.at > 120000)) { teamSync.at = now; teamSync(); }
+    if (session && (data.team && !data.team.sim || data.clubs.length) && (!teamSync.at || now - teamSync.at > 120000)) { teamSync.at = now; teamSync(); cxSync(); }
     if (social) { if (!social.client && data.me.name) startSocial(); var sw = myWeek(); social.setState({ focus: myFocus(), k: weekKey(), m: sw.m, p: sw.p, s: streak(), fl: data.me.flag || "", hr: myTotal(), tm: data.team && !data.team.sim ? data.team.id : "" }); social.setRoom(roomInfo()); }
   }
 
@@ -2026,7 +2027,7 @@
     document.getElementById("tab-shop").setAttribute("aria-selected", v === "shop");
     if (v === "shop") renderShop();
     renderChip();
-    if (v === "team") { if (teams) teams.start(); teamSync(); renderTeam(); txSeen(); }
+    if (v === "team") { if (teams) teams.start(); if (clubs) clubs.start(); teamSync(); cxSync(); renderTeam(); if (tx.view !== "club") txSeen(); }
     document.getElementById("tab-me").setAttribute("aria-selected", v === "me");
     if (v === "me") renderMe();
     if (v === "friends") { if (session) creditUntil(Date.now()); renderFriends(); }
@@ -2082,7 +2083,7 @@
   var readerSpec = null, readerPlay = null;
   // 照片出來之後再拍會動的版本，拍好直接換上去；主頁重畫時會自己跟過去
   function readerLive() {
-    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261230c").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
+    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261230d").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
   }
   var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
@@ -2574,7 +2575,7 @@
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261230c").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20261230d").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2634,7 +2635,7 @@
     if (!shopCv) { shopCv = document.createElement("canvas"); shopCv.width = 344; shopCv.height = 480; shopCv.tabIndex = 0; shopCv.setAttribute("role", "img"); }
     shopCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(shopCv);
     if (shopLive) { shopLive.wear(look); return; } if (shopWait) return; shopWait = true;
-    import("./mood.js?v=20261230c").then(function (m) { shopWait = false; if (current === "shop") shopLive = m.live(shopCv, look); }).catch(function () { shopWait = false; });
+    import("./mood.js?v=20261230d").then(function (m) { shopWait = false; if (current === "shop") shopLive = m.live(shopCv, look); }).catch(function () { shopWait = false; });
   }
   function shopStop() { if (shopLive) { shopLive.stop(); shopLive = null; } if (shopCv) shopCv.classList.remove("on"); }
   function syncMe() {
@@ -2892,6 +2893,9 @@
     data.me.flag = FLAGS.indexOf(rg) >= 0 ? rg : "TW";
   }
   data.friends = data.friends || {};
+  // 2026-12-30：團隊改版，舊的團隊紀錄全部清掉
+  if ((data.teamV || 0) < 2) { data.team = null; data.teamApply = null; data.teamV = 2; }
+  data.clubs = Array.isArray(data.clubs) ? data.clubs.filter(function (c) { return c && /^[a-z0-9]{6}$/.test(c.id || ""); }).slice(0, 10) : [];
   data.cheers = data.cheers || [];
   var draftAvatar = data.me.avatar;
   var cheerTo = null, cheerPick = 0;
@@ -2937,7 +2941,7 @@
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261230c").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261230d").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }
@@ -2949,12 +2953,14 @@
 
   /* ===== 團隊排行 =====
      比的是全隊「加入團隊後」累積的讀書小時，人越多累積越快 */
-  var teams = window.KaidaNet && window.mqtt ? new window.KaidaNet.Teams() : null;
-  var TEAM_MAX = 30;
+  // 2026-12-30 起團隊換到 g2/（舊團隊全部清掉重來），社團放在 club/（代碼 6 碼）
+  var teams = window.KaidaNet && window.mqtt ? new window.KaidaNet.Teams("g2/", 5) : null;
+  var clubs = window.KaidaNet && window.mqtt ? new window.KaidaNet.Teams("club/", 6) : null;
+  var TEAM_MAX = 50;
   var DEMO_TEAMS = [
-    { name: "夜貓讀書團", en: "Night Owls", n: 9, h: 412, e: "owl", c: 2, g: 60 }, { name: "國考衝刺班", en: "Exam Sprint", n: 14, h: 655, e: "fire", c: 5, g: 100 },
-    { name: "Tokyo Study Club", en: "Tokyo Study Club", n: 5, h: 248, e: "coffee", c: 1, g: 40 }, { name: "早起寫論文", en: "Early Thesis", n: 3, h: 131, e: "books", c: 0, g: 20 },
-    { name: "程式自學社", en: "Self-taught Coders", n: 7, h: 296, e: "moon", c: 4, g: 40 }
+    { name: "夜貓讀書團", en: "Night Owls", n: 9, h: 412, e: "owl", c: 2, g: 60 }, { name: "三年二班", en: "Class 3B", n: 38, h: 1480, e: "shiba", c: 5, g: 200 },
+    { name: "Tokyo Study Club", en: "Tokyo Study Club", n: 5, h: 248, e: "fox", c: 1, g: 40 }, { name: "早起寫論文", en: "Early Thesis", n: 3, h: 131, e: "bunny", c: 0, g: 20 },
+    { name: "程式自學組", en: "Self-taught Coders", n: 7, h: 296, e: "penguin", c: 4, g: 40 }
   ];
   // 成長：寵物跟著累積時數長大
   function petKind() { var it = data.look.pet && S.item(data.look.pet); return it ? K.nm(it.zh, it.en) : ""; }
@@ -2985,6 +2991,8 @@
   function readHash() {
     var hm = location.hash.match(/[#&]home=([A-Za-z0-9_-]{3,40})/);
     if (hm) { history.replaceState(null, "", location.pathname + location.search); return; } // 「我的家」拿掉了，舊的家連結直接忽略
+    var clh = location.hash.match(/[#&]club=([a-z0-9]{6})/);
+    if (clh) { history.replaceState(null, "", location.pathname + location.search); tx.view = "club"; show("team"); cxOpenWhenReady(clh[1]); return; }
     var tmh = location.hash.match(/[#&]team=([a-z0-9]{5})/);
     if (tmh) {
       history.replaceState(null, "", location.pathname + location.search);
@@ -3186,6 +3194,7 @@
     var b = e.target.closest("[data-addf]"); if (b) addFriendFromRoom(b.dataset.addf);
   });
   K.addStrings({ zh: {"fx.search": "搜尋好友", "fx.add": "加好友", "fx.addShort": "加好友", "fx.addById": "用 ID 加好友", "fx.online": "現在在線", "fx.nOnline": "{n} 位朋友", "fx.free": "有空", "fx.reqs": "好友邀請", "fx.metHow": "在{r}一起讀了 {n} 輪", "fx.tabList": "好友 {n}", "fx.tabRank": "本週排行", "fx.tabCheer": "收到的打氣", "fx.grpOn": "在線上 · {n}", "fx.grpOff": "離線 · {n}", "fx.swipe": "往左滑可以打氣或移除好友", "fx.stBusyT": "專注中 · 還有 {m} 分", "fx.stBusy": "專注中", "fx.stFreeIn": "休息中 · 在{r}", "fx.stOn": "在線上 · 可以聊天", "fx.stSeen": "{t}在線上", "fx.stOff": "離線", "fx.minAgo": "{n} 分鐘前", "fx.hrAgo": "{n} 小時前", "fx.empty": "找不到「{q}」", "fx.noFriends": "還沒有好友。用 ID 加好友，或在讀書房裡點別人的角色加好友。", "fx.lbWeek": "本週專注分鐘", "fx.lbStreak": "連續天數", "fx.uMin": "{n} 分", "fx.uDay": "{n} 天", "fx.rankMe": "你是第 {n} 名", "fx.rankGap": "再 {v}就追過 {n}", "fx.rankTop": "你是第一名！", "fx.cheerInChat": "打氣也會出現在你們的聊天裡", "fx.friendId": "好友 ID", "fx.since": "{d} 成為好友", "fx.sWeek": "本週分鐘", "fx.sStreak": "連續天數", "fx.sHours": "累積小時", "fx.join": "加入 {n} 的{r}", "fx.joinFocus": "加入 {n} 一起專注", "fx.same": "你們在同一間房", "fx.invite": "邀請 {n} 一起讀書", "fx.offInv": "{n} 上線後才能邀請", "fx.together": "你們一起讀了 {n} 輪，最常去的是{r}", "fx.together0": "還沒一起讀過書，邀他一起吧", "fx.more": "更多", "fx.mute": "🔕 不要通知我他的訊息", "fx.unmute": "🔔 恢復他的訊息通知", "fx.muted": "已關掉 {n} 的訊息通知", "fx.unmuted": "已恢復 {n} 的訊息通知", "fx.block": "🚫 封鎖", "fx.blockP": "封鎖後不會再收到他的訊息、邀請和好友申請，他也看不到你在哪間房。", "fx.blockConfirm": "要封鎖「{n}」嗎？", "fx.blocked": "已封鎖 {n}", "fx.blockedH": "已封鎖的人", "fx.unblock": "解除封鎖", "fx.removed": "已移除 {n}", "fx.notify": "他休息時提醒我", "fx.notifyOn": "會提醒你", "fx.busyBan": "🍅 {n} 正在專注，休息時才能聊", "fx.offBan": "{n} 現在不在線上，上線後才能聊", "fx.cantSend": "現在不能傳訊息", "fx.quick": "👋 嗨|🤝 等等一起讀？|🔥 加油|☕ 休息一下|📖 你在讀什麼？", "fx.freeNow": "{n} 休息了，現在可以聊天", "fx.stk": "📣 打氣", "fx.inviteB": "📮 一起來讀書", "fx.myCard": "我的好友卡", "fx.copyId": "複製 ID", "fx.share": "傳連結給朋友", "fx.qrP": "朋友用手機相機掃這個 QR code，就會送出好友邀請給你。", "fx.enterId": "輸入朋友的 ID", "fx.idNote": "對方接受後就會出現在好友列表", "fx.idOk": "格式正確，按送出", "fx.waiting": "等你回覆", "fx.sent": "已送出的邀請", "fx.recent": "最近一起讀書的人", "fx.recentRow": "{d} · {r} · {n} 輪", "fx.recentP": "只列出這 7 天內，跟你在同一間房讀完至少一輪的人。只存在你的手機上。", "fx.showRoom": "讓好友看到我在哪間房", "fx.showRoomP": "打開時，好友看得到你在哪間房、還剩幾分鐘，也能直接加入。房間資訊有加密，只有你的好友解得開。", "fx.acceptedT": "你和 {n} 成為好友了", "fx.sayHi": "點這裡打聲招呼", "fx.cheerQuiet": "{n} 正在專注，打氣會安靜地送到，不會打斷他"}, en: {"fx.search": "Search friends", "fx.add": "Add friend", "fx.addShort": "Add", "fx.addById": "Add by ID", "fx.online": "Online now", "fx.nOnline": "{n} online", "fx.free": "Free", "fx.reqs": "Friend requests", "fx.metHow": "Studied {n} rounds together in {r}", "fx.tabList": "Friends {n}", "fx.tabRank": "This week", "fx.tabCheer": "Cheers", "fx.grpOn": "Online · {n}", "fx.grpOff": "Offline · {n}", "fx.swipe": "Swipe left to cheer or remove a friend", "fx.stBusyT": "Focusing · {m} min left", "fx.stBusy": "Focusing", "fx.stFreeIn": "On a break · {r}", "fx.stOn": "Online · free to chat", "fx.stSeen": "Online {t}", "fx.stOff": "Offline", "fx.minAgo": "{n} min ago", "fx.hrAgo": "{n} h ago", "fx.empty": "No friends match “{q}”", "fx.noFriends": "No friends yet. Add someone by ID, or tap a character in a study room.", "fx.lbWeek": "Focus minutes", "fx.lbStreak": "Day streak", "fx.uMin": "{n} min", "fx.uDay": "{n} d", "fx.rankMe": "You're #{n}", "fx.rankGap": "{v} more to pass {n}", "fx.rankTop": "You're #1!", "fx.cheerInChat": "Cheers also show up in your chat", "fx.friendId": "Friend ID", "fx.since": "Friends since {d}", "fx.sWeek": "Min this week", "fx.sStreak": "Day streak", "fx.sHours": "Total hours", "fx.join": "Join {n} · {r}", "fx.joinFocus": "Focus with {n}", "fx.same": "You're in the same room", "fx.invite": "Invite {n} to study", "fx.offInv": "You can invite {n} once they're online", "fx.together": "{n} rounds together, mostly in {r}", "fx.together0": "You haven't studied together yet. Invite them!", "fx.more": "More", "fx.mute": "🔕 Mute their messages", "fx.unmute": "🔔 Unmute their messages", "fx.muted": "Muted {n}", "fx.unmuted": "Unmuted {n}", "fx.block": "🚫 Block", "fx.blockP": "You won't get their messages, invites or friend requests, and they can't see which room you're in.", "fx.blockConfirm": "Block “{n}”?", "fx.blocked": "Blocked {n}", "fx.blockedH": "Blocked", "fx.unblock": "Unblock", "fx.removed": "Removed {n}", "fx.notify": "Tell me when they're free", "fx.notifyOn": "Will tell you", "fx.busyBan": "🍅 {n} is focusing. Chat on their break.", "fx.offBan": "{n} is offline. You can chat once they're back.", "fx.cantSend": "Can't send right now", "fx.quick": "👋 Hi|🤝 Study together later?|🔥 You got this|☕ Take a break|📖 What are you reading?", "fx.freeNow": "{n} is on a break. You can chat now.", "fx.stk": "📣 Cheer", "fx.inviteB": "📮 Come study with me", "fx.myCard": "My friend card", "fx.copyId": "Copy ID", "fx.share": "Send link", "fx.qrP": "A friend can scan this QR code with their phone camera to send you a friend request.", "fx.enterId": "Enter a friend's ID", "fx.idNote": "They'll show up in your list once they accept", "fx.idOk": "Looks good, tap Send", "fx.waiting": "Waiting for you", "fx.sent": "Sent requests", "fx.recent": "Studied with recently", "fx.recentRow": "{d} · {r} · {n} rounds", "fx.recentP": "People who finished at least one round in the same room as you in the last 7 days. Kept only on your phone.", "fx.showRoom": "Let friends see my room", "fx.showRoomP": "When on, friends can see which room you're in and how long is left, and join you. It's encrypted so only your friends can read it.", "fx.acceptedT": "You and {n} are friends now", "fx.sayHi": "Tap to say hi", "fx.cheerQuiet": "{n} is focusing. Your cheer arrives quietly without interrupting."} });
+  K.addStrings({ zh: {"cx.segTeam": "團隊", "cx.segClub": "社團", "cx.search": "搜尋社團或輸入代碼", "cx.create": "建立社團", "cx.createOwn": "自己建一個", "cx.mine": "我的社團", "cx.introH": "社團可以加好幾個", "cx.introP": "跟同目標的人一起讀，像國考衝刺班、多益 900。團隊只能加一個，社團最多可以加 10 個。", "cx.codeTileP": "朋友給你的 6 碼代碼", "cx.createP": "誰都能建，取個名字就開始", "cx.hot": "熱門社團", "cx.nClubs": "{n} 個", "cx.hint": "社團不參加全球排行，只比社團裡每個人的時數。", "cx.myRankS": "社團內", "cx.myRank": "我的名次", "cx.kind": "社團", "cx.noteH": "社團介紹", "cx.roomIn": "進社團讀書房（{n} 人在裡面）", "cx.room": "開社團讀書房", "cx.full": "這個社團已經滿了（{n} 人）", "cx.tooMany": "最多只能加 {n} 個社團", "cx.joinN": "加入「{n}」", "cx.joinP": "加入後會出現在社團排行裡，隨時可以退出。", "cx.rankH": "社團內本週排行", "cx.edit": "編輯社團", "cx.leave": "退出社團", "cx.leaveQ": "要退出「{n}」嗎？", "cx.namePh0": "你的社團名稱", "cx.nameph": "例如：國考衝刺班", "cx.nameH": "社團名稱", "cx.notePh": "例如：每天至少兩輪，一起撐到考試！", "cx.createHint": "有代碼或連結的人都能直接加入。", "cx.made": "「{n}」建立好了！把代碼傳給朋友吧", "cx.notFound": "找不到這個社團", "cx.codeH": "輸入社團代碼", "cx.codeP": "朋友給你的 6 個英數字", "cx.code": "社團代碼", "cx.inviteText": "來加入我的讀書社團「{n}」！社團代碼 {c}："}, en: {"cx.segTeam": "Team", "cx.segClub": "Clubs", "cx.search": "Search clubs or enter a code", "cx.create": "Create club", "cx.createOwn": "Start your own", "cx.mine": "My clubs", "cx.introH": "Join as many clubs as you like", "cx.introP": "Study with people who share your goal, like an exam prep class. You can be on one team, but in up to 10 clubs.", "cx.codeTileP": "The 6-character code from a friend", "cx.createP": "Anyone can start one. Just name it.", "cx.hot": "Popular clubs", "cx.nClubs": "{n} clubs", "cx.hint": "Clubs aren't in the global ranking. Members compare their own hours inside the club.", "cx.myRankS": "in club", "cx.myRank": "My rank", "cx.kind": "Club", "cx.noteH": "About", "cx.roomIn": "Join the club room ({n} inside)", "cx.room": "Open the club room", "cx.full": "This club is full ({n} people)", "cx.tooMany": "You can join up to {n} clubs", "cx.joinN": "Join “{n}”", "cx.joinP": "You'll show up in the club ranking. You can leave anytime.", "cx.rankH": "This week in the club", "cx.edit": "Edit club", "cx.leave": "Leave club", "cx.leaveQ": "Leave “{n}”?", "cx.namePh0": "Your club name", "cx.nameph": "e.g. Exam Prep Class", "cx.nameH": "Club name", "cx.notePh": "e.g. Two rounds a day until the exam!", "cx.createHint": "Anyone with the code or link can join.", "cx.made": "“{n}” is ready! Share the code with friends.", "cx.notFound": "Couldn't find that club", "cx.codeH": "Enter club code", "cx.codeP": "6 letters or digits from a friend", "cx.code": "Club code", "cx.inviteText": "Join my study club “{n}”! Club code {c}:"} });
   K.addStrings({ zh: {"tx.min": "{n} 分鐘", "tx.hr": "{n} 小時", "tx.simNote": "這是只有你看得到的練習團隊，隊友是練習夥伴。", "tx.cnt": "{n} 人", "tx.modeOpen": "公開加入", "tx.modeReview": "需要審核", "tx.invite": "邀請隊友", "tx.settings": "團隊設定", "tx.menu": "團隊資訊", "tx.goalH": "本週團隊目標", "tx.goalDone": "本週達標！", "tx.goalDoneP": "大家辛苦了，再讀就是超前進度。", "tx.goalLeft": "還差 {h} 小時 · 剩 {d} 天", "tx.perDay": "每人每天約 {v}", "tx.mine": "你貢獻了 {h} 小時（{p}%）", "tx.rank": "全球第 {n} 名", "tx.streak": "連續 {n} 週達標", "tx.code": "團隊代碼", "tx.roomH": "團隊讀書房", "tx.roomIn": "{n} 在裡面", "tx.roomEmpty": "還沒有人，你先進去等大家", "tx.roomBack": "回到團隊讀書房", "tx.room2": "第一間滿了，開第 2 間", "tx.roomGo": "進去一起讀", "tx.roomStart": "開團隊讀書房", "tx.rallied": "已經揪了", "tx.rally": "揪大家", "tx.lonelyH": "團隊只有你一個人", "tx.lonelyP": "邀朋友進來，一起衝每週目標、一起進團隊讀書房。", "tx.inviteF": "邀請朋友", "tx.nOn": "{n} 位隊友", "tx.noneOn": "現在沒人在線上", "tx.brk": "休息", "tx.inviteS": "邀請", "tx.reqH": "加入申請", "tx.reqN": "{n} 個", "tx.reqHow": "本週讀了 {h} 小時 · {t}申請", "tx.tabMem": "成員 {n}", "tx.tabRank": "隊內排行", "tx.tabFeed": "動態", "tx.grpBusy": "專注中", "tx.grpFree": "在線上", "tx.grpOff": "離線", "tx.cap": "隊長", "tx.friend": "好友", "tx.you": "你", "tx.kick": "請離", "tx.myTot": "加入後累積 {h} 小時", "tx.wkH": "本週小時", "tx.swipe": "往左滑可以幫隊友打氣", "tx.swipeCap": "往左滑可以打氣，或把人請出團隊", "tx.inRoom": "在團隊讀書房", "tx.freeInRoom": "休息中 · 在團隊讀書房", "tx.freeOn": "在線上", "tx.lbWeek": "本週", "tx.lbAll": "加入後累積", "tx.share": "佔 {p}%", "tx.rankMe": "你在隊內第 {n} 名", "tx.rankAlone": "邀隊友進來就能比了", "tx.lbWeekP": "每週一重新開始算。", "tx.lbAllP": "從加入團隊那天開始算，退出就歸零。", "tx.yours": "你的團隊", "tx.people": "{n} 人", "tx.fullS": "（已滿）", "tx.reading": "{n} 人專注中", "tx.perP": "每人平均", "tx.total": "累積", "tx.week": "本週", "tx.bdAll": "累積", "tx.bdAvg": "每人平均", "tx.bdAvgP": "本週時數除以人數，小團隊也有機會拿第一。", "tx.bdAllP": "全隊加入後累積的讀書小時，人越多累積越快。", "tx.search": "搜尋隊名或輸入代碼", "tx.create": "建立團隊", "tx.enterCode": "輸入代碼", "tx.createOwn": "自己建一個", "tx.applied": "已申請加入「{n}」", "tx.appliedP": "等隊長同意，同意後會自動加入", "tx.enterCodeP": "朋友給你的 5 碼代碼", "tx.createP": "取名、選隊徽，拿代碼找人", "tx.friendTeams": "好友的團隊", "tx.nTeams": "{n} 隊", "tx.friendsInN": "{n} 等 {k} 位好友在這隊", "tx.friendsIn": "{n} 在這隊", "tx.look": "看看", "tx.boardH": "全球團隊排行", "tx.simH": "先試試看？", "tx.simP": "跟練習夥伴組一隊，看看團隊怎麼運作。只存在你的手機上。", "tx.simGo": "練習團隊", "tx.sitBy": "進去坐 {n} 旁邊", "tx.callTo": "揪 {n} 一起讀", "tx.chat": "聊天", "tx.joinedOn": "{d} 加入", "tx.rankIn": "隊內排名", "tx.forTeam": "為團隊累積", "tx.myShare": "你這週貢獻了全隊 {p}% 的時數", "tx.giveCap": "把隊長交給 {n}", "tx.kickH": "請離團隊", "tx.blockP": "封鎖後不會再看到他的動態和打氣。", "tx.cheerH": "幫 {n} 打氣", "tx.cheerOwn": "或自己寫一句…", "tx.cheerSend": "送出打氣", "tx.cheerP": "打氣會出現在團隊動態裡。", "tx.notFound": "找不到這個團隊", "tx.goalPct": "目標 {g} 小時", "tx.noteH": "隊長的話", "tx.memFaces": "成員", "tx.thisYours": "這是你的團隊。", "tx.inOther": "你已經在「{n}」", "tx.oneTeam": "一個人一次只能加入一個團隊，要換隊請先退出目前的團隊。", "tx.applying": "已申請，點這裡取消", "tx.applyP": "這隊需要隊長同意，送出申請後會通知你。", "tx.applySwap": "（會取消「{n}」的申請）", "tx.joinN": "加入「{n}」", "tx.joinP": "加入後，你本週讀的時數會算進團隊目標。", "tx.codeH": "輸入團隊代碼", "tx.codeP": "朋友給你的 5 個英數字", "tx.codeNote": "大小寫都可以", "tx.codeMore": "還差 {n} 碼", "tx.found": "找到了！", "tx.madeH": "「{n}」建立好了！", "tx.madeP": "把代碼傳給朋友，他們輸入就能加入。", "tx.copy": "複製代碼", "tx.invFriends": "直接邀請好友 · 還能加 {n} 人", "tx.inTeamX": "已在「{n}」", "tx.noTeam": "還沒有團隊", "tx.invited": "已邀請", "tx.invHintR": "這隊需要審核：朋友申請後，你同意了才會加入。", "tx.invHint": "朋友打開連結或輸入代碼就能直接加入。", "tx.done": "完成", "tx.nameH": "隊名", "tx.nameNote": "最多 20 個字", "tx.emH": "隊徽", "tx.colH": "底色", "tx.namePh0": "你的隊名", "tx.goalIs": "每週 {g} 小時", "tx.goalNoteN": "{n} 個人的話，每人每週約 {w}，每天約 {d}。", "tx.goalNote1": "現在只有你：每天約 {d}。隊友加入後每人負擔會變少。", "tx.modeOpenH": "公開加入", "tx.modeOpenP": "有代碼或連結就能直接加入", "tx.modeReviewH": "需要審核", "tx.modeReviewP": "申請後要隊長同意才能加入", "tx.goalSet": "每週目標", "tx.create2H": "怎麼加入、每週目標", "tx.prev": "上一步", "tx.next": "下一步", "tx.notifH": "通知", "tx.nRally": "有人揪大家讀書時通知我", "tx.nReq": "有人申請加入時通知我", "tx.nCheer": "收到打氣時通知我", "tx.copyS": "複製", "tx.noteSet": "隊長的話（會釘在動態最上面）", "tx.notePh": "例如：期末考前每天至少一輪！", "tx.heirH": "先選新隊長", "tx.heirP": "你退出後，團隊交給誰帶？", "tx.suggest": "推薦", "tx.heirRow": "本週 {h} 小時", "tx.leaveLose": "退出後，你為團隊累積的 {h} 小時會從團隊時數扣掉。", "tx.handLeave": "交接並退出", "tx.leaveH": "要退出「{n}」嗎？", "tx.leaveP": "你為團隊累積的 {t} 小時（本週 {w} 小時）會從團隊時數扣掉。之後可以再加入。", "tx.leaveLast": "你是最後一個人，退出後團隊會解散，排行上也會消失。", "tx.leftHeir": "已退出「{n}」，隊長交給 {h}", "tx.left": "已退出「{n}」", "tx.appliedT": "申請送出了", "tx.joinedP": "你本週的 {h} 小時已經算進團隊目標", "tx.nameEmpty": "隊名不能空白", "tx.saved": "設定已更新", "tx.savedP": "隊友會看到新的設定", "tx.kickQ": "要請 {n} 離開團隊嗎？", "tx.kickP": "他為團隊累積的 {t} 小時（本週 {w} 小時）會從團隊時數扣掉。他之後可以再申請加入。", "tx.kicked": "已請 {n} 離開團隊", "tx.capQ": "把隊長交給 {n}？", "tx.capOk": "交給他", "tx.capP": "{n} 會變成隊長，可以審核申請、改設定。你會變成一般成員。", "tx.newCap": "{n} 是新隊長了", "tx.newCapP": "動態裡會通知大家", "tx.copied": "已複製代碼 {c}", "tx.invMsg": "來加入我的讀書團隊「{n}」！代碼 {c}", "tx.invitedT": "已邀請 {n}", "tx.calledT": "已揪 {n}", "tx.calledP": "他會收到通知，看到就會進來", "tx.rallyAlone": "邀隊友進來才能揪人", "tx.rallyWait": "剛剛揪過了，10 分鐘後可以再揪", "tx.rallySent": "已通知 {n} 位在線上的隊友", "tx.rallySentP": "先進團隊讀書房等大家吧", "tx.unapplied": "已取消「{n}」的申請", "tx.rejectedP": "可以試試別的團隊，或自己建一個", "tx.removedYou": "你已經不在「{n}」了", "tx.newReq": "{n} 想加入團隊", "tx.newReqP": "點這裡看看", "tx.calledYou": "{n} 揪你一起讀書", "tx.rallyGot": "{n} 揪大家一起讀書", "tx.rallyGo": "點這裡進團隊讀書房", "tx.cheerYou": "{n} 幫你打氣", "tx.cheerAll": "{n} 幫大家打氣", "tx.youCap": "你是新隊長了", "tx.youCapP": "可以審核申請、改團隊設定", "tx.fRound": "讀完一輪 🍅", "tx.fRoundN": "連續讀完 {n} 輪 🍅", "tx.fCheerTo": "幫 {n} 打氣", "tx.fCheer": "幫大家打氣", "tx.fJoin": "加入了團隊，歡迎！", "tx.fGoal": "🎉 本週達成 {g} 小時目標！", "tx.fRallyTo": "揪 {n} 一起讀", "tx.fRally": "揪大家一起讀", "tx.fCreate": "建立了團隊", "tx.fCap": "成為新隊長", "tx.fRoundSub": "{m} 分鐘 · 本週累積 {h} 小時", "tx.react": "按讚", "tx.postPh": "跟隊友說點什麼…", "tx.quick": "🔥 大家加油|🍅 一起再一輪|☕ 休息一下喝水|🎉 快達標了|🌙 晚安，明天見", "tx.noteBy": "隊長 {n} 的話", "tx.noteEmpty": "寫一句話釘在這裡，大家都看得到", "tx.feedEmpty": "還沒有動態。讀完一輪就會出現在這裡。", "tx.feedHint": "只會留下最近 30 則。", "tx.approved": "{n} 加入了團隊", "tx.declined": "已婉拒 {n}", "tx.invB": "🏆 邀你加入「{n}」", "tx.nameLeft": "還可以打 {n} 個字", "tx.em.tomato": "番茄鐘", "tx.em.cat": "小貓", "tx.em.books": "書本", "tx.em.coffee": "咖啡", "tx.em.fire": "爐火", "tx.em.sprout": "小芽盆栽", "tx.em.moon": "月亮", "tx.em.owl": "貓頭鷹", "tx.em.panda": "熊貓", "tx.em.poodle": "貴賓狗", "tx.em.shiba": "柴犬", "tx.em.bunny": "兔子", "tx.em.penguin": "企鵝", "tx.em.fox": "小狐狸", "tx.em.otter": "水獺", "tx.em.hamster": "倉鼠", "tx.em.dino": "小恐龍", "tx.em.bear": "小熊", "tx.em.rocket": "小火箭", "tx.em.onigiri": "飯糰", "tx.em.matcha": "抹茶"}, en: {"tx.min": "{n} min", "tx.hr": "{n} h", "tx.simNote": "A practice team only you can see. Your teammates are practice buddies.", "tx.cnt": "{n} people", "tx.modeOpen": "Open to join", "tx.modeReview": "Approval needed", "tx.invite": "Invite teammates", "tx.settings": "Team settings", "tx.menu": "Team info", "tx.goalH": "This week's team goal", "tx.goalDone": "Goal reached this week!", "tx.goalDoneP": " Great work, everyone. Anything more puts you ahead.", "tx.goalLeft": "{h} h to go · {d} days left", "tx.perDay": "about {v} per person per day", "tx.mine": "You added {h} h ({p}%)", "tx.rank": "#{n} worldwide", "tx.streak": "{n}-week goal streak", "tx.code": "Team code", "tx.roomH": "Team study room", "tx.roomIn": "{n} inside", "tx.roomEmpty": "Nobody yet. Go in first and wait for the others.", "tx.roomBack": "Back to the team room", "tx.room2": "Room 1 is full, open room 2", "tx.roomGo": "Go in and study together", "tx.roomStart": "Open the team room", "tx.rallied": "Called", "tx.rally": "Call everyone", "tx.lonelyH": "It's just you so far", "tx.lonelyP": "Invite friends to chase the weekly goal and study in the team room together.", "tx.inviteF": "Invite friends", "tx.nOn": "{n} teammates", "tx.noneOn": "Nobody's online right now", "tx.brk": "Break", "tx.inviteS": "Invite", "tx.reqH": "Join requests", "tx.reqN": "{n}", "tx.reqHow": "{h} h this week · asked {t}", "tx.tabMem": "Members {n}", "tx.tabRank": "Team ranking", "tx.tabFeed": "Activity", "tx.grpBusy": "Focusing", "tx.grpFree": "Online", "tx.grpOff": "Offline", "tx.cap": "Captain", "tx.friend": "Friend", "tx.you": "You", "tx.kick": "Remove", "tx.myTot": "{h} h since joining", "tx.wkH": "h this week", "tx.swipe": "Swipe left to cheer a teammate", "tx.swipeCap": "Swipe left to cheer, or remove someone from the team", "tx.inRoom": "In the team room", "tx.freeInRoom": "On a break · in the team room", "tx.freeOn": "Online", "tx.lbWeek": "This week", "tx.lbAll": "Since joining", "tx.share": "{p}%", "tx.rankMe": "You're #{n} on the team", "tx.rankAlone": "Invite teammates to compare", "tx.lbWeekP": "Resets every Monday.", "tx.lbAllP": "Counts from the day you joined. Resets if you leave.", "tx.yours": "Your team", "tx.people": "{n} people", "tx.fullS": " (full)", "tx.reading": "{n} focusing", "tx.perP": "per person", "tx.total": "total", "tx.week": "this week", "tx.bdAll": "Total", "tx.bdAvg": "Per person", "tx.bdAvgP": "This week's hours divided by team size, so small teams can win too.", "tx.bdAllP": "Hours the whole team studied since joining. More teammates, faster hours.", "tx.search": "Search teams or enter a code", "tx.create": "Create team", "tx.enterCode": "Enter code", "tx.createOwn": "Start your own", "tx.applied": "Asked to join “{n}”", "tx.appliedP": "Waiting for the captain. You'll join automatically once approved.", "tx.enterCodeP": "The 5-character code from a friend", "tx.createP": "Name it, pick an emblem, share the code", "tx.friendTeams": "Friends' teams", "tx.nTeams": "{n} teams", "tx.friendsInN": "{n} and {k} friends are here", "tx.friendsIn": "{n} is on this team", "tx.look": "View", "tx.boardH": "Global team ranking", "tx.simH": "Want to try it first?", "tx.simP": "Team up with practice buddies to see how teams work. Kept only on your phone.", "tx.simGo": "Practice team", "tx.sitBy": "Go sit next to {n}", "tx.callTo": "Ask {n} to study", "tx.chat": "Chat", "tx.joinedOn": "joined {d}", "tx.rankIn": "Team rank", "tx.forTeam": "h for the team", "tx.myShare": "You did {p}% of the team's hours this week", "tx.giveCap": "Make {n} captain", "tx.kickH": "Remove from team", "tx.blockP": "You won't see their posts or cheers anymore.", "tx.cheerH": "Cheer on {n}", "tx.cheerOwn": "Or write your own…", "tx.cheerSend": "Send cheer", "tx.cheerP": "Cheers show up in the team activity.", "tx.notFound": "Couldn't find that team", "tx.goalPct": "of {g} h goal", "tx.noteH": "From the captain", "tx.memFaces": "Members", "tx.thisYours": "This is your team.", "tx.inOther": "You're already in “{n}”", "tx.oneTeam": "You can be on one team at a time. Leave your current team to switch.", "tx.applying": "Requested. Tap to cancel", "tx.applyP": "The captain needs to approve. We'll let you know.", "tx.applySwap": " (cancels your request to “{n}”)", "tx.joinN": "Join “{n}”", "tx.joinP": "Your hours this week will count toward the team goal.", "tx.codeH": "Enter team code", "tx.codeP": "5 letters or digits from a friend", "tx.codeNote": "Upper or lower case is fine", "tx.codeMore": "{n} more", "tx.found": "Found it!", "tx.madeH": "“{n}” is ready!", "tx.madeP": "Send the code to friends so they can join.", "tx.copy": "Copy code", "tx.invFriends": "Invite friends directly · {n} spots left", "tx.inTeamX": "In “{n}”", "tx.noTeam": "No team yet", "tx.invited": "Invited", "tx.invHintR": "Approval is on: friends ask to join and you approve them.", "tx.invHint": "Friends join right away by opening the link or entering the code.", "tx.done": "Done", "tx.nameH": "Team name", "tx.nameNote": "Up to 20 characters", "tx.emH": "Emblem", "tx.colH": "Color", "tx.namePh0": "Your team name", "tx.goalIs": "{g} h a week", "tx.goalNoteN": "With {n} people, that's about {w} each per week, {d} a day.", "tx.goalNote1": "It's just you now: about {d} a day. It gets lighter as teammates join.", "tx.modeOpenH": "Open to join", "tx.modeOpenP": "Anyone with the code or link can join", "tx.modeReviewH": "Approval needed", "tx.modeReviewP": "The captain approves each request", "tx.goalSet": "Weekly goal", "tx.create2H": "Joining and weekly goal", "tx.prev": "Back", "tx.next": "Next", "tx.notifH": "Notifications", "tx.nRally": "When someone calls everyone to study", "tx.nReq": "When someone asks to join", "tx.nCheer": "When I get a cheer", "tx.copyS": "Copy", "tx.noteSet": "Captain's note (pinned to the top of the activity)", "tx.notePh": "e.g. At least one round a day until finals!", "tx.heirH": "Choose a new captain", "tx.heirP": "Who will lead the team after you leave?", "tx.suggest": "Suggested", "tx.heirRow": "{h} h this week", "tx.leaveLose": "When you leave, the {h} h you added comes off the team total.", "tx.handLeave": "Hand over and leave", "tx.leaveH": "Leave “{n}”?", "tx.leaveP": "The {t} h you added ({w} h this week) comes off the team total. You can join again later.", "tx.leaveLast": "You're the last one. The team will close and drop off the ranking.", "tx.leftHeir": "Left “{n}”. {h} is captain now.", "tx.left": "Left “{n}”", "tx.appliedT": "Request sent", "tx.joinedP": "Your {h} h this week now counts toward the team goal", "tx.nameEmpty": "The name can't be empty", "tx.saved": "Settings updated", "tx.savedP": "Teammates will see the new settings", "tx.kickQ": "Remove {n} from the team?", "tx.kickP": "The {t} h they added ({w} h this week) comes off the team total. They can ask to join again later.", "tx.kicked": "Removed {n} from the team", "tx.capQ": "Make {n} captain?", "tx.capOk": "Hand over", "tx.capP": "{n} becomes captain and can approve requests and change settings. You'll be a regular member.", "tx.newCap": "{n} is the new captain", "tx.newCapP": "Everyone will see it in the activity", "tx.copied": "Copied code {c}", "tx.invMsg": "Join my study team “{n}”! Code {c}", "tx.invitedT": "Invited {n}", "tx.calledT": "Called {n}", "tx.calledP": "They'll get a notification", "tx.rallyAlone": "Invite teammates first", "tx.rallyWait": "You just called everyone. Try again in 10 minutes.", "tx.rallySent": "Told {n} online teammates", "tx.rallySentP": "Head into the team room and wait for them", "tx.unapplied": "Cancelled your request to “{n}”", "tx.rejectedP": "Try another team, or start your own", "tx.removedYou": "You're no longer in “{n}”", "tx.newReq": "{n} wants to join", "tx.newReqP": "Tap to review", "tx.calledYou": "{n} asked you to study", "tx.rallyGot": "{n} is calling everyone to study", "tx.rallyGo": "Tap to go to the team room", "tx.cheerYou": "{n} cheered you on", "tx.cheerAll": "{n} cheered everyone on", "tx.youCap": "You're the new captain", "tx.youCapP": "You can approve requests and change team settings", "tx.fRound": "finished a round 🍅", "tx.fRoundN": "finished {n} rounds in a row 🍅", "tx.fCheerTo": "cheered on {n}", "tx.fCheer": "cheered everyone on", "tx.fJoin": "joined the team. Welcome!", "tx.fGoal": "🎉 This week's {g} h goal is done!", "tx.fRallyTo": "asked {n} to study", "tx.fRally": "called everyone to study", "tx.fCreate": "created the team", "tx.fCap": "is the new captain", "tx.fRoundSub": "{m} min · {h} h this week", "tx.react": "Like", "tx.postPh": "Say something to the team…", "tx.quick": "🔥 Let's go, team|🍅 One more round together|☕ Break time, drink water|🎉 Almost at the goal|🌙 Good night, see you tomorrow", "tx.noteBy": "Note from captain {n}", "tx.noteEmpty": "Pin a note here for everyone to see", "tx.feedEmpty": "No activity yet. Finished rounds show up here.", "tx.feedHint": "Only the latest 30 posts are kept.", "tx.approved": "{n} joined the team", "tx.declined": "Declined {n}", "tx.invB": "🏆 Join “{n}”", "tx.nameLeft": "{n} characters left", "tx.em.tomato": "Tomato clock", "tx.em.cat": "Kitten", "tx.em.books": "Books", "tx.em.coffee": "Coffee", "tx.em.fire": "Campfire", "tx.em.sprout": "Sprout", "tx.em.moon": "Moon", "tx.em.owl": "Owl", "tx.em.panda": "Panda", "tx.em.poodle": "Poodle", "tx.em.shiba": "Shiba", "tx.em.bunny": "Bunny", "tx.em.penguin": "Penguin", "tx.em.fox": "Fox", "tx.em.otter": "Otter", "tx.em.hamster": "Hamster", "tx.em.dino": "Dino", "tx.em.bear": "Bear", "tx.em.rocket": "Rocket", "tx.em.onigiri": "Onigiri", "tx.em.matcha": "Matcha"} });
   /* ===== 好友頁（2026-12 改版）：在線橫排、邀請卡、列表／排行／打氣、個人頁、全螢幕聊天 ===== */
   data.blocked = data.blocked || {}; data.muted = data.muted || {}; data.met = data.met || {};
@@ -3802,13 +3811,16 @@
      一人一隊。每週全隊一起衝目標、團隊讀書房、成員／隊內排行／動態、全球排行。
      隊徽是 Blender 算的軟膠公仔圖：team/em-<圖案>.webp 疊在 team/tile-<顏色>.webp 上面 */
   var TX_EM = (window.KaidaNet && window.KaidaNet.TEAM_EM) || ["tomato", "cat", "books", "coffee", "fire", "sprout", "moon", "owl", "panda", "poodle", "shiba", "bunny", "penguin", "fox", "otter", "hamster", "dino", "bear", "rocket", "onigiri", "matcha"];
-  var TX_PICK = ["tomato", "panda", "poodle", "shiba", "cat", "bunny", "fox", "bear", "hamster", "otter", "penguin", "owl", "dino", "books", "sprout", "coffee", "matcha", "onigiri", "fire", "moon", "rocket"].filter(function (e) { return TX_EM.indexOf(e) >= 0; });
+  // 動物隊徽給團隊，其他給社團
+  var TX_ANI = ["panda", "poodle", "shiba", "cat", "bunny", "fox", "bear", "hamster", "otter", "penguin", "owl", "dino"].filter(function (e) { return TX_EM.indexOf(e) >= 0; });
+  var TX_OBJ = ["tomato", "books", "sprout", "coffee", "matcha", "onigiri", "fire", "moon", "rocket"].filter(function (e) { return TX_EM.indexOf(e) >= 0; });
+  var TX_PICK = TX_ANI;
   var TX_GOALS = [10, 20, 40, 60, 80, 100], TX_RMAX = (window.KaidaNet && window.KaidaNet.MAX) || 6;
   var TX_COL = ["#e2ab45", "#3d8c8f", "#3d4c78", "#6fa6cf", "#6a5aa8", "#e0805e", "#5a9a72", "#d97a8f"];
   function txC(tm) { return ' style="--c:' + TX_COL[txColOf(tm)] + '"'; }
-  var tx = { tab: "mem", lb: "week", bd: "week", q: "", draft: "", ed: null, heir: null, cheerTo: null, pick: 0, fn: null, pct: null, wait: null, lk: {}, sim: [], simRe: {}, codeT: 0 };
+  var tx = { view: "team", tab: "mem", lb: "week", bd: "avg", q: "", draft: "", ed: null, heir: null, cheerTo: null, pick: 0, fn: null, pct: null, wait: null, lk: {}, sim: [], simRe: {}, codeT: 0 };
   function txHash(s) { var h = 7; s = String(s || ""); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
-  function txEmOf(tm) { return TX_EM.indexOf(tm.e) >= 0 ? tm.e : TX_EM[txHash(tm.id) % 8]; }
+  function txEmOf(tm) { return TX_EM.indexOf(tm.e) >= 0 ? tm.e : TX_ANI[txHash(tm.id) % TX_ANI.length]; }
   function txColOf(tm) { return tm.c >= 0 && tm.c < 8 ? tm.c : txHash(tm.id + "c") % 8; }
   function txEm(tm, size) { return '<span class="tx-em" style="--s:' + size + 'px;background-image:url(team/em-' + txEmOf(tm) + '.webp?v=' + FX_V + '),url(team/tile-' + txColOf(tm) + '.webp?v=' + FX_V + ')" aria-hidden="true"></span>'; }
   function txH(min) { return (Math.round(min / 6) / 10).toFixed(1); }
@@ -3882,7 +3894,7 @@
   function txScore(r, mode) { return mode === "all" ? r.tot : mode === "avg" ? r.wk / Math.max(1, r.n) : r.wk; }
   function txRanked(mode) { return txRows().sort(function (a, b) { return txScore(b, mode) - txScore(a, mode) || b.n - a.n; }); }
   function boardRows() { return txRanked("all"); }
-  function txRankOf(id) { var r = txRanked("week"); for (var i = 0; i < r.length; i++) if (r[i].id === id) return i + 1; return 0; }
+  function txRankOf(id) { var r = txRanked("avg"); for (var i = 0; i < r.length; i++) if (r[i].id === id) return i + 1; return 0; }
   function txStText(m) {
     if (m.st === "busy") return (m.left ? t("fx.stBusyT", { m: Math.ceil(m.left / 60000) }) : t("fx.stBusy")) + (m.r ? " · " + t("tx.inRoom") : "");
     if (m.st === "free") return m.r ? t("tx.freeInRoom") : t("tx.freeOn");
@@ -4047,7 +4059,7 @@
   }
   function txBoard() {
     var rows = txRanked(tx.bd);
-    var h = '<div class="fx-lbt">' + [["week", "tx.lbWeek"], ["all", "tx.bdAll"], ["avg", "tx.bdAvg"]].map(function (x) { return '<button type="button" data-txbd="' + x[0] + '" aria-pressed="' + (tx.bd === x[0]) + '">' + K.esc(t(x[1])) + '</button>'; }).join("") + '</div>';
+    var h = '<div class="fx-lbt">' + [["avg", "tx.bdAvg"], ["week", "tx.lbWeek"], ["all", "tx.bdAll"]].map(function (x) { return '<button type="button" data-txbd="' + x[0] + '" aria-pressed="' + (tx.bd === x[0]) + '">' + K.esc(t(x[1])) + '</button>'; }).join("") + '</div>';
     h += txPodium(rows.slice(0, 3), function (x) { return txH(txScore(x, tx.bd)) + "h"; }, function (x) { return data.team && x.id === data.team.id; }, function (x) { return 'data-txteam="' + K.esc(x.id) + '"'; }, function (x, s) { return txEm(x, s); });
     if (rows.length > 3) h += '<div class="fx-list">' + rows.slice(3, 40).map(function (r, i) { return txTr(r, i + 4); }).join("") + '</div>';
     return h + '<p class="fx-hint">' + K.esc(t(tx.bd === "avg" ? "tx.bdAvgP" : tx.bd === "all" ? "tx.bdAllP" : "tx.lbWeekP")) + '</p>';
@@ -4084,14 +4096,14 @@
   function renderTeam() {
     var el = document.getElementById("view-team"); if (!el) return;
     if (data.team && !data.team.sim && teams) { var cur = teams.teams[data.team.id]; if (cur && cur.name && cur.name !== data.team.name) { data.team.name = cur.name; persist(); } }
-    var keep = document.activeElement && document.activeElement.id === "tx-q", liveX = (el.querySelector(".fx-live") || {}).scrollLeft || 0;
-    el.innerHTML = data.team ? txHome(txCur()) : txDiscover();
+    var keepId = document.activeElement && (document.activeElement.id === "tx-q" || document.activeElement.id === "cx-q") ? document.activeElement.id : "", keep = !!keepId, liveX = (el.querySelector(".fx-live") || {}).scrollLeft || 0;
+    el.innerHTML = txSeg() + (tx.view === "club" ? cxPage() : data.team ? txHome(txCur()) : txDiscover());
     var lv = el.querySelector(".fx-live"); if (lv) lv.scrollLeft = liveX;
-    if (keep) { var q = document.getElementById("tx-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    if (keep) { var q = document.getElementById(keepId); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     fxSwipe(el);
     var bars = el.querySelectorAll(".tx-gbar i[data-to]");
     if (bars.length) requestAnimationFrame(function () { requestAnimationFrame(function () { bars.forEach(function (b) { b.style.width = b.dataset.to + "%"; }); }); });
-    if (data.team && tx.tab === "feed") txSeen();
+    if (data.team && tx.tab === "feed" && tx.view !== "club") txSeen();
   }
   function txRenderSoon() {
     clearTimeout(tx.rt);
@@ -4201,7 +4213,7 @@
   function txPickers(o, withPreview) {
     return (withPreview ? txPrev(o) : "") +
       '<div class="fx-lbl">' + K.esc(t("tx.nameH")) + '</div><div class="fx-field"><input id="tx-en" class="tx-txt" maxlength="20" placeholder="' + K.esc(t("tm.nameph")) + '" value="' + K.esc(o.n) + '" autocomplete="off"></div><div class="fx-note" id="tx-ennote">' + K.esc(t("tx.nameNote")) + '</div>' +
-      '<div class="fx-lbl">' + K.esc(t("tx.emH")) + '</div><div class="tx-empick">' + TX_PICK.map(function (e) { return '<button type="button" data-txpe="' + e + '" aria-pressed="' + (o.e === e) + '" aria-label="' + K.esc(t("tx.em." + e)) + '">' + txEm({ id: "", e: e, c: o.c }, 64) + '</button>'; }).join("") + '</div>' +
+      '<div class="fx-lbl">' + K.esc(t("tx.emH")) + '</div><div class="tx-empick">' + (o.club ? TX_OBJ : TX_PICK).map(function (e) { return '<button type="button" data-txpe="' + e + '" aria-pressed="' + (o.e === e) + '" aria-label="' + K.esc(t("tx.em." + e)) + '">' + txEm({ id: "", e: e, c: o.c }, 64) + '</button>'; }).join("") + '</div>' +
       '<div class="fx-lbl">' + K.esc(t("tx.colH")) + '</div><div class="tx-cpick">' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (c) { return '<button type="button" data-txpc="' + c + '" aria-pressed="' + (o.c === c) + '" style="background-image:url(team/tile-' + c + '.webp?v=' + FX_V + ')" aria-label="' + K.esc(t("tx.colH")) + ' ' + (c + 1) + '"></button>'; }).join("") + '</div>';
   }
   function txPrev(o) { return '<div class="tx-cprev" id="tx-cprev"' + txC({ id: "", c: o.c }) + '>' + txEm({ id: "", e: o.e, c: o.c }, 72) + '<div><b id="tx-cpn" class="' + (o.n ? "" : "ph") + '">' + K.esc(o.n || t("tx.namePh0")) + '</b><span id="tx-cps">' + K.esc(txModeText(o.mode) + " · " + t("tx.goalIs", { g: o.goal })) + '</span></div></div>'; }
@@ -4213,7 +4225,7 @@
       '<div class="fx-note" id="tx-gnote">' + K.esc(txGoalNote(o.goal, n)) + '</div>';
   }
   function txCreateSheet(step) {
-    if (!tx.ed || tx.ed.kind !== "create") tx.ed = { kind: "create", n: "", e: "tomato", c: 6, mode: "open", goal: 20 };
+    if (!tx.ed || tx.ed.kind !== "create") tx.ed = { kind: "create", n: "", e: "shiba", c: 6, mode: "open", goal: 20 };
     var o = tx.ed;
     if (step === 2) fxSheet("tx-create", '<h3 class="fx-h3">' + K.esc(t("tx.create2H")) + '</h3><div class="tx-steps"><i class="on"></i><i class="on"></i></div>' + txPrev(o) + txModeGoal(o, 1) +
       '<div class="fx-2" style="margin-top:18px"><button class="fx-btn soft" type="button" data-txstep="1">' + K.esc(t("tx.prev")) + '</button><button class="fx-btn tom" type="button" data-tx="docreate">' + K.esc(t("tx.create")) + '</button></div>');
@@ -4336,6 +4348,7 @@
       var m = res.meta;
       startSession("room", { focus: +m.focus || 25, brk: +m.brk || 5, test: !!m.test, theme: m.theme, host: m.host }, +m.origin || Date.now(), code);
       setTimeout(teamSync, 1500);
+      setTimeout(cxSync, 1500);
     });
   }
   function txKick(id) {
@@ -4485,6 +4498,264 @@
     setTimeout(function () { if (tx.wait === id) { tx.wait = null; K.toast(t("tm.notfound")); } }, 8000);
   }
 
+  /* ===== 社團（2026-12-30 加） =====
+     跟「團隊」分開：團隊一人只能加一個、最多 50 人、比全球團隊排行；
+     社團可以加好幾個（最多 CX_MAX 個）、誰都能建、一律公開加入，不進全球排行，只排社團裡的個人。
+     資料跟團隊同一套 net.js Teams，放在 club/ 底下，代碼 6 碼。隊徽只用物品（動物給團隊）。 */
+  var CX_MAX = 10, CLUB_MAX = 200;
+  var DEMO_CLUBS = [
+    { name: "國考衝刺班", en: "Civil Exam Sprint", n: 126, h: 18, e: "fire", c: 5, note: "一起撐到考試那天！" },
+    { name: "多益 900 衝刺", en: "TOEIC 900", n: 64, h: 9, e: "books", c: 1, note: "" },
+    { name: "早起讀書會", en: "Early Birds", n: 41, h: 12, e: "sprout", c: 6, note: "" },
+    { name: "深夜 K 書", en: "Late Night Study", n: 23, h: 7, e: "moon", c: 2, note: "" }
+  ];
+  var cx = { q: "", wait: null, codeT: 0 };
+  function cxEmOf(tm) { return TX_OBJ.indexOf(tm.e) >= 0 ? tm.e : TX_OBJ[txHash(tm.id) % TX_OBJ.length]; }
+  function cxEm(tm, size) { return txEm({ id: tm.id, e: cxEmOf(tm), c: tm.c }, size); }
+  function cxMy(id) { for (var i = 0; i < data.clubs.length; i++) if (data.clubs[i].id === id) return data.clubs[i]; return null; }
+  function cxRoomCode(id, n) { return txRoomCode("c" + id, n); }
+  function cxRoomNow(id) {
+    if (!session || session.kind !== "room") return 0;
+    for (var i = 1; i <= 9; i++) if (session.code === cxRoomCode(id, i)) return i;
+    return 0;
+  }
+  function cxMine(c) {
+    var w = myWeek(), f = myFocus(), p = f ? phaseAt("cur", Date.now(), roomOrigin()) : null, r = cxRoomNow(c.id);
+    return { n: data.me.name, fl: data.me.flag, w: weekKey(), m: w.m, tot: Math.max(0, myTotal() - (c.base || 0)), f: f, e: p ? p.end : 0, l: p ? p.len : 0, r: r, th: r ? session.theme || "" : "", lk: myLook(), at: c.at || 0 };
+  }
+  function cxMem(tm) {
+    var wk = weekKey(), now = Date.now(), mine = cxMy(tm.id), ids = Object.keys(tm.members || {});
+    if (mine && ids.indexOf(data.me.id) < 0) ids.push(data.me.id);
+    return ids.filter(function (id) { return txMe(id) ? !!mine : !fxBlocked(id); }).map(function (id) {
+      var m = txMe(id) ? Object.assign({}, tm.members[id] || {}, cxMine(mine), { ts: now }) : tm.members[id];
+      var on = now - (m.ts || 0) < 5 * 60000, busy = on && m.f && (!m.e || m.e > now);
+      if (m.lk && !txMe(id)) tx.lk[id] = m.lk;
+      return { id: id, n: m.n || "?", fl: m.fl || "", wk: m.w === wk ? m.m || 0 : 0, tot: m.tot || 0, st: busy ? "busy" : on ? "free" : "off", r: on ? m.r || 0 : 0, th: m.th || "" };
+    });
+  }
+  function cxRow(tm) {
+    var L = cxMem(tm);
+    return { id: tm.id, name: tm.name, n: L.length, wk: txSum(L, "wk"), on: L.filter(function (m) { return m.st === "busy"; }).length, e: cxEmOf(tm), c: tm.c, note: tm.note || "", owner: tm.owner, tm: tm, L: L };
+  }
+  function cxRows() {
+    var rows = [];
+    if (clubs) Object.keys(clubs.teams).forEach(function (id) { var tm = clubs.teams[id]; if (tm.name && !tm.gone) { var r = cxRow(tm); if (r.n) rows.push(r); } });
+    // 自己的社團資料還沒進來時先用存檔裡的名字
+    data.clubs.forEach(function (c) { if (!rows.some(function (r) { return r.id === c.id; })) rows.push(cxRow({ id: c.id, name: c.name, members: {}, e: c.e, c: c.c })); });
+    if (rows.length < 3) DEMO_CLUBS.forEach(function (d, i) {
+      rows.push({ id: "democ" + i, demo: true, name: K.nm(d.name, d.en), n: d.n, wk: d.h * 60 * d.n / 10, on: (d.n * 3 + Math.floor(Date.now() / 600000)) % Math.max(1, Math.ceil(d.n / 4)), e: d.e, c: d.c, note: d.note ? K.nm(d.note, "") : "" });
+    });
+    return rows;
+  }
+  function cxOf(id) { return cxRows().filter(function (r) { return r.id === id; })[0] || null; }
+  function cxMyRank(r) {
+    if (!r.L) return 0; var me = r.L.filter(function (m) { return txMe(m.id); })[0]; if (!me) return 0;
+    return 1 + r.L.filter(function (m) { return m.wk > me.wk; }).length;
+  }
+  function txSeg() {
+    return '<div class="fx-lbt tx-seg">' + [["team", "cx.segTeam"], ["club", "cx.segClub"]].map(function (x) { return '<button type="button" data-cxview="' + x[0] + '" aria-pressed="' + (tx.view === x[0]) + '">' + K.esc(t(x[1])) + '</button>'; }).join("") + '</div>';
+  }
+  function cxTr(r, mine) {
+    var rk = mine ? cxMyRank(r) : 0;
+    return '<div class="tx-tr' + (mine ? " mine" : "") + '" role="button" tabindex="0" data-cxclub="' + K.esc(r.id) + '">' + cxEm(r, 44) +
+      '<span class="fx-who"><b><span class="tx-n">' + K.esc(r.name) + '</span>' + (r.demo ? '<span class="tx-tag">' + K.esc(t("tm.demo")) + '</span>' : "") + '</b>' +
+      '<span class="fx-st">' + K.esc(t("tx.people", { n: r.n })) + (r.on ? ' · <i class="tx-odot"></i>' + K.esc(t("tx.reading", { n: r.on })) : "") + '</span></span>' +
+      (mine ? '<span class="tx-v">#' + (rk || "–") + '<small>' + K.esc(t("cx.myRankS")) + '</small></span>' : '<span class="tx-v">' + txH(r.wk) + 'h<small>' + K.esc(t("tx.week")) + '</small></span>') + '</div>';
+  }
+  function cxPage() {
+    var h = '<div class="fx-top"><label class="fx-search">' + FXI.search + '<input type="search" id="cx-q" placeholder="' + K.esc(t("cx.search")) + '" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + K.esc(cx.q) + '"></label>' +
+      '<button class="fx-ib tx-dark" type="button" data-cx="create" aria-label="' + K.esc(t("cx.create")) + '">' + FXI.plus + '</button></div>';
+    if (!clubs) h += '<div class="fx-empty">' + K.esc(t("tm.offline")) + '</div>';
+    var rows = cxRows();
+    if (cx.q) {
+      var q = cx.q.toLowerCase(), code = q.replace(/\s/g, ""), res = rows.filter(function (r) { return String(r.name).toLowerCase().indexOf(q) >= 0 || r.id === code; });
+      return h + '<div style="height:12px"></div>' + (res.length ? '<div class="fx-list">' + res.map(function (r) { return cxTr(r, !!cxMy(r.id)); }).join("") + '</div>' :
+        '<div class="fx-empty">' + K.esc(t("fx.empty", { q: cx.q })) + '<br><button class="fx-btn soft" type="button" data-cx="code">' + K.esc(t("tx.enterCode")) + '</button> <button class="fx-btn pri" type="button" data-cx="create">' + K.esc(t("cx.createOwn")) + '</button></div>');
+    }
+    var mine = data.clubs.map(function (c) { return rows.filter(function (r) { return r.id === c.id; })[0]; }).filter(Boolean);
+    h += '<div class="fx-sh"><h2>' + K.esc(t("cx.mine")) + '</h2><span>' + mine.length + ' / ' + CX_MAX + '</span></div>';
+    if (mine.length) h += '<div class="fx-list">' + mine.map(function (r) { return cxTr(r, true); }).join("") + '</div>';
+    else h += '<div class="tx-practice"><span class="fx-who"><b>' + K.esc(t("cx.introH")) + '</b><span>' + K.esc(t("cx.introP")) + '</span></span></div>';
+    h += '<div class="tx-tiles"><button class="tx-tile" type="button" data-cx="code"><span class="tx-ic">' + TXI.key + '</span><b>' + K.esc(t("tx.enterCode")) + '</b><span>' + K.esc(t("cx.codeTileP")) + '</span></button>' +
+      '<button class="tx-tile dark" type="button" data-cx="create"><span class="tx-ic">' + FXI.plus + '</span><b>' + K.esc(t("cx.create")) + '</b><span>' + K.esc(t("cx.createP")) + '</span></button></div>';
+    var hot = rows.filter(function (r) { return !cxMy(r.id); }).sort(function (a, b) { return b.n - a.n || b.wk - a.wk; }).slice(0, 20);
+    if (hot.length) h += '<div class="fx-sh"><h2>' + K.esc(t("cx.hot")) + '</h2><span>' + K.esc(t("cx.nClubs", { n: hot.length })) + '</span></div><div class="fx-list">' + hot.map(function (r) { return cxTr(r, false); }).join("") + '</div>';
+    return h + '<p class="fx-hint">' + K.esc(t("cx.hint")) + '</p>';
+  }
+  function cxRankHtml(r) {
+    var all = r.L.slice().sort(function (a, b) { return b.wk - a.wk; }).slice(0, 50), max = (all[0] || {}).wk || 1;
+    var h = txPodium(all.slice(0, 3), function (x) { return t("tx.hr", { n: txH(x.wk) }); }, function (x) { return txMe(x.id); }, function () { return ""; }, function (x, s) { return txAv(x.id, s, txMe(x.id) ? "" : x.st === "off" ? "" : x.st); });
+    if (all.length > 3) h += '<div class="fx-list">' + all.slice(3).map(function (x, i) {
+      return '<div class="fx-lbr' + (txMe(x.id) ? " me" : "") + '"><span class="fx-rk">' + (i + 4) + '</span>' + txAv(x.id, 40) + '<span class="fx-who">' + K.esc(x.n) + '<span class="fx-bar"><i style="width:' + Math.round(x.wk / max * 100) + '%"></i></span></span><span class="fx-v">' + txH(x.wk) + 'h</span></div>';
+    }).join("") + '</div>';
+    return h;
+  }
+  function cxSheet(id, soft) {
+    var r = cxOf(id);
+    if (!r) { if (!soft) K.toast(t("cx.notFound")); return; }
+    var mine = !!cxMy(id), full = r.n >= CLUB_MAX && !mine, rk = mine ? cxMyRank(r) : 0;
+    var h = '<div class="tx-thead">' + cxEm(r, 92) + '<div class="tx-tn">' + K.esc(r.name) + '</div><div class="tx-tm">' + K.esc(t("cx.kind") + " · " + t("tx.cnt", { n: r.n })) + (r.demo ? "" : ' · <span class="mono">' + K.esc(id.toUpperCase()) + '</span>') + '</div></div>' +
+      '<div class="fx-stats"><div><b>' + txH(r.wk) + '</b><span>' + K.esc(t("tx.wkH")) + '</span></div><div><b>' + r.on + '</b><span>' + K.esc(t("tm.studyingN")) + '</span></div><div><b>' + (rk ? "#" + rk : "–") + '</b><span>' + K.esc(t("cx.myRank")) + '</span></div></div>';
+    if (r.note) h += '<div class="tx-pin">📌<div><span class="tx-l">' + K.esc(t("cx.noteH")) + '</span><p>' + K.esc(r.note) + '</p></div></div>';
+    h += '<div style="margin-top:14px">';
+    if (r.demo) h += '<button class="fx-btn soft cta" type="button" disabled>' + K.esc(t("tm.demoNote")) + '</button>';
+    else if (mine) {
+      var ir = r.L.filter(function (m) { return m.r && m.st !== "off"; });
+      h += '<button class="fx-btn tom cta" type="button" data-cxroom="' + K.esc(id) + '">' + K.esc(cxRoomNow(id) ? t("tx.roomBack") : ir.length ? t("cx.roomIn", { n: ir.length }) : t("cx.room")) + '</button>' +
+        '<div class="fx-2" style="margin-top:10px"><button class="fx-btn soft" type="button" data-cxcopy="' + K.esc(id) + '">' + K.esc(t("tx.copy")) + '</button><button class="fx-btn pri" type="button" data-cxshare="' + K.esc(id) + '">' + K.esc(t("fx.share")) + '</button></div>';
+    }
+    else if (full) h += '<button class="fx-btn soft cta" type="button" disabled>' + K.esc(t("cx.full", { n: CLUB_MAX })) + '</button>';
+    else if (data.clubs.length >= CX_MAX) h += '<button class="fx-btn soft cta" type="button" disabled>' + K.esc(t("cx.tooMany", { n: CX_MAX })) + '</button>';
+    else h += '<button class="fx-btn tom cta" type="button" data-cxjoin="' + K.esc(id) + '">' + K.esc(t("cx.joinN", { n: r.name })) + '</button><p class="fx-hint">' + K.esc(t("cx.joinP")) + '</p>';
+    h += '</div>';
+    if (r.L && r.L.length) h += '<div class="fx-lbl">' + K.esc(t("cx.rankH")) + '</div>' + cxRankHtml(r) + '<p class="fx-hint">' + K.esc(t("tx.lbWeekP")) + '</p>';
+    if (mine) h += '<div class="fx-list" style="margin-top:16px">' + (r.owner === data.me.id ? '<button type="button" class="tx-srow" data-cxedit="' + K.esc(id) + '"><span>' + K.esc(t("cx.edit")) + '</span><span class="tx-val">›</span></button>' : "") + '<button type="button" class="tx-srow red" data-cxleave="' + K.esc(id) + '">' + K.esc(t("cx.leave")) + '</button></div>';
+    fxSheet("cx-club", h, id);
+  }
+  function cxPrev(o) { return '<div class="tx-cprev" id="tx-cprev"' + txC({ id: "", c: o.c }) + '>' + txEm({ id: "", e: o.e, c: o.c }, 72) + '<div><b id="tx-cpn" class="' + (o.n ? "" : "ph") + '">' + K.esc(o.n || t("cx.namePh0")) + '</b><span id="tx-cps">' + K.esc(t("cx.kind")) + '</span></div></div>'; }
+  function cxCreateSheet(editId) {
+    var tm = editId && clubs && clubs.teams[editId];
+    tx.ed = tm ? { kind: "cxset", club: true, id: editId, n: tm.name, e: cxEmOf(tm), c: txColOf(tm), note: tm.note || "" } : { kind: "cx", club: true, n: "", e: "books", c: 1, note: "" };
+    var o = tx.ed;
+    fxSheet("cx-create", '<h3 class="fx-h3">' + K.esc(t(tm ? "cx.edit" : "cx.create")) + '</h3>' + cxPrev(o) + txPickers(o, false).replace(K.esc(t("tm.nameph")), K.esc(t("cx.nameph"))).replace(K.esc(t("tx.nameH")), K.esc(t("cx.nameH"))) +
+      '<div class="fx-lbl">' + K.esc(t("cx.noteH")) + '</div><div class="fx-field"><textarea id="cx-enote" class="tx-txt" maxlength="60" rows="2" placeholder="' + K.esc(t("cx.notePh")) + '">' + K.esc(o.note) + '</textarea></div>' +
+      '<button class="fx-btn tom cta" style="margin-top:18px" type="button" data-cx="' + (tm ? "save" : "docreate") + '">' + K.esc(t(tm ? "f.save" : "cx.create")) + '</button>' + (tm ? "" : '<p class="fx-hint">' + K.esc(t("cx.createHint")) + '</p>'));
+  }
+  function cxInfo(tm) { return { name: tm.name, mode: "open", owner: tm.owner, e: cxEmOf(tm), c: txColOf(tm), g: 1, note: tm.note || "", out: [], born: tm.born }; }
+  function cxDoCreate(edit) {
+    var o = tx.ed; if (!o || !clubs) { K.toast(t("tm.offline")); return; }
+    var nn = ((document.getElementById("tx-en") || {}).value || "").trim().slice(0, 20), note = ((document.getElementById("cx-enote") || {}).value || "").trim().slice(0, 60);
+    if (!nn) { var en = document.getElementById("tx-ennote"); en.className = "fx-note bad"; en.textContent = t("tm.needName"); return; }
+    if (edit) {
+      var tm = clubs.teams[o.id]; if (!tm) return;
+      clubs.setInfo(o.id, Object.assign(cxInfo(tm), { name: nn, e: o.e, c: o.c, note: note }));
+      var mc = cxMy(o.id); if (mc) mc.name = nn; persist(); tx.ed = null; renderTeam(); cxSheet(o.id); K.toast(t("tx.saved")); return;
+    }
+    if (data.clubs.length >= CX_MAX) { K.toast(t("cx.tooMany", { n: CX_MAX })); return; }
+    var id = "", ch = "abcdefghjkmnpqrstuvwxyz23456789"; for (var i = 0; i < 6; i++) id += ch[Math.floor(Math.random() * ch.length)];
+    clubs.setInfo(id, { name: nn, mode: "open", owner: data.me.id, e: o.e, c: o.c, g: 1, note: note, out: [], born: Date.now() });
+    data.clubs.push({ id: id, name: nn, base: myTotal(), at: Date.now() }); tx.ed = null; persist(); cxSync();
+    renderTeam(); cxSheet(id); fxBuzz(); K.toast(t("cx.made", { n: nn }));
+  }
+  function cxJoin(id) {
+    var tm = clubs && clubs.teams[id]; if (!tm || !tm.name || cxMy(id)) return;
+    if (data.clubs.length >= CX_MAX) { K.toast(t("cx.tooMany", { n: CX_MAX })); return; }
+    if (cxMem(tm).length >= CLUB_MAX) { K.toast(t("cx.full", { n: CLUB_MAX })); return; }
+    data.clubs.push({ id: id, name: tm.name, base: myTotal(), at: Date.now() }); persist(); cxSync();
+    renderTeam(); cxSheet(id, true); K.toast(t("tm.joined", { n: tm.name }));
+  }
+  function cxLeave(id) {
+    var c = cxMy(id); if (!c || !confirm(t("cx.leaveQ", { n: c.name }))) return;
+    var tm = clubs && clubs.teams[id], L = tm ? cxMem(tm).filter(function (m) { return !txMe(m.id); }) : [];
+    if (clubs) {
+      clubs.quit(id, data.me.id);
+      if (tm && tm.name) {
+        if (!L.length) clubs.dissolve(id); // 最後一個人走了就收掉
+        else if (tm.owner === data.me.id) clubs.setInfo(id, Object.assign(cxInfo(tm), { owner: L.sort(function (a, b) { return b.wk - a.wk; })[0].id })); // 社長交給本週讀最多的人
+      }
+    }
+    data.clubs = data.clubs.filter(function (x) { return x.id !== id; }); persist();
+    fxCloseSheet(); renderTeam(); K.toast(t("tx.left", { n: c.name }));
+  }
+  function cxLink(id) { return (/^https?:$/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname) ? location.origin + location.pathname : WEB) + "#club=" + id; }
+  function cxRoom(id, n, step) {
+    var c = cxMy(id); if (!c) return;
+    if (busy || needName()) return;
+    if (!net || !window.mqtt) { K.toast(t("r.err.offline")); return; }
+    var tm = clubs && clubs.teams[id];
+    if (!n) { // 找第一間還沒滿的
+      var L = tm ? cxMem(tm) : [], cnt = {}; L.forEach(function (m) { if (m.r && m.st !== "off" && !txMe(m.id)) cnt[m.r] = (cnt[m.r] || 0) + 1; });
+      n = cxRoomNow(id) || 1; while (n < 9 && (cnt[n] || 0) >= TX_RMAX) n++;
+    }
+    var code = cxRoomCode(id, n);
+    if (session && session.code === code) { fxCloseSheet(); show("session"); return; }
+    if (!step) { fxCloseSheet(); if (session) leave(true); startHop(); }
+    busy = true;
+    net.join({ code: code, create: step === "new", me: meInfo(), cfg: Object.assign({}, modeCfg(), { theme: data.theme, host: c.name }) }).then(function (res) {
+      busy = false;
+      if (!res.ok) {
+        if (res.reason === "notfound" && step !== "new") return cxRoom(id, n, "new");
+        if (res.reason === "taken" && step === "new") return cxRoom(id, n, "again");
+        if (res.reason === "full" && n < 9) return cxRoom(id, n + 1, "next");
+        K.toast(t("r.err." + res.reason)); return;
+      }
+      var m = res.meta;
+      startSession("room", { focus: +m.focus || 25, brk: +m.brk || 5, test: !!m.test, theme: m.theme, host: m.host }, +m.origin || Date.now(), code);
+      setTimeout(cxSync, 1500);
+    });
+  }
+  function cxCopy(id) {
+    var v = id.toUpperCase(), done = function () { K.toast(t("tx.copied", { c: v })); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function () { window.prompt("", v); }); else window.prompt("", v);
+  }
+  function cxCodeSheet() {
+    fxSheet("cx-code", '<h3 class="fx-h3">' + K.esc(t("cx.codeH")) + '</h3><p class="tx-sub0">' + K.esc(t("cx.codeP")) + '</p><label class="tx-otp" id="tx-otp"><span class="cur"></span><span></span><span></span><span></span><span></span><span></span><input id="cx-cin" maxlength="8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="' + K.esc(t("cx.code")) + '"></label>' +
+      '<div class="fx-note" id="tx-cnote">' + K.esc(t("tx.codeNote")) + '</div><div id="tx-cres"></div>');
+    setTimeout(function () { var c = document.getElementById("cx-cin"); if (c) c.focus(); }, 60);
+    if (clubs) clubs.start();
+  }
+  function cxOnCode(inp) {
+    var v = inp.value.replace(/[^a-z0-9]/gi, "").slice(0, 6).toLowerCase(); inp.value = v;
+    var box = document.getElementById("tx-otp"), sp = box.querySelectorAll("span"), note = document.getElementById("tx-cnote"), res = document.getElementById("tx-cres");
+    sp.forEach(function (s, i) { s.textContent = v[i] || ""; s.className = i === v.length ? "cur" : ""; });
+    box.classList.remove("ok", "bad", "shake"); res.innerHTML = ""; clearTimeout(cx.codeT); note.className = "fx-note";
+    if (v.length < 6) { note.textContent = v ? t("tx.codeMore", { n: 6 - v.length }) : t("tx.codeNote"); return; }
+    note.innerHTML = '<i class="tx-spin"></i>' + K.esc(t("tm.finding"));
+    var t0 = Date.now();
+    (function look() {
+      var tm = clubs && clubs.teams[v], r = tm && tm.name ? cxRow(tm) : null;
+      if (!r && Date.now() - t0 < 5000) { cx.codeT = setTimeout(look, 400); return; }
+      if (!document.getElementById("tx-otp")) return;
+      if (!r) { box.classList.add("bad", "shake"); note.className = "fx-note bad"; note.textContent = t("cx.notFound"); fxBuzz(); return; }
+      box.classList.add("ok"); note.textContent = t("tx.found");
+      res.innerHTML = '<button type="button" class="tx-found" data-cxclub="' + K.esc(r.id) + '">' + cxEm(r, 56) + '<span class="fx-who"><b>' + K.esc(r.name) + '</b><span>' + K.esc(t("tx.cnt", { n: r.n }) + (r.on ? " · " + t("tx.reading", { n: r.on }) : "")) + '</span></span><span class="fx-btn pri sm">' + K.esc(t("tx.look")) + '</span></button>';
+      fxBuzz();
+    })();
+  }
+  function cxOpenWhenReady(id) {
+    cx.wait = id; if (clubs) clubs.start();
+    var tm = clubs && clubs.teams[id]; if (tm && tm.name) { cx.wait = null; return cxSheet(id); }
+    setTimeout(function () { if (cx.wait === id) { cx.wait = null; K.toast(t("cx.notFound")); } }, 8000);
+  }
+  function cxSync() {
+    if (!clubs || !data.clubs.length || !data.me.name) return;
+    data.clubs.forEach(function (c) {
+      var tm = clubs.teams[c.id];
+      if (tm && tm.name && tm.name !== c.name) { c.name = tm.name; persist(); }
+      clubs.publish(c.id, data.me.id, cxMine(c));
+    });
+  }
+  if (clubs) clubs.onUpdate = function (id) {
+    var tm = clubs.teams[id];
+    if (cx.wait && cx.wait === id && tm && tm.name) { cx.wait = null; cxSheet(id); }
+    clearTimeout(cx.rt);
+    cx.rt = setTimeout(function () {
+      if (current === "team" && tx.view === "club") softRender(renderTeam);
+      if (fx.sheet === "cx-club" && fx.sid) softRender(cxSheet.bind(null, fx.sid, true));
+    }, 250);
+  };
+  function cxClick(e) {
+    var b = e.target.closest("[data-cx],[data-cxview],[data-cxclub],[data-cxjoin],[data-cxleave],[data-cxroom],[data-cxcopy],[data-cxshare],[data-cxedit]");
+    if (!b || b.disabled) return; var d = b.dataset;
+    if (d.cxview) { if (tx.view === d.cxview) return; tx.view = d.cxview; if (clubs && tx.view === "club") { clubs.start(); cxSync(); } renderTeam(); window.scrollTo(0, 0); return; }
+    if (d.cxclub) { fxBuzz(); return cxSheet(d.cxclub); }
+    if (d.cxjoin) { if (needName()) return; fxBurst(b, "🎉"); fxBuzz(); return cxJoin(d.cxjoin); }
+    if (d.cxleave) return cxLeave(d.cxleave);
+    if (d.cxroom) return cxRoom(d.cxroom);
+    if (d.cxcopy) return cxCopy(d.cxcopy);
+    if (d.cxshare) { var c = cxMy(d.cxshare); return shareLink(t("cx.inviteText", { n: c ? c.name : "", c: d.cxshare.toUpperCase() }), cxLink(d.cxshare)); }
+    if (d.cxedit) return cxCreateSheet(d.cxedit);
+    switch (d.cx) {
+      case "create": if (needName()) return; if (data.clubs.length >= CX_MAX) { K.toast(t("cx.tooMany", { n: CX_MAX })); return; } return cxCreateSheet();
+      case "code": return cxCodeSheet();
+      case "docreate": return cxDoCreate(false);
+      case "save": return cxDoCreate(true);
+    }
+  }
+  ["view-team", "fx-sheet"].forEach(function (k) { var el = document.getElementById(k); if (el) el.addEventListener("click", cxClick); });
+  document.getElementById("view-team").addEventListener("input", function (e) { if (e.target.id === "cx-q") { cx.q = e.target.value.trim(); renderTeam(); } });
+  document.getElementById("fx-sheet").addEventListener("input", function (e) { if (e.target.id === "cx-cin") cxOnCode(e.target); });
+
   /* --- 連線 --- */
   function teamSync() {
     if (!teams || !data.team || data.team.sim || !data.me.name) return;
@@ -4541,6 +4812,7 @@
   }, 1000);
   if (teams && data.team && !data.team.sim) { teams.start(); teams.watch(data.team.id); teamSync(); }
   if (teams && data.teamApply) teams.start();
+  if (clubs && data.clubs.length) { clubs.start(); cxSync(); }
   document.getElementById("modal").addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (e.target.id === "modal" || (b && b.dataset.act === "close-modal")) { this.hidden = true; return; }
