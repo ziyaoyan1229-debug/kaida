@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261230a";
+import GLOW from "./glow.js?v=20261230b";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];
@@ -326,7 +326,7 @@ function buildRoom(sc, skyTex, tvTex, renderer, e) {
     void main(){ vec2 q = (u - .5) * 2.; float r = length(q * vec2(1., 1.15)), n = fbm(u * 7. + vec2(t * .25, -t * .18)), m = 1. - smoothstep(.45, 1., r);
       float g = smoothstep(.35, .85, n) * (.75 + .25 * sin(t * 1.7 + n * 9.));
       vec3 col = mix(vec3(.55, .1, .03), vec3(1., .5, .14), g) + vec3(1., .78, .35) * pow(g, 3.) * .8;
-      vec4 c = vec4(pow(col, vec3(2.2)) * m * (.7 + .5 * g) * 1.4 * ${st.bed}, 1.); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}` }));
+      vec4 c = vec4(pow(col, vec3(2.2)) * m * (.7 + .5 * g) * 1.4 * ${(+st.bed).toFixed(3)}, 1.); gl_FragColor = ${SWZ};\n#include <colorspace_fragment>\n}` }));
   bed.rotation.x = -Math.PI / 2; bed.position.copy(fp).add(new THREE.Vector3(0.26, 0.012, 0)); bed.raycast = () => {}; bed.renderOrder = 3; scene.add(bed);
   }
   } else U.fireP.value.set(0, -50, 0);
