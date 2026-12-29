@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../shared/kaida-app.css">
+<link rel="stylesheet" href="friends.css?v=20261229w">
 <style>
   /* 國旗字型：Windows 的 Chrome/Edge 沒有國旗表情，只會顯示「TW」字母，所以自帶一份（只用在國旗字元） */
   @font-face { font-family: "Twemoji Country Flags"; src: url("vendor/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
@@ -1090,6 +1091,7 @@
 <script src="scene.js?v=20261229w"></script>
 <script src="net.js?v=20261229w"></script>
 <script src="music.js?v=20261229w"></script>
+<script>var FX_V = "20261229w";</script>
 <script type="module" src="scene3d.js?v=20261229w" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
 <script type="module" src="home3d.js?v=20261229w"></script>
 <script type="module" src="portrait.js?v=20261229w"></script>
@@ -1519,6 +1521,7 @@
     if (kind === "sim") { session.mates = simMates(); sim.says = {}; sim.up = {}; sim.start(); }
     persist();
     show("session");
+    if (fxPendingInv && kind === "room" && session.code) { var pi = fxPendingInv; fxPendingInv = null; setTimeout(function () { fxSendInv(pi); }, 800); }
     // 寵物 7 天沒餵會離家出走，房間裡就不會出現：進房時說一聲，免得以為寵物不見了
     if (data.look.pet && ranAway()) setTimeout(function () { if (session) K.toast(t("pet.away", { p: petName() })); }, 2600);
     applyWake();
@@ -2031,6 +2034,7 @@
           if (session.credited >= p.start && !res.finished) K.toast(t(Object.keys(data.friends).length ? "toast.doneShare" : "toast.done", { m: r.brk }));
           qi++; renderQuotes();
           if (data.opts.notify) K.notify(t("n.breakTitle"), t("n.breakBody", { m: r.brk }));
+          if (session.credited >= p.start) noteTogether();
         }
         session.wasFocus = p.focus;
         if (p.focus && (current === "shop" || current === "char")) { show("session"); K.toast(t("lock.focus")); }
@@ -2044,11 +2048,12 @@
     }
     // 團隊頁的「讀書中」靠每 2 分鐘回報一次
     if (session && data.team && !data.team.sim && (!teamSync.at || now - teamSync.at > 120000)) { teamSync.at = now; teamSync(); }
-    if (social) { if (!social.client && data.me.name) startSocial(); var sw = myWeek(); social.setState({ focus: myFocus(), k: weekKey(), m: sw.m, p: sw.p, s: streak() }); }
+    if (social) { if (!social.client && data.me.name) startSocial(); var sw = myWeek(); social.setState({ focus: myFocus(), k: weekKey(), m: sw.m, p: sw.p, s: streak(), fl: data.me.flag || "", hr: myTotal() }); social.setRoom(roomInfo()); }
   }
 
   var current = "rooms";
   function show(v) {
+    if (v !== "friends" && typeof fxCloseAll === "function") fxCloseAll();
     // 專注中不能玩養成：商店和換裝只在休息時間開放
     if (v === "home" && NO_HOME) v = "rooms";
     if ((v === "shop" || v === "char" || v === "home") && data.me.name && session && !session.away && phaseAt("cur", Date.now(), roomOrigin()).focus) { K.toast(t("lock.focus")); return; }
@@ -3650,6 +3655,13 @@
       if (!data.me.name) { show("char"); return; }
       show("rooms"); return;
     }
+    var am = location.hash.match(/[#&]add=([a-z0-9]{4,16})(?![a-z0-9])/i);
+    if (am) {
+      history.replaceState(null, "", location.pathname + location.search);
+      if (!data.me.name) { show("char"); return; }
+      show("friends"); if (am[1].toLowerCase() !== data.me.id && !data.friends[am[1].toLowerCase()]) sendFriendReq(am[1]); else if (am[1].toLowerCase() === data.me.id) K.toast(t("f.self"));
+      return;
+    }
     var m = location.hash.match(/[#&]f=([A-Za-z0-9_-]+)/);
     if (!m) return;
     history.replaceState(null, "", location.pathname + location.search);
@@ -3700,7 +3712,8 @@
   /* 好友邀請：輸入對方 ID 送出邀請，對方同意才成為好友 */
   function friendSocial() { startSocial(); if (social) social.setFriends(Object.keys(data.friends).filter(function (x) { return !isBot(x); })); }
   function makeFriend(id, n, av, lk) {
-    data.friends[id] = { n: String(n || "?").slice(0, 20), a: av || "🍅", k: "", m: 0, p: 0, s: 0, t: 0 };
+    data.friends[id] = { n: String(n || "?").slice(0, 20), a: av || "🍅", k: "", m: 0, p: 0, s: 0, t: 0, since: Date.now() };
+    if (data.met[id]) { if (!lk && data.met[id].lk) lk = data.met[id].lk; if (data.met[id].fl) data.friends[id].fl = data.met[id].fl; data.friends[id].tg = data.met[id].r || 0; delete data.met[id]; }
     if (lk || (data.reqIn[id] && data.reqIn[id].lk)) data.friends[id].lk = lk || data.reqIn[id].lk;
     delete data.reqIn[id]; delete data.reqOut[id]; data.tasks.t3 = true; persist(); friendSocial();
   }
@@ -3739,6 +3752,7 @@
   }
   function onReq(m) {
     if (social && !isBot(m.from)) social.clearRequest(m.from);
+    if (fxBlocked(m.from)) return;
     if (m.k === "req") {
       if (data.friends[m.from] || data.reqOut[m.from]) {   // 已經是好友，或我也邀過他：直接成為好友
         if (social) social.request(m.from, { k: "acc", n: data.me.name, av: data.me.avatar, lk: myLook(), t: Date.now() });
@@ -3826,9 +3840,84 @@
   document.getElementById("s-members").addEventListener("click", function (e) {
     var b = e.target.closest("[data-addf]"); if (b) addFriendFromRoom(b.dataset.addf);
   });
+  K.addStrings({ zh: {"fx.search": "搜尋好友", "fx.add": "加好友", "fx.addShort": "加好友", "fx.addById": "用 ID 加好友", "fx.online": "現在在線", "fx.nOnline": "{n} 位朋友", "fx.free": "有空", "fx.reqs": "好友邀請", "fx.metHow": "在{r}一起讀了 {n} 輪", "fx.tabList": "好友 {n}", "fx.tabRank": "本週排行", "fx.tabCheer": "收到的打氣", "fx.grpOn": "在線上 · {n}", "fx.grpOff": "離線 · {n}", "fx.swipe": "往左滑可以打氣或移除好友", "fx.stBusyT": "專注中 · 還有 {m} 分", "fx.stBusy": "專注中", "fx.stFreeIn": "休息中 · 在{r}", "fx.stOn": "在線上 · 可以聊天", "fx.stSeen": "{t}在線上", "fx.stOff": "離線", "fx.minAgo": "{n} 分鐘前", "fx.hrAgo": "{n} 小時前", "fx.empty": "找不到「{q}」", "fx.noFriends": "還沒有好友。用 ID 加好友，或在讀書房裡點別人的角色加好友。", "fx.lbWeek": "本週專注分鐘", "fx.lbStreak": "連續天數", "fx.uMin": "{n} 分", "fx.uDay": "{n} 天", "fx.rankMe": "你是第 {n} 名", "fx.rankGap": "再 {v}就追過 {n}", "fx.rankTop": "你是第一名！", "fx.cheerInChat": "打氣也會出現在你們的聊天裡", "fx.friendId": "好友 ID", "fx.since": "{d} 成為好友", "fx.sWeek": "本週分鐘", "fx.sStreak": "連續天數", "fx.sHours": "累積小時", "fx.join": "加入 {n} 的{r}", "fx.joinFocus": "加入 {n} 一起專注", "fx.same": "你們在同一間房", "fx.invite": "邀請 {n} 一起讀書", "fx.offInv": "{n} 上線後才能邀請", "fx.together": "你們一起讀了 {n} 輪，最常去的是{r}", "fx.together0": "還沒一起讀過書，邀他一起吧", "fx.more": "更多", "fx.mute": "🔕 不要通知我他的訊息", "fx.unmute": "🔔 恢復他的訊息通知", "fx.muted": "已關掉 {n} 的訊息通知", "fx.unmuted": "已恢復 {n} 的訊息通知", "fx.block": "🚫 封鎖", "fx.blockP": "封鎖後不會再收到他的訊息、邀請和好友申請，他也看不到你在哪間房。", "fx.blockConfirm": "要封鎖「{n}」嗎？", "fx.blocked": "已封鎖 {n}", "fx.blockedH": "已封鎖的人", "fx.unblock": "解除封鎖", "fx.removed": "已移除 {n}", "fx.notify": "他休息時提醒我", "fx.notifyOn": "會提醒你", "fx.busyBan": "🍅 {n} 正在專注，休息時才能聊", "fx.offBan": "{n} 現在不在線上，上線後才能聊", "fx.cantSend": "現在不能傳訊息", "fx.quick": "👋 嗨|🤝 等等一起讀？|🔥 加油|☕ 休息一下|📖 你在讀什麼？", "fx.freeNow": "{n} 休息了，現在可以聊天", "fx.stk": "📣 打氣", "fx.inviteB": "📮 一起來讀書", "fx.myCard": "我的好友卡", "fx.copyId": "複製 ID", "fx.share": "傳連結給朋友", "fx.qrP": "朋友用手機相機掃這個 QR code，就會送出好友邀請給你。", "fx.enterId": "輸入朋友的 ID", "fx.idNote": "對方接受後就會出現在好友列表", "fx.idOk": "格式正確，按送出", "fx.waiting": "等你回覆", "fx.sent": "已送出的邀請", "fx.recent": "最近一起讀書的人", "fx.recentRow": "{d} · {r} · {n} 輪", "fx.recentP": "只列出這 7 天內，跟你在同一間房讀完至少一輪的人。只存在你的手機上。", "fx.showRoom": "讓好友看到我在哪間房", "fx.showRoomP": "打開時，好友看得到你在哪間房、還剩幾分鐘，也能直接加入。房間資訊有加密，只有你的好友解得開。", "fx.acceptedT": "你和 {n} 成為好友了", "fx.sayHi": "點這裡打聲招呼", "fx.cheerQuiet": "{n} 正在專注，打氣會安靜地送到，不會打斷他"}, en: {"fx.search": "Search friends", "fx.add": "Add friend", "fx.addShort": "Add", "fx.addById": "Add by ID", "fx.online": "Online now", "fx.nOnline": "{n} online", "fx.free": "Free", "fx.reqs": "Friend requests", "fx.metHow": "Studied {n} rounds together in {r}", "fx.tabList": "Friends {n}", "fx.tabRank": "This week", "fx.tabCheer": "Cheers", "fx.grpOn": "Online · {n}", "fx.grpOff": "Offline · {n}", "fx.swipe": "Swipe left to cheer or remove a friend", "fx.stBusyT": "Focusing · {m} min left", "fx.stBusy": "Focusing", "fx.stFreeIn": "On a break · {r}", "fx.stOn": "Online · free to chat", "fx.stSeen": "Online {t}", "fx.stOff": "Offline", "fx.minAgo": "{n} min ago", "fx.hrAgo": "{n} h ago", "fx.empty": "No friends match “{q}”", "fx.noFriends": "No friends yet. Add someone by ID, or tap a character in a study room.", "fx.lbWeek": "Focus minutes", "fx.lbStreak": "Day streak", "fx.uMin": "{n} min", "fx.uDay": "{n} d", "fx.rankMe": "You're #{n}", "fx.rankGap": "{v} more to pass {n}", "fx.rankTop": "You're #1!", "fx.cheerInChat": "Cheers also show up in your chat", "fx.friendId": "Friend ID", "fx.since": "Friends since {d}", "fx.sWeek": "Min this week", "fx.sStreak": "Day streak", "fx.sHours": "Total hours", "fx.join": "Join {n} · {r}", "fx.joinFocus": "Focus with {n}", "fx.same": "You're in the same room", "fx.invite": "Invite {n} to study", "fx.offInv": "You can invite {n} once they're online", "fx.together": "{n} rounds together, mostly in {r}", "fx.together0": "You haven't studied together yet. Invite them!", "fx.more": "More", "fx.mute": "🔕 Mute their messages", "fx.unmute": "🔔 Unmute their messages", "fx.muted": "Muted {n}", "fx.unmuted": "Unmuted {n}", "fx.block": "🚫 Block", "fx.blockP": "You won't get their messages, invites or friend requests, and they can't see which room you're in.", "fx.blockConfirm": "Block “{n}”?", "fx.blocked": "Blocked {n}", "fx.blockedH": "Blocked", "fx.unblock": "Unblock", "fx.removed": "Removed {n}", "fx.notify": "Tell me when they're free", "fx.notifyOn": "Will tell you", "fx.busyBan": "🍅 {n} is focusing. Chat on their break.", "fx.offBan": "{n} is offline. You can chat once they're back.", "fx.cantSend": "Can't send right now", "fx.quick": "👋 Hi|🤝 Study together later?|🔥 You got this|☕ Take a break|📖 What are you reading?", "fx.freeNow": "{n} is on a break. You can chat now.", "fx.stk": "📣 Cheer", "fx.inviteB": "📮 Come study with me", "fx.myCard": "My friend card", "fx.copyId": "Copy ID", "fx.share": "Send link", "fx.qrP": "A friend can scan this QR code with their phone camera to send you a friend request.", "fx.enterId": "Enter a friend's ID", "fx.idNote": "They'll show up in your list once they accept", "fx.idOk": "Looks good, tap Send", "fx.waiting": "Waiting for you", "fx.sent": "Sent requests", "fx.recent": "Studied with recently", "fx.recentRow": "{d} · {r} · {n} rounds", "fx.recentP": "People who finished at least one round in the same room as you in the last 7 days. Kept only on your phone.", "fx.showRoom": "Let friends see my room", "fx.showRoomP": "When on, friends can see which room you're in and how long is left, and join you. It's encrypted so only your friends can read it.", "fx.acceptedT": "You and {n} are friends now", "fx.sayHi": "Tap to say hi", "fx.cheerQuiet": "{n} is focusing. Your cheer arrives quietly without interrupting."} });
+  /* ===== 好友頁（2026-12 改版）：在線橫排、邀請卡、列表／排行／打氣、個人頁、全螢幕聊天 ===== */
+  data.blocked = data.blocked || {}; data.muted = data.muted || {}; data.met = data.met || {};
+  var fx = { tab: "list", lb: "week", q: "", sheet: "", sid: null, notify: {}, prev: {} };
+  function fxBlocked(id) { return !!data.blocked[id]; }
+  function lookOf(id) {
+    if (id === "me") return myLook();
+    return (BOTS.filter(function (b) { return b.id === id; })[0] || {}).look || (data.friends[id] && data.friends[id].lk) || (data.reqIn[id] && data.reqIn[id].lk) || (data.met[id] && data.met[id].lk) || null;
+  }
+  // 頭像：一律畫對方角色的臉（好友傳來的外觀），還不知道外觀才用 emoji
+  function avOf(id, fallback) {
+    var look = lookOf(id);
+    if (!look) return K.esc(fallback || "🍅");
+    return '<svg viewBox="-21 -66 42 44" aria-hidden="true">' + S.bust(look, true) + '</svg>';
+  }
+  function fxAv(id, size, st, fb) {
+    return '<span class="fx-av" style="--s:' + size + 'px">' + avOf(id, fb || (data.friends[id] && data.friends[id].a)) + (st ? '<i class="fx-dot ' + st + '"></i>' : "") + '</span>';
+  }
+  function fxBody(id) {
+    var look = lookOf(id); if (!look) return '<span class="fx-emo">' + K.esc((data.friends[id] && data.friends[id].a) || "🍅") + '</span>';
+    return '<svg viewBox="-43 -79.1 86 86" aria-hidden="true">' + S.bust(look, true) + '</svg>';
+  }
+  function fxFlag(id) { var fl = id === "me" ? data.me.flag : (data.friends[id] || {}).fl || (BOTS.filter(function (b) { return b.id === id; })[0] || {}).fl; return fl && S.flag(fl) ? '<span class="fx-fl">' + S.flag(fl) + '</span>' : ""; }
+  function fxRoom(id) { var s = social && social.status[id]; return s && s.online && s.room ? s.room : null; }
+  function roomLabel(rm) { return rm.kd === "room" ? themeName(rm.th || "home", rm.h) : t("s.label." + rm.kd); }
+  function fxLeft(rm) { return rm && rm.f && rm.e > Date.now() ? rm.e - Date.now() : 0; }
+  function fxAgo(ts) {
+    var m = Math.floor((Date.now() - ts) / 60000);
+    return m < 60 ? t("fx.minAgo", { n: Math.max(1, m) }) : m < 24 * 60 ? t("fx.hrAgo", { n: Math.floor(m / 60) }) : ago(ts);
+  }
+  function fxStatus(id) {
+    var st = friendState(id), rm = fxRoom(id), f = data.friends[id] || {};
+    if (st === "busy") { var l = fxLeft(rm); return (l ? t("fx.stBusyT", { m: Math.ceil(l / 60000) }) : t("fx.stBusy")) + (rm ? " · " + roomLabel(rm) : ""); }
+    if (st === "free") return rm ? t("fx.stFreeIn", { r: roomLabel(rm) }) : t("fx.stOn");
+    return f.seen ? t("fx.stSeen", { t: fxAgo(f.seen) }) : t("fx.stOff");
+  }
+  // 現在在哪間房（給好友看；有打開隱藏就不給）
+  function roomInfo() {
+    if (!session || data.opts.hideRoom || session.kind === "home") return null;
+    var p = phaseAt("cur", Date.now(), roomOrigin());
+    return { kd: session.kind === "room" ? "room" : session.kind === "sim" ? "sim" : "solo", c: session.kind === "room" ? session.code : "", th: session.theme || "home", h: session.host || "", f: p.focus, e: p.end, l: p.len };
+  }
+  // 一輪專注結束：記下一起讀的人（好友算「一起讀了幾輪」，不是好友的放進「最近一起讀書的人」）
+  function noteTogether() {
+    if (!session || session.kind !== "room") return;
+    var now = Date.now(), th = session.theme || "home";
+    sceneMembers().forEach(function (m) {
+      if (m.me || m.id === data.me.id || isBot(m.id) || fxBlocked(m.id)) return;
+      var f = data.friends[m.id];
+      if (f) { f.tg = (f.tg || 0) + 1; f.tth = f.tth || {}; f.tth[th] = (f.tth[th] || 0) + 1; if (m.fl) f.fl = m.fl; return; }
+      var x = data.met[m.id] || (data.met[m.id] = { r: 0 });
+      x.n = String(m.name || "?").slice(0, 16); x.lk = m.look || x.lk || null; x.fl = m.fl || ""; x.th = th; x.h = session.host || ""; x.t = now; x.r++;
+    });
+    var ids = Object.keys(data.met).sort(function (a, b) { return data.met[b].t - data.met[a].t; });
+    ids.slice(40).forEach(function (id) { delete data.met[id]; });
+    persist();
+  }
+  function fxMet() {
+    var wk = Date.now() - 7 * 864e5;
+    return Object.keys(data.met).filter(function (id) { var x = data.met[id]; return x.t > wk && !data.friends[id] && !fxBlocked(id) && id !== data.me.id; })
+      .sort(function (a, b) { return data.met[b].t - data.met[a].t; }).slice(0, 8);
+  }
+
+  /* --- 聊天 --- */
   function openChat(id) {
-    chatWith = id; data.unread[id] = 0; K.save(STORE, data); updateBadge(); renderFriends();
-    var box = document.getElementById("chat-box"); if (box) box.scrollIntoView({ block: "start" });
+    if (!data.friends[id]) return;
+    chatWith = id; data.unread[id] = 0; K.save(STORE, data); updateBadge();
+    fxCloseSheet(true);
+    var c = document.getElementById("fx-chat"); c.hidden = false; requestAnimationFrame(function () { c.classList.add("on"); });
+    document.body.classList.add("fx-lock");
+    renderChat(true);
+    if (current === "friends") softRender(renderFriends);
+  }
+  function closeChat() {
+    var c = document.getElementById("fx-chat"); if (!c || c.hidden) return;
+    chatWith = null; c.classList.remove("on"); document.body.classList.remove("fx-lock");
+    setTimeout(function () { if (!chatWith) c.hidden = true; }, 320);
+    if (current === "friends") renderFriends();
   }
   function chatBlock(id) {
     var f = data.friends[id];
@@ -3836,35 +3925,51 @@
     if (isBot(id)) return "";
     if (!social || !social.online()) return t("c.noNet");
     var s2 = friendState(id);
-    if (s2 === "off") return t("c.themOff", { n: f.n });
-    if (s2 === "busy") return t("c.themBusy", { n: f.n });
+    if (s2 === "off") return t("fx.offBan", { n: f.n });
+    if (s2 === "busy") return t("fx.busyBan", { n: f.n });
     return "";
   }
   function fmtTime(ts) { var d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-  function renderChat() {
-    var box = document.getElementById("chat-box"); if (!box || !chatWith || !data.friends[chatWith]) return;
-    var f = data.friends[chatWith], msgs = data.chats[chatWith] || [], block = chatBlock(chatWith);
+  function fxBubble(m) {
+    if (m.inv) {
+      return '<div class="fx-bb ' + (m.me ? "me" : "them") + ' inv"><b>' + K.esc(t("fx.inviteB")) + '</b><small>' + K.esc((m.th ? themeName(m.th, m.h) + " · " : "") + t("s.label.room") + " " + m.inv) + '</small>' +
+        (m.me || (session && session.code === m.inv) ? "" : '<button class="fx-btn pri sm" type="button" data-invjoin="' + K.esc(m.inv) + '">' + K.esc(t("inv.join")) + '</button>') + '</div>';
+    }
+    return '<div class="fx-bb ' + (m.me ? "me" : "them") + (m.ck ? " stk" : "") + '">' + (m.ck ? '<small>' + K.esc(t("fx.stk")) + '</small>' : "") + K.esc(m.text) + '</div>';
+  }
+  function renderChat(fresh) {
+    var box = document.getElementById("fx-chat"); if (!box || box.hidden || !chatWith || !data.friends[chatWith]) return;
+    var id = chatWith, f = data.friends[id], msgs = data.chats[id] || [], block = chatBlock(id), st = friendState(id);
     var old = document.getElementById("chat-in"), draft = old ? old.value : "", hadFocus = old && document.activeElement === old;
-    var last = 0;
-    box.innerHTML = '<div class="chat-head"><span class="av">' + avOf(chatWith, f.a) + '</span><b>' + K.esc(f.n) + ' <span class="stat ' + friendState(chatWith) + '">· ' + K.esc(t("c." + friendState(chatWith))) + '</span></b>' +
-      '<button class="linkbtn" type="button" data-act="close-chat">' + K.esc(t("c.close")) + '</button></div>' +
-      '<div class="chat-log" id="chat-log">' + (msgs.length ? msgs.map(function (m) {
-        var tm = m.t - last > 10 * 60 * 1000 ? '<span class="tm">' + K.esc(fmtTime(m.t)) + '</span>' : ""; last = m.t;
-        return tm + '<div class="b ' + (m.me ? "me" : "them") + '">' + K.esc(m.text) + '</div>';
-      }).join("") : '<span class="tm">' + K.esc(t("c.empty")) + '</span>') + '</div>' +
-      '<form class="chat-form" id="chat-form"><input type="text" id="chat-in" maxlength="200" autocomplete="off" placeholder="' + K.esc(t("c.ph")) + '"' + (block ? " disabled" : "") + '>' +
-      '<button class="btn" type="submit"' + (block ? " disabled" : "") + '>' + K.esc(t("c.send")) + '</button></form>' +
-      '<p class="chat-note">' + K.esc(block || t("c.how")) + '</p>';
+    var last = 0, busyOnly = !myFocus() && st === "busy" && !isBot(id);
+    box.innerHTML = '<div class="fx-chd"><button class="fx-ib" type="button" data-fx="chat-back" aria-label="' + K.esc(t("c.close")) + '">' + FXI.back + '</button>' +
+      '<button class="fx-chwho" type="button" data-fxopen="' + K.esc(id) + '">' + fxAv(id, 40, st) + '<span><b>' + K.esc(f.n) + '</b><small class="' + st + '">' + K.esc(fxStatus(id)) + '</small></span></button>' +
+      '<button class="fx-ib soft" type="button" data-fxcheer="' + K.esc(id) + '" aria-label="' + K.esc(t("f.cheer")) + '">' + FXI.cheer + '</button></div>' +
+      '<div class="fx-log" id="chat-log">' + (msgs.length ? msgs.map(function (m) {
+        var tm = m.t - last > 10 * 60 * 1000 ? '<span class="fx-tm">' + K.esc(fmtTime(m.t)) + '</span>' : ""; last = m.t;
+        return tm + fxBubble(m);
+      }).join("") : '<span class="fx-tm">' + K.esc(t("c.empty")) + '</span>') + '</div>' +
+      (block ? '<div class="fx-ban' + (busyOnly ? "" : " grey") + '"><span>' + K.esc(block) + '</span>' + (busyOnly ? '<button type="button" data-fx="notify" aria-pressed="' + !!fx.notify[id] + '">' + K.esc(t(fx.notify[id] ? "fx.notifyOn" : "fx.notify")) + '</button>' : "") + '</div>'
+        : '<div class="fx-quick">' + t("fx.quick").split("|").map(function (q) { return '<button type="button" data-fxquick="' + K.esc(q) + '">' + K.esc(q) + '</button>'; }).join("") + '</div>') +
+      '<form class="fx-compose" id="chat-form"><input type="text" id="chat-in" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="' + K.esc(t(block ? "fx.cantSend" : "c.ph")) + '"' + (block ? " disabled" : "") + '>' +
+      '<button class="fx-send" type="submit"' + (block ? " disabled" : "") + ' aria-label="' + K.esc(t("c.send")) + '">' + FXI.send + '</button></form>';
     var inp = document.getElementById("chat-in"); inp.value = draft; if (hadFocus && !block) inp.focus();
     var log = document.getElementById("chat-log"); log.scrollTop = log.scrollHeight;
     document.getElementById("chat-form").addEventListener("submit", function (e) { e.preventDefault(); sendChat(); });
+    fxFit();
   }
-  function sendChat() {
-    var inp = document.getElementById("chat-in"); if (!inp || !chatWith) return;
-    var text = inp.value.trim().slice(0, 200); if (!text || chatBlock(chatWith)) return;
+  // iPhone 鍵盤跳出來時，聊天畫面縮到鍵盤上面
+  function fxFit() {
+    var c = document.getElementById("fx-chat"), vv = window.visualViewport; if (!c || c.hidden) return;
+    if (vv) { c.style.height = vv.height + "px"; c.style.top = vv.offsetTop + "px"; } else { c.style.height = ""; c.style.top = ""; }
+  }
+  if (window.visualViewport) { visualViewport.addEventListener("resize", fxFit); visualViewport.addEventListener("scroll", fxFit); }
+  function sendChat(text) {
+    var inp = document.getElementById("chat-in"); if (!chatWith) return;
+    text = String(text != null ? text : inp ? inp.value : "").trim().slice(0, 200); if (!text || chatBlock(chatWith)) return;
     var to = chatWith, now = Date.now();
     if (!isBot(to) && !social.send(to, { type: "chat", from: data.me.id, n: data.me.name, av: data.me.avatar, lk: myLook(), text: text, t: now })) { K.toast(t("c.noNet")); return; }
-    inp.value = "";
+    if (inp) inp.value = "";
     pushChat(to, { me: true, text: text, t: now });
     renderChat();
     if (isBot(to)) setTimeout(function () {
@@ -3873,9 +3978,10 @@
     }, 1200 + Math.random() * 1800);
   }
   function receive(m) {
+    if (fxBlocked(m.from)) return;
     if (m.type === "friend") {
       if (!data.friends[m.from]) {
-        data.friends[m.from] = { n: m.n, a: m.av, k: "", m: 0, p: 0, s: 0, t: m.t };
+        data.friends[m.from] = { n: m.n, a: m.av, k: "", m: 0, p: 0, s: 0, t: m.t, since: Date.now() };
         persist(); startSocial(); social.setFriends(Object.keys(data.friends).filter(function (x) { return !isBot(x); }));
         K.toast(t("c.addedYou", { n: m.n }));
         if (current === "friends") softRender(renderFriends); else if (current === "session") renderScene(true);
@@ -3887,6 +3993,8 @@
     if (m.type === "invite") {
       var ic = String(m.code || "");
       if (!/^(\d{4}|\d{6})$/.test(ic) || (session && session.code === ic) || Date.now() - (+m.t || 0) > 10 * 60000) return;
+      pushChat(m.from, { me: false, inv: ic, th: m.th || "", text: "", t: +m.t || Date.now() });
+      if (chatWith === m.from) renderChat();
       var fv = data.friends[m.from], card = document.getElementById("modal-card"); card.className = "card";
       card.innerHTML = '<div class="big-av">' + avOf(m.from, fv.a) + '</div><p class="msg" style="margin-top:8px">' + K.esc(t("inv.got", { n: fv.n })) + '</p>' +
         '<p class="small muted" style="margin:4px 0 0">' + K.esc((m.th ? themeName(m.th, fv.n) + " · " : "") + t("s.label.room") + " " + ic) + '</p>' +
@@ -3900,16 +4008,18 @@
       if (data.cheers.some(function (x) { return x.key === ck; })) return;
       data.cheers.push({ key: ck, from: m.from, n: data.friends[m.from].n, a: data.friends[m.from].a, c: cm, t: m.t });
       if (data.cheers.length > 100) data.cheers.shift();
+      pushChat(m.from, { me: false, ck: 1, text: cm, t: m.t });
       persist();
+      if (chatWith === m.from) renderChat();
       if (current === "session") K.toast(t("f.gotCheer", { n: data.friends[m.from].n }) + "「" + cm + "」");
       else { showCheerModal(data.friends[m.from], cm, m.from); if (current === "friends") softRender(renderFriends); }
       return;
     }
     pushChat(m.from, { me: false, text: m.text, t: m.t });
-    if (current === "friends" && chatWith === m.from) renderChat();
+    if (chatWith === m.from) renderChat();
     else {
       data.unread[m.from] = (data.unread[m.from] || 0) + 1; K.save(STORE, data); updateBadge();
-      K.toast(t("c.new", { n: data.friends[m.from].n, t: m.text.slice(0, 30) }));
+      if (!data.muted[m.from]) fxBanner(m.from, data.friends[m.from].n, m.text.slice(0, 40));
       if (current === "friends") softRender(renderFriends);
     }
   }
@@ -3917,26 +4027,37 @@
     social.onMessage = receive;
     social.onStatus = function (id, sc) {
       // 好友在線上時，排行直接用他最新的成績
-      var f = data.friends[id];
-      if (f && sc && sc.ts >= (f.t || 0) && (f.k !== sc.k || f.m !== sc.m || f.p !== sc.p || f.s !== sc.s)) { f.k = sc.k; f.m = sc.m; f.p = sc.p; f.s = sc.s; f.t = sc.ts; K.save(STORE, data); }
-      if (current === "friends") { if (chatWith) renderChat(); renderFriendsSoon(); }
+      var f = data.friends[id]; if (!f) return;
+      if (sc && sc.ts >= (f.t || 0) && (f.k !== sc.k || f.m !== sc.m || f.p !== sc.p || f.s !== sc.s)) { f.k = sc.k; f.m = sc.m; f.p = sc.p; f.s = sc.s; f.t = sc.ts; K.save(STORE, data); }
+      if (sc && sc.fl) f.fl = sc.fl; if (sc && sc.hr) f.hr = sc.hr;
+      var st = friendState(id);
+      if (st !== "off") f.seen = Date.now();
+      // 「他休息時提醒我」：從專注變成有空就說一聲
+      if (fx.prev[id] === "busy" && st === "free" && fx.notify[id]) {
+        delete fx.notify[id]; fxBanner(id, t("fx.freeNow", { n: f.n }), "");
+        if (data.opts.notify) K.notify(t("app.title"), t("fx.freeNow", { n: f.n }));
+      }
+      fx.prev[id] = st;
+      if (chatWith === id) renderChat();
+      if (current === "friends") renderFriendsSoon();
     };
+    social.onRoom = function (id) { if (current === "friends") renderFriendsSoon(); if (chatWith === id) renderChat(); };
     social.onRequest = onReq;
   }
   var rfTimer = null;
   function renderFriendsSoon() {
     clearTimeout(rfTimer);
-    rfTimer = setTimeout(function () { if (current === "friends") softRender(renderFriends); }, 400);
+    rfTimer = setTimeout(function () { if (current === "friends") softRender(renderFriends); if (fx.sheet === "profile") softRender(fxProfile.bind(null, fx.sid, true)); }, 400);
   }
 
   // 打氣：對方在線上就直接送到；不在線才改用分享連結
-  function sendCheer(msg) {
+  function sendCheer(msg, to) {
     msg = String(msg).slice(0, 40);
-    var to = cheerTo, f = to && data.friends[to]; if (!f) return;
-    cheerTo = null;
+    var f = to && data.friends[to]; if (!f) return;
     var now = Date.now();
+    fxCloseSheet();
     if (isBot(to)) {
-      K.toast(t("f.cheerSent", { n: f.n })); renderFriends();
+      pushChat(to, { me: true, ck: 1, text: msg, t: now }); K.toast(t("f.cheerSent", { n: f.n })); fxRefresh();
       setTimeout(function () {
         var lines = t("f.botThanks").split("|");
         receive({ type: "cheer", from: to, n: f.n, av: f.a, text: lines[Math.floor(Math.random() * lines.length)], t: Date.now() });
@@ -3944,12 +4065,12 @@
       return;
     }
     if (friendState(to) !== "off" && social.send(to, { type: "cheer", from: data.me.id, n: data.me.name, av: data.me.avatar, lk: myLook(), text: msg, t: now })) {
-      K.toast(t("f.cheerSent", { n: f.n })); return renderFriends();
+      pushChat(to, { me: true, ck: 1, text: msg, t: now }); K.toast(t("f.cheerSent", { n: f.n })); return fxRefresh();
     }
-    renderFriends();
     K.toast(t("f.cheerLink", { n: f.n }));
     return shareLink(t("f.shareCheer", { n: data.me.name, c: msg }), cardLink(myCard({ c: msg, to: to })));
   }
+  function fxRefresh() { if (chatWith) renderChat(); if (current === "friends") renderFriends(); }
   function showCheerModal(f, msg, fid) {
     var card = document.getElementById("modal-card");
     card.className = "card";
@@ -3960,14 +4081,25 @@
     document.getElementById("modal").hidden = false;
   }
 
-  // 頭像：自己和模擬好友用半身人物，其他好友用他們傳來的頭像
-  // 頭像：一律畫對方角色的臉（好友傳來的外觀），還不知道外觀才用 emoji
-  function avOf(id, fallback) {
-    var look = id === "me" ? data.look : (BOTS.filter(function (b) { return b.id === id; })[0] || {}).look || (data.friends[id] && data.friends[id].lk) || (data.reqIn[id] && data.reqIn[id].lk);
-    if (!look) return K.esc(fallback || "🍅");
-    return '<svg viewBox="-21 -66 42 44" aria-hidden="true">' + S.bust(look, true) + '</svg>';
-  }
+  /* --- 小圖示 --- */
+  var FXI = {
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 7 0 1 1 3.6 5.9L4 19.5l1.1-3.7A6.7 6.7 0 0 1 4 12Z"/></svg>',
+    cheer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4l3 .5 9 4.5V5L7 9.5Z"/><path d="M7 14.5 8.5 20h2.8L10 15M19 9.5a3 3 0 0 1 0 5"/></svg>',
+    del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20c.8-3.6 3.6-5.5 7-5.5 2 0 3.6.6 4.8 1.6M16 17h6"/></svg>',
+    send: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.2 2-12.2 2Z"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>',
+    add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20c.8-3.6 3.6-5.5 7-5.5s5.2 1 6.2 2.6M19 13v6M16 16h6"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+  };
+  function mmss(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+  /* --- 好友頁本體 --- */
   var nameEdit = false;
+  function fxIds() { return Object.keys(data.friends).filter(function (id) { return !fxBlocked(id); }); }
   function renderFriends() {
     var el = document.getElementById("view-friends"), html = "";
     if (!data.me.name || nameEdit) {
@@ -3979,108 +4111,345 @@
       html += '<p class="small muted">' + K.esc(t("f.how")) + '</p>';
       el.innerHTML = html; return;
     }
-    var wk = weekKey(), w = myWeek();
     refreshSimFriends();
-    var rows = [{ me: true, n: data.me.name, a: data.me.avatar, m: w.m, p: w.p, s: streak() }];
-    Object.keys(data.friends).forEach(function (id) {
-      var f = data.friends[id], cur = f.k === wk;
-      rows.push({ id: id, n: f.n, a: f.a, m: cur ? f.m : 0, p: cur ? f.p : 0, s: f.s, t: f.t, stale: !cur });
-    });
-    rows.sort(function (a, b) { return b.m - a.m || b.p - a.p || (a.me ? -1 : 1); });
-    var medals = ["🥇", "🥈", "🥉"];
-    html += '<div class="me-line" style="margin-bottom:12px"><span class="av">' + avOf("me") + '</span><b style="flex:1">' + K.esc(data.me.name) + '</b>' +
-      '<button class="linkbtn" type="button" data-act="edit-me">' + K.esc(t("f.edit")) + '</button></div>';
-    html += '<div class="card addf-card"><h3 style="margin:0 0 8px">' + K.esc(t("f.addH")) + '</h3>' +
-      '<div class="myid">' + K.esc(t("f.myId")) + ' <b class="mono">' + K.esc(data.me.id) + '</b><button class="btn ghost" type="button" data-copy="' + K.esc(data.me.id) + '">' + K.esc(t("f.copy")) + '</button></div>' +
-      '<form class="req-form" id="req-form"><input type="text" id="f-id" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + K.esc(t("f.idph")) + '"><button class="btn" type="submit">' + K.esc(t("f.sendReq")) + '</button></form>' +
-      Object.keys(data.reqIn).map(function (id) { var r = data.reqIn[id];
-        return '<div class="req-row"><span class="av">' + avOf(id, r.av) + '</span><span class="who"><b>' + K.esc(r.n) + '</b><span class="small muted">' + K.esc(t("f.reqIn")) + '</span></span>' +
-          '<button class="btn" type="button" data-racc="' + K.esc(id) + '">' + K.esc(t("f.accept")) + '</button><button class="btn ghost" type="button" data-rno="' + K.esc(id) + '">' + K.esc(t("f.decline")) + '</button></div>'; }).join("") +
-      Object.keys(data.reqOut).map(function (id) { var r = data.reqOut[id];
-        return '<div class="req-row"><span class="who"><b>' + K.esc(r.n || id) + '</b><span class="small muted">' + K.esc(t("f.reqOut")) + '</span></span>' +
-          '<button class="linkbtn" type="button" data-rcancel="' + K.esc(id) + '">' + K.esc(t("f.cancel")) + '</button></div>'; }).join("") +
-      '</div>';
-    if (chatWith && data.friends[chatWith]) html += '<div class="card chat" id="chat-box"></div>';
-    html += '<h2>' + K.esc(t("f.boardH")) + '</h2><div class="card"><ol class="board">' + rows.map(function (r, i) {
-      var sub = r.me ? t("f.you") : (r.stale ? t("f.oldweek") : t("f.updated", { d: ago(r.t) }));
-      if (!r.me) { var fs = friendState(r.id); sub += " · " + t("c." + fs); }
-      return '<li class="' + (r.me ? "me" : "") + '"><span class="rk' + (i < 3 && r.m > 0 ? " top" : "") + '">' + (i < 3 && r.m > 0 ? medals[i] : i + 1) + '</span>' +
-        '<span class="av">' + (r.me ? avOf("me") : avOf(r.id, r.a)) + '</span><span class="who"><b>' + K.esc(r.n) + '</b><span>' + K.esc(sub) + (r.s ? " · 🔥" + r.s : "") + '</span></span>' +
-        '<span class="min">' + r.m + '<small>' + t("u.minDot") + K.esc(t("f.pomos", { n: r.p })) + '</small></span>' +
-        (r.me ? "" : '<span class="acts"><button class="btn ghost" type="button" data-chat="' + K.esc(r.id) + '">' + K.esc(t("c.chat")) + (data.unread[r.id] ? " (" + data.unread[r.id] + ")" : "") + '</button><button class="btn ghost" type="button" data-cheer="' + K.esc(r.id) + '">' + K.esc(t("f.cheer")) + '</button>' + (NO_HOME ? "" : '<button class="btn ghost" type="button" data-visit="' + K.esc(r.id) + '">' + K.esc(t("h.visit")) + '</button>') + '</span>') + '</li>';
-    }).join("") + '</ol>' + (rows.length === 1 ? '<p class="small muted" style="margin:8px 0 0">' + K.esc(t("f.boardEmpty")) + '</p>' : "") + '</div>';
-
-    if (cheerTo && data.friends[cheerTo]) {
-      var presets = t("f.presets").split("|");
-      html += '<div class="card" id="composer"><h2 style="margin-top:0">' + K.esc(t("f.composeH", { n: data.friends[cheerTo].n })) + '</h2><div class="presets">' +
-        presets.map(function (p, i) { return '<button type="button" data-preset="' + i + '" aria-pressed="' + (cheerPick === i) + '">' + K.esc(p) + '</button>'; }).join("") + '</div>' +
-        '<label class="field"><span>' + K.esc(t("f.composeCustom")) + '</span><input type="text" id="f-custom" maxlength="40"></label>' +
-        '<div class="btn-row"><button class="btn" type="button" data-act="send-cheer">' + K.esc(t("f.composeSend")) + '</button>' +
-        '<button class="btn ghost" type="button" data-act="cancel-cheer">' + K.esc(t("f.cancel")) + '</button></div></div>';
+    var keep = document.activeElement && document.activeElement.id === "fx-q", liveX = (el.querySelector(".fx-live") || {}).scrollLeft || 0;
+    var ids = fxIds(), order = { free: 0, busy: 1, off: 2 };
+    var on = ids.filter(function (id) { return friendState(id) !== "off"; }).sort(function (a, b) { return ((data.unread[b] || 0) - (data.unread[a] || 0)) || order[friendState(a)] - order[friendState(b)]; });
+    var reqs = Object.keys(data.reqIn).filter(function (id) { return !fxBlocked(id); });
+    html += '<div class="fx-top"><label class="fx-search">' + FXI.search + '<input type="search" id="fx-q" placeholder="' + K.esc(t("fx.search")) + '" autocomplete="off" value="' + K.esc(fx.q) + '"></label>' +
+      '<button class="fx-ib" type="button" data-fx="add" aria-label="' + K.esc(t("fx.add")) + '">' + FXI.add + (reqs.length ? '<span class="fx-badge">' + reqs.length + '</span>' : "") + '</button></div>';
+    if (!fx.q) {
+      if (on.length || ids.length) {
+        html += '<div class="fx-sh"><h2>' + K.esc(t("fx.online")) + '</h2><span>' + K.esc(t("fx.nOnline", { n: on.length })) + '</span></div><div class="fx-live">' +
+          on.map(function (id) {
+            var st = friendState(id), rm = fxRoom(id), l = st === "busy" ? fxLeft(rm) : 0, p = l && rm.l ? Math.round((1 - l / rm.l) * 100) : 100;
+            return '<button class="fx-lv" type="button" data-fxopen="' + K.esc(id) + '"><span class="fx-ring ' + st + '" style="--p:' + p + '%" data-ring="' + K.esc(id) + '"><span class="fx-in">' + fxAv(id, 64) + '</span>' +
+              (st === "busy" ? '<span class="fx-chip" data-left="' + K.esc(id) + '">' + (l ? mmss(l) : "🍅") + '</span>' : '<span class="fx-chip free">' + K.esc(t("fx.free")) + '</span>') + '</span><span class="fx-nm">' + K.esc(data.friends[id].n) + '</span></button>';
+          }).join("") +
+          '<button class="fx-lv add" type="button" data-fx="add"><span class="fx-ring">' + FXI.plus + '</span><span class="fx-nm">' + K.esc(t("fx.addShort")) + '</span></button></div>';
+      }
+      if (reqs.length) html += '<div class="fx-sh"><h2>' + K.esc(t("fx.reqs")) + '</h2><span>' + reqs.length + '</span></div><div class="fx-reqs">' + reqs.map(function (id) {
+        var r = data.reqIn[id], met = data.met[id];
+        return '<div class="fx-rq" id="fxrq-' + K.esc(id) + '">' + fxAv(id, 76, "", r.av) + '<b>' + K.esc(r.n) + '</b><span class="fx-how">' + K.esc(met ? t("fx.metHow", { r: themeName(met.th, met.h), n: met.r }) : t("f.reqIn")) + '</span>' +
+          '<div class="fx-row"><button class="fx-btn soft round" type="button" data-fxno="' + K.esc(id) + '" aria-label="' + K.esc(t("f.decline")) + '">' + FXI.x + '</button><button class="fx-btn leaf" type="button" data-fxok="' + K.esc(id) + '">' + FXI.ok + K.esc(t("f.accept")) + '</button></div></div>';
+      }).join("") + '</div>';
+      var tabs = [["list", t("fx.tabList", { n: ids.length })], ["rank", t("fx.tabRank")], ["cheer", t("fx.tabCheer")]], ti = ["list", "rank", "cheer"].indexOf(fx.tab);
+      html += '<div class="fx-seg" role="tablist"><span class="fx-pill" style="transform:translateX(' + ti * 100 + '%)"></span>' +
+        tabs.map(function (x) { return '<button type="button" role="tab" data-fxtab="' + x[0] + '" aria-selected="' + (fx.tab === x[0]) + '">' + K.esc(x[1]) + '</button>'; }).join("") + '</div>';
     }
-
-    var cheers = data.cheers.slice().reverse().slice(0, 10);
-    html += '<h2>' + K.esc(t("f.cheersH")) + '</h2><div class="card">' + (cheers.length ? cheers.map(function (c) {
-      return '<div class="cheer"><span class="av">' + avOf(c.from, c.a) + '</span><div class="body"><b>' + K.esc(c.n) + '</b> <span class="when">' + K.esc(ago(c.t)) + '</span><div>「' + K.esc(c.c) + '」</div></div>' +
-        (data.friends[c.from] ? '<button class="linkbtn" type="button" data-cheer="' + K.esc(c.from) + '">' + K.esc(t("f.cheerBack")) + '</button>' : "") + '</div>';
-    }).join("") : '<p class="small muted" style="margin:0">' + K.esc(t("f.noCheers")) + '</p>') + '</div>';
-
-    var hasSim = Object.keys(data.friends).some(isBot);
-    html += '<div class="card"><h3 style="margin:0 0 4px">' + K.esc(t("f.simH")) + '</h3><p class="small muted" style="margin:0 0 10px">' + K.esc(t("f.simP")) + '</p>' +
-      '<button class="btn ghost block" type="button" data-act="' + (hasSim ? "sim-off" : "sim-on") + '">' + K.esc(t(hasSim ? "f.simOff" : "f.simOn")) + '</button></div>';
-    var ids = Object.keys(data.friends).filter(function (id) { return !isBot(id); });
-    if (ids.length) html += '<p class="small">' + ids.map(function (id) {
-      return '<button class="linkbtn" type="button" data-unfriend="' + K.esc(id) + '">' + K.esc(t("f.remove")) + " " + K.esc(data.friends[id].n) + '</button>';
-    }).join("　") + '</p>';
-    html += '<p class="small muted">' + K.esc(t("f.how")) + '</p>';
+    if (fx.tab === "list" || fx.q) html += fxList(ids);
+    else if (fx.tab === "rank") html += fxRank(ids);
+    else html += fxCheers();
     el.innerHTML = html;
-    renderChat();
-    var rf = document.getElementById("req-form");
-    if (rf) rf.addEventListener("submit", function (e) { e.preventDefault(); var inp = document.getElementById("f-id"); if (sendFriendReq(inp.value)) renderFriends(); });
-    if (cheerTo) { var cp = document.getElementById("composer"); if (cp) cp.scrollIntoView({ block: "center" }); }
+    var lv = el.querySelector(".fx-live"); if (lv) lv.scrollLeft = liveX;
+    if (keep) { var q = document.getElementById("fx-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    fxSwipe(el);
+  }
+  function fxRow(id) {
+    var f = data.friends[id], st = friendState(id), un = data.unread[id] || 0;
+    return '<div class="fx-sw"><div class="fx-acts"><button class="cheer" type="button" data-fxcheer="' + K.esc(id) + '">' + FXI.cheer + K.esc(t("f.cheer")) + '</button><button class="del" type="button" data-fxdel="' + K.esc(id) + '">' + FXI.del + K.esc(t("f.remove")) + '</button></div>' +
+      '<div class="fx-fr" data-fxopen="' + K.esc(id) + '">' + fxAv(id, 54, st) + '<span class="fx-who"><b>' + K.esc(f.n) + fxFlag(id) + (f.s >= 3 && f.k === weekKey() ? '<span class="fx-streak">🔥' + f.s + '</span>' : "") + '</b><span class="fx-st ' + st + '" data-fxst="' + K.esc(id) + '">' + K.esc(fxStatus(id)) + '</span></span>' +
+      (un ? '<button class="fx-unread" type="button" data-fxchat="' + K.esc(id) + '">' + un + '</button>' : '<button class="fx-qa' + (st === "busy" ? " dim" : "") + '" type="button" data-fxchat="' + K.esc(id) + '" aria-label="' + K.esc(t("c.chat")) + '">' + FXI.chat + '</button>') + '</div></div>';
+  }
+  function fxList(ids) {
+    var q = fx.q.toLowerCase(), list = ids.filter(function (id) { return !q || data.friends[id].n.toLowerCase().indexOf(q) >= 0 || id.indexOf(q) >= 0; });
+    var html = "";
+    if (!ids.length) html += '<div class="fx-empty">' + K.esc(t("fx.noFriends")) + '<br><button class="fx-btn pri" type="button" data-fx="add">' + K.esc(t("fx.add")) + '</button></div>';
+    else if (!list.length) html += '<div class="fx-empty">' + K.esc(t("fx.empty", { q: fx.q })) + '<br><button class="fx-btn soft" type="button" data-fx="add">' + K.esc(t("fx.addById")) + '</button></div>';
+    else {
+      var on = list.filter(function (id) { return friendState(id) !== "off"; }), off = list.filter(function (id) { return friendState(id) === "off"; });
+      off.sort(function (a, b) { return (data.friends[b].seen || 0) - (data.friends[a].seen || 0); });
+      if (on.length) html += '<div class="fx-grp">' + K.esc(t("fx.grpOn", { n: on.length })) + '</div><div class="fx-list">' + on.map(fxRow).join("") + '</div>';
+      if (off.length) html += '<div class="fx-grp">' + K.esc(t("fx.grpOff", { n: off.length })) + '</div><div class="fx-list">' + off.map(fxRow).join("") + '</div>';
+      html += '<p class="fx-hint">' + K.esc(t("fx.swipe")) + '</p>';
+    }
+    if (!fx.q) {
+      var hasSim = Object.keys(data.friends).some(isBot);
+      html += '<div class="fx-sim"><span><b>' + K.esc(t("f.simH")) + '</b><small>' + K.esc(t("f.simP")) + '</small></span><button class="fx-btn soft sm" type="button" data-act="' + (hasSim ? "sim-off" : "sim-on") + '">' + K.esc(t(hasSim ? "f.simOff" : "f.simOn")) + '</button></div>';
+    }
+    return html;
+  }
+  function fxRank(ids) {
+    var wk = weekKey(), w = myWeek(), key = fx.lb === "week" ? "m" : "s", unit = fx.lb === "week" ? "fx.uMin" : "fx.uDay";
+    var all = ids.map(function (id) { var f = data.friends[id], cur = f.k === wk; return { id: id, n: f.n, m: cur ? f.m : 0, s: cur ? f.s : 0 }; });
+    all.push({ id: "me", me: true, n: data.me.name, m: w.m, s: streak() });
+    all.sort(function (a, b) { return b[key] - a[key] || (a.me ? -1 : b.me ? 1 : 0); });
+    var max = all[0][key] || 1, my = all.map(function (x) { return x.me; }).indexOf(true), C = ["#e0a93a", "#a9b1bb", "#c58a5a"];
+    var html = '<div class="fx-lbt"><button type="button" data-fxlb="week" aria-pressed="' + (fx.lb === "week") + '">' + K.esc(t("fx.lbWeek")) + '</button><button type="button" data-fxlb="streak" aria-pressed="' + (fx.lb === "streak") + '">' + K.esc(t("fx.lbStreak")) + '</button></div>';
+    html += '<div class="fx-podium">' + [1, 0, 2].map(function (i) {
+      var x = all[i]; if (!x) return "<div></div>";
+      return '<button type="button" class="fx-pd p' + (i + 1) + '" style="--c:' + C[i] + '"' + (x.me ? "" : ' data-fxopen="' + K.esc(x.id) + '"') + '><span class="fx-crown">' + (i === 0 && x[key] > 0 ? "👑" : "") + '</span>' + fxAv(x.id, i === 0 ? 84 : 64) + '<b>' + K.esc(x.n) + '</b><span class="fx-v">' + K.esc(t(unit, { n: x[key] })) + '</span><span class="fx-base">' + (i + 1) + '</span></button>';
+    }).join("") + '</div>';
+    if (all.length > 3) html += '<div class="fx-list">' + all.slice(3).map(function (x, i) {
+      return '<div class="fx-lbr' + (x.me ? " me" : "") + '"' + (x.me ? "" : ' data-fxopen="' + K.esc(x.id) + '"') + '><span class="fx-rk">' + (i + 4) + '</span>' + fxAv(x.id, 40) + '<span class="fx-who">' + K.esc(x.n) + '<span class="fx-bar"><i style="width:' + Math.round(x[key] / max * 100) + '%"></i></span></span><span class="fx-v">' + K.esc(t(unit, { n: x[key] })) + '</span></div>';
+    }).join("") + '</div>';
+    var ahead = all[my - 1];
+    html += '<div class="fx-mebar">' + fxAv("me", 40) + '<span class="fx-who">' + K.esc(t("fx.rankMe", { n: my + 1 })) + '<small>' + K.esc(ahead ? t("fx.rankGap", { v: t(unit, { n: ahead[key] - all[my][key] + 1 }), n: ahead.n }) : t("fx.rankTop")) + '</small></span><span class="fx-v">' + K.esc(t(unit, { n: all[my][key] })) + '</span></div>';
+    if (ids.length === 0) html += '<p class="fx-hint">' + K.esc(t("f.boardEmpty")) + '</p>';
+    return html;
+  }
+  function fxCheers() {
+    var cs = data.cheers.slice().reverse().filter(function (c) { return !fxBlocked(c.from); }).slice(0, 20);
+    if (!cs.length) return '<div class="fx-empty">' + K.esc(t("f.noCheers")) + '</div>';
+    return '<div class="fx-list">' + cs.map(function (c) {
+      return '<div class="fx-ch">' + fxAv(c.from, 44, "", c.a) + '<div class="fx-bd"><b>' + K.esc(c.n) + '</b><span class="fx-when">' + K.esc(fxAgo(c.t)) + '</span><div><span class="fx-stk">' + K.esc(c.c) + '</span></div></div>' +
+        (data.friends[c.from] ? '<button class="fx-back" type="button" data-fxcheer="' + K.esc(c.from) + '">' + K.esc(t("f.cheerBack")) + '</button>' : "") + '</div>';
+    }).join("") + '</div><p class="fx-hint">' + K.esc(t("fx.cheerInChat")) + '</p>';
   }
 
-  document.getElementById("view-friends").addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b) return;
-    var ds = b.dataset;
-    if (ds.preset != null) { cheerPick = +ds.preset; return sendCheer(t("f.presets").split("|")[cheerPick]); }
-    if (ds.cheer) { cheerTo = ds.cheer; cheerPick = 0; return renderFriends(); }
-    if (ds.racc) { acceptReq(ds.racc); return renderFriends(); }
-    if (ds.rno) { declineReq(ds.rno); return renderFriends(); }
-    if (ds.rcancel) { cancelReq(ds.rcancel); return renderFriends(); }
-    if (ds.chat) { openChat(ds.chat); return; }
-    if (ds.visit) { visitHome(ds.visit); return; }
-    if (ds.act === "close-chat") { chatWith = null; return renderFriends(); }
-    if (ds.act === "send-chat") { sendChat(); return; }
-    if (ds.unfriend) {
-      if (!confirm(t("f.removeConfirm", { n: data.friends[ds.unfriend].n }))) return;
-      delete data.friends[ds.unfriend]; persist(); return renderFriends();
+  /* --- 往左滑：打氣、移除 --- */
+  function fxSwipe(root) {
+    root.querySelectorAll(".fx-fr").forEach(function (row) {
+      var x0 = 0, y0 = 0, dx = 0, on = false, locked = null, base = 0, W = 156;
+      row.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse" && e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; on = true; locked = null; base = row._open ? -W : 0; });
+      row.addEventListener("pointermove", function (e) {
+        if (!on) return; var mx = e.clientX - x0, my = e.clientY - y0;
+        if (locked === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { locked = Math.abs(mx) > Math.abs(my); if (locked) { try { row.setPointerCapture(e.pointerId); } catch (er) {} row.classList.add("drag"); } }
+        if (!locked) return; dx = Math.min(0, Math.max(-W - 30, base + mx)); row.style.transform = "translateX(" + dx + "px)";
+      });
+      var end = function () {
+        if (!on) return; on = false; row.classList.remove("drag");
+        if (locked) {
+          row._open = dx < -70; row.style.transform = row._open ? "translateX(-" + W + "px)" : "";
+          if (row._open) root.querySelectorAll(".fx-fr").forEach(function (o) { if (o !== row && o._open) { o._open = false; o.style.transform = ""; } });
+          row._moved = true; setTimeout(function () { row._moved = false; }, 60);
+        }
+      };
+      row.addEventListener("pointerup", end); row.addEventListener("pointercancel", end);
+    });
+  }
+
+  /* --- 底部面板 --- */
+  function fxSheet(kind, html, id) {
+    fx.sheet = kind; fx.sid = id || null;
+    var sh = document.getElementById("fx-sheet"), body = document.getElementById("fx-sheet-body"), keepTop = sh.classList.contains("on") && sh._kind === kind && sh._id === id;
+    var top = sh.scrollTop; body.innerHTML = html; sh._kind = kind; sh._id = id;
+    sh.hidden = false; document.getElementById("fx-scrim").hidden = false;
+    sh.scrollTop = keepTop ? top : 0;
+    requestAnimationFrame(function () { sh.classList.add("on"); document.getElementById("fx-scrim").classList.add("on"); });
+    document.body.classList.add("fx-lock");
+  }
+  function fxCloseSheet(keepLock) {
+    var sh = document.getElementById("fx-sheet"); if (!sh || sh.hidden) { fx.sheet = ""; return; }
+    fx.sheet = ""; fx.sid = null; sh.classList.remove("on"); sh.style.transform = "";
+    var sc = document.getElementById("fx-scrim"); sc.classList.remove("on");
+    if (!keepLock && !chatWith) document.body.classList.remove("fx-lock");
+    setTimeout(function () { if (!fx.sheet) { sh.hidden = true; sc.hidden = true; } }, 340);
+  }
+  function fxCloseAll() { fxCloseSheet(); closeChat(); }
+  function fxProfile(id, soft) {
+    var f = data.friends[id]; if (!f) return fxCloseSheet();
+    if (soft && fx.sheet !== "profile") return;
+    var st = friendState(id), rm = fxRoom(id), cur = f.k === weekKey(), cta;
+    if (rm && rm.kd === "room" && rm.c) {
+      cta = session && session.code === rm.c ? '<button class="fx-btn soft cta" type="button" disabled>' + K.esc(t("fx.same")) + '</button>'
+        : '<button class="fx-btn tom cta" type="button" data-fxjoin="' + K.esc(id) + '">' + K.esc(t(st === "busy" ? "fx.joinFocus" : "fx.join", { n: f.n, r: roomLabel(rm) })) + '</button>';
+    } else if (st === "off" && !isBot(id)) cta = '<button class="fx-btn soft cta" type="button" disabled>' + K.esc(t("fx.offInv", { n: f.n })) + '</button>';
+    else cta = '<button class="fx-btn pri cta" type="button" data-fxinv="' + K.esc(id) + '">' + K.esc(t("fx.invite", { n: f.n })) + '</button>';
+    var tg = f.tg || 0, best = "";
+    if (f.tth) best = Object.keys(f.tth).sort(function (a, b) { return f.tth[b] - f.tth[a]; })[0] || "";
+    fxSheet("profile",
+      '<div class="fx-hero">' + fxBody(id) + '<span class="fx-floor"></span><span class="fx-stp ' + st + '"><i></i><span data-fxst="' + K.esc(id) + '">' + K.esc(fxStatus(id)) + '</span></span>' +
+      '<button class="fx-more" type="button" data-fxmore="' + K.esc(id) + '" aria-label="' + K.esc(t("fx.more")) + '">' + FXI.more + '</button></div>' +
+      '<div class="fx-pname">' + K.esc(f.n) + fxFlag(id) + '</div><div class="fx-pmeta">' + K.esc(t("fx.friendId")) + ' <span class="mono">' + K.esc(id) + '</span>' + (f.since ? " · " + K.esc(t("fx.since", { d: new Date(f.since).toLocaleDateString(K.locale()) })) : "") + '</div>' +
+      '<div class="fx-stats"><div><b>' + (cur ? f.m : 0) + '</b><span>' + K.esc(t("fx.sWeek")) + '</span></div><div><b>' + (cur && f.s ? "🔥" + f.s : "0") + '</b><span>' + K.esc(t("fx.sStreak")) + '</span></div><div><b>' + (f.hr ? Math.round(f.hr / 60) : "—") + '</b><span>' + K.esc(t("fx.sHours")) + '</span></div></div>' +
+      cta +
+      '<div class="fx-acts2"><button type="button" data-fxchat="' + K.esc(id) + '">' + FXI.chat + K.esc(t("c.chat")) + '</button><button type="button" data-fxcheer="' + K.esc(id) + '">' + FXI.cheer + K.esc(t("f.cheer")) + '</button></div>' +
+      '<div class="fx-together"><span class="fx-th"' + (best || (rm && rm.th) ? ' style="background-image:url(thumbs/' + K.esc(best || rm.th) + '.jpg)"' : "") + '></span><span>' + K.esc(tg ? t("fx.together", { n: tg, r: themeName(best || "home", f.n) }) : t("fx.together0")) + '</span></div>', id);
+  }
+  function fxCheerSheet(id) {
+    var f = data.friends[id]; if (!f) return;
+    var ps = t("f.presets").split("|"); fx.pick = 0;
+    fxSheet("cheer", '<h3 class="fx-h3">' + K.esc(t("f.composeH", { n: f.n })) + '</h3><div class="fx-cav">' + fxAv(id, 84, friendState(id)) + '</div>' +
+      '<div class="fx-cheers">' + ps.map(function (p, i) { return '<button type="button" data-fxpick="' + i + '" aria-pressed="' + (i === 0) + '">' + K.esc(p) + '</button>'; }).join("") + '</div>' +
+      '<input class="fx-in1" id="fx-custom" maxlength="40" placeholder="' + K.esc(t("f.composeCustom")) + '">' +
+      '<button class="fx-btn tom cta" type="button" data-fxsend="' + K.esc(id) + '">' + K.esc(t("f.composeSend")) + '</button>' +
+      (friendState(id) === "busy" ? '<p class="fx-hint">' + K.esc(t("fx.cheerQuiet", { n: f.n })) + '</p>' : ""), id);
+  }
+  function fxMore(id) {
+    var f = data.friends[id]; if (!f) return;
+    fxSheet("more", '<h3 class="fx-h3">' + K.esc(f.n) + '</h3><div class="fx-menu">' +
+      '<button type="button" data-fx="mute" data-id="' + K.esc(id) + '">' + K.esc(t(data.muted[id] ? "fx.unmute" : "fx.mute")) + '</button>' +
+      '<button type="button" class="red" data-fxdel="' + K.esc(id) + '">' + FXI.del + K.esc(t("f.remove")) + '</button>' +
+      (isBot(id) ? "" : '<button type="button" class="red" data-fx="block" data-id="' + K.esc(id) + '">' + K.esc(t("fx.block")) + '</button><small>' + K.esc(t("fx.blockP")) + '</small>') +
+      '<button type="button" data-fx="close">' + K.esc(t("f.cancel")) + '</button></div>', id);
+  }
+  function fxAddSheet() {
+    var reqs = Object.keys(data.reqIn).filter(function (id) { return !fxBlocked(id); }), outs = Object.keys(data.reqOut), met = fxMet(), bl = Object.keys(data.blocked);
+    fxSheet("add", '<h3 class="fx-h3">' + K.esc(t("fx.add")) + '</h3>' +
+      (reqs.length ? '<div class="fx-lbl">' + K.esc(t("fx.waiting")) + '</div><div class="fx-list">' + reqs.map(function (id) { var r = data.reqIn[id];
+        return '<div class="fx-rec">' + fxAv(id, 46, "", r.av) + '<span class="fx-who"><b>' + K.esc(r.n) + '</b><span>' + K.esc(t("f.reqIn")) + '</span></span><button class="fx-btn soft round sm" type="button" data-fxno="' + K.esc(id) + '" aria-label="' + K.esc(t("f.decline")) + '">' + FXI.x + '</button><button class="fx-btn leaf sm" type="button" data-fxok="' + K.esc(id) + '">' + K.esc(t("f.accept")) + '</button></div>'; }).join("") + '</div>' : "") +
+      '<div class="fx-lbl">' + K.esc(t("fx.myCard")) + '</div><div class="fx-idcard">' + fxAv("me", 72) + '<div class="fx-idt"><b>' + K.esc(data.me.name) + fxFlag("me") + '</b><span class="mono">' + K.esc(data.me.id) + '</span></div><span class="fx-qr" id="fx-qr"></span></div>' +
+      '<p class="fx-hint" style="text-align:left;margin:6px 4px 0">' + K.esc(t("fx.qrP")) + '</p>' +
+      '<div class="fx-2"><button class="fx-btn soft" type="button" data-copy="' + K.esc(data.me.id) + '">' + K.esc(t("fx.copyId")) + '</button><button class="fx-btn pri" type="button" data-act="invite">' + K.esc(t("fx.share")) + '</button></div>' +
+      '<div class="fx-lbl">' + K.esc(t("fx.enterId")) + '</div><form class="fx-field" id="fx-req"><input id="f-id" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + K.esc(t("f.idph")) + '"><button class="fx-btn tom" type="submit">' + K.esc(t("f.sendReq")) + '</button></form><div class="fx-note" id="fx-note">' + K.esc(t("fx.idNote")) + '</div>' +
+      (outs.length ? '<div class="fx-lbl">' + K.esc(t("fx.sent")) + '</div><div class="fx-list">' + outs.map(function (id) { var r = data.reqOut[id];
+        return '<div class="fx-rec">' + fxAv(id, 46) + '<span class="fx-who"><b>' + K.esc(r.n || id) + '</b><span>' + K.esc(t("f.reqOut")) + '</span></span><button class="fx-btn soft sm" type="button" data-fxcancel="' + K.esc(id) + '">' + K.esc(t("f.cancel")) + '</button></div>'; }).join("") + '</div>' : "") +
+      (met.length ? '<div class="fx-lbl">' + K.esc(t("fx.recent")) + '</div><div class="fx-list">' + met.map(function (id) { var x = data.met[id];
+        return '<div class="fx-rec">' + fxAv(id, 46) + '<span class="fx-who"><b>' + K.esc(x.n) + fxFlagCode(x.fl) + '</b><span>' + K.esc(t("fx.recentRow", { d: fxAgo(x.t), r: themeName(x.th, x.h), n: x.r })) + '</span></span>' +
+          (data.reqOut[id] ? '<span class="fx-small">' + K.esc(t("f.reqWait")) + '</span>' : '<button class="fx-btn soft sm" type="button" data-fxmet="' + K.esc(id) + '">' + K.esc(t("s.addFriend")) + '</button>') + '</div>'; }).join("") + '</div><p class="fx-hint">' + K.esc(t("fx.recentP")) + '</p>' : "") +
+      '<label class="fx-tog"><span><b>' + K.esc(t("fx.showRoom")) + '</b><small>' + K.esc(t("fx.showRoomP")) + '</small></span><span class="switch"><input type="checkbox" id="fx-showroom"' + (data.opts.hideRoom ? "" : " checked") + '><span></span></span></label>' +
+      (bl.length ? '<div class="fx-lbl">' + K.esc(t("fx.blockedH")) + '</div><div class="fx-list">' + bl.map(function (id) {
+        return '<div class="fx-rec"><span class="fx-who"><b>' + K.esc(data.blocked[id].n || id) + '</b><span class="mono">' + K.esc(id) + '</span></span><button class="fx-btn soft sm" type="button" data-fxunblock="' + K.esc(id) + '">' + K.esc(t("fx.unblock")) + '</button></div>'; }).join("") + '</div>' : "") +
+      '<p class="fx-hint" style="text-align:left">' + K.esc(t("f.how")) + '</p>');
+    fxQR();
+  }
+  function fxFlagCode(fl) { return fl && S.flag(fl) ? '<span class="fx-fl">' + S.flag(fl) + '</span>' : ""; }
+  // QR：朋友用相機掃，會打開網頁版並送出好友邀請（程式庫用到才載入）
+  var WEB = "https://ziyaoyan1229-debug.github.io/kaida/apps/pomodoro/";
+  function addLink() { return (/^https?:$/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname) ? location.origin + location.pathname : WEB) + "#add=" + data.me.id; }
+  function fxQR() {
+    var el = document.getElementById("fx-qr"); if (!el) return;
+    var draw = function () {
+      if (!window.qrcode || !document.getElementById("fx-qr")) return;
+      var q = window.qrcode(0, "M"); q.addData(addLink()); q.make();
+      document.getElementById("fx-qr").innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true });
+    };
+    if (window.qrcode) return draw();
+    if (!fxQR.loading) { fxQR.loading = true; var sc = document.createElement("script"); sc.src = "vendor/qrcode.min.js?v=" + FX_V; sc.onload = draw; document.head.appendChild(sc); }
+  }
+  function fxBanner(id, title, text) {
+    var b = document.getElementById("fx-banner");
+    b.innerHTML = (id ? fxAv(id, 38) : "") + '<span><b>' + K.esc(title) + '</b>' + K.esc(text || "") + '</span>';
+    b.hidden = false; requestAnimationFrame(function () { b.classList.add("on"); });
+    b.onclick = function () { b.classList.remove("on"); if (id && data.friends[id]) { if (current !== "friends") show("friends"); openChat(id); } };
+    clearTimeout(fxBanner.t); fxBanner.t = setTimeout(function () { b.classList.remove("on"); }, 3600);
+  }
+  function fxBurst(el, emo) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !el) return;
+    var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top;
+    for (var i = 0; i < 12; i++) { var s = document.createElement("span"); s.className = "fx-burst"; s.textContent = emo; var a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 90; s.style.left = x + "px"; s.style.top = y + "px"; s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", (Math.sin(a) * d - 40) + "px"); s.style.setProperty("--r", (Math.random() * 360) + "deg"); document.body.appendChild(s); setTimeout(s.remove.bind(s), 1100); }
+  }
+  function fxBuzz() { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {} }
+  function fxRemove(id) {
+    var f = data.friends[id]; if (!f || !confirm(t("f.removeConfirm", { n: f.n }))) return false;
+    delete data.friends[id]; delete data.unread[id]; if (chatWith === id) closeChat();
+    persist(); updateBadge(); friendSocial(); return true;
+  }
+  function fxBlock(id) {
+    var f = data.friends[id] || data.reqIn[id] || {}; if (!confirm(t("fx.blockConfirm", { n: f.n || id }))) return;
+    data.blocked[id] = { n: f.n || id, t: Date.now() };
+    if (data.reqIn[id] && social) social.clearRequest(id);
+    if (data.reqOut[id]) cancelReq(id);
+    delete data.friends[id]; delete data.reqIn[id]; delete data.chats[id]; delete data.unread[id]; delete data.met[id];
+    if (chatWith === id) closeChat();
+    persist(); updateBadge(); friendSocial(); K.toast(t("fx.blocked", { n: f.n || id }));
+  }
+  // 加入好友現在的房間
+  function fxJoin(id) {
+    var rm = fxRoom(id); if (!rm || rm.kd !== "room" || !rm.c) return;
+    fxCloseAll();
+    if (session && session.code === rm.c) { show("session"); return; }
+    if (session) leave(true);
+    pendingCode = rm.c; startHop(); openRoom(false, rm.c);
+  }
+  // 邀請好友：已經在房間就直接傳房號；還沒有就先開一間私人房間，開好再傳
+  var fxPendingInv = null;
+  function fxInvite(id) {
+    var f = data.friends[id]; if (!f) return;
+    if (isBot(id)) { K.toast(t("inv.done", { n: f.n })); return fxCloseSheet(); }
+    if (session && session.kind === "room" && session.code) return fxSendInv(id);
+    fxPendingInv = id; fxCloseAll(); openRoom(true, null, 0, false);
+  }
+  function fxSendInv(id) {
+    var f = data.friends[id]; if (!f || !session || !session.code) return;
+    if (social && social.send(id, { type: "invite", from: data.me.id, n: data.me.name, av: data.me.avatar, lk: myLook(), code: session.code, th: session.theme || "", t: Date.now() })) {
+      invSent[id] = Date.now(); pushChat(id, { me: true, inv: session.code, th: session.theme || "", h: session.host || "", text: "", t: Date.now() });
+      K.toast(t("inv.done", { n: f.n })); fxCloseSheet();
+    } else K.toast(t("c.noNet"));
+  }
+
+  /* --- 點擊 --- */
+  function fxClick(e) {
+    var b = e.target.closest("[data-fx],[data-fxopen],[data-fxtab],[data-fxlb],[data-fxchat],[data-fxcheer],[data-fxdel],[data-fxok],[data-fxno],[data-fxcancel],[data-fxjoin],[data-fxinv],[data-fxmore],[data-fxpick],[data-fxsend],[data-fxmet],[data-fxquick],[data-fxunblock],[data-act]");
+    if (!b) return; var d = b.dataset;
+    var row = b.closest(".fx-fr"); if (row && row._moved) return;
+    if (row && row._open) { row._open = false; row.style.transform = ""; if (d.fxopen) return; }
+    if (d.fxtab) { fx.tab = d.fxtab; return renderFriends(); }
+    if (d.fxlb) { fx.lb = d.fxlb; return renderFriends(); }
+    if (d.fxchat) { fxBuzz(); return openChat(d.fxchat); }
+    if (d.fxcheer) return fxCheerSheet(d.fxcheer);
+    if (d.fxpick != null) { fx.pick = +d.fxpick; document.querySelectorAll("[data-fxpick]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); var ci = document.getElementById("fx-custom"); if (ci) ci.value = ""; return; }
+    if (d.fxsend) { var cu = (document.getElementById("fx-custom") || {}).value || ""; fxBurst(b, "🍅"); fxBuzz(); return sendCheer(cu.trim() || t("f.presets").split("|")[fx.pick || 0], d.fxsend); }
+    if (d.fxdel) { var nmd = (data.friends[d.fxdel] || {}).n; if (fxRemove(d.fxdel)) { fxCloseSheet(); renderFriends(); K.toast(t("fx.removed", { n: nmd })); } return; }
+    if (d.fxok || d.fxno) {
+      var id = d.fxok || d.fxno, card = document.getElementById("fxrq-" + id), nm = (data.reqIn[id] || {}).n;
+      if (card) card.classList.add("gone");
+      if (d.fxok) { fxBurst(b, "🎉"); fxBuzz(); }
+      setTimeout(function () {
+        if (d.fxok) { acceptReq(id); if (data.friends[id]) data.friends[id].since = Date.now(); persist(); fxBanner(id, t("fx.acceptedT", { n: nm }), t("fx.sayHi")); } else declineReq(id);
+        renderFriends(); if (fx.sheet === "add") fxAddSheet();
+      }, card ? 320 : 0);
+      return;
     }
-    switch (ds.act) {
+    if (d.fxcancel) { cancelReq(d.fxcancel); renderFriends(); return fxAddSheet(); }
+    if (d.fxmet) { var mt = data.met[d.fxmet]; if (mt && sendFriendReq(d.fxmet, mt.n)) fxAddSheet(); return; }
+    if (d.fxunblock) { delete data.blocked[d.fxunblock]; persist(); return fxAddSheet(); }
+    if (d.fxquick) return sendChat(d.fxquick);
+    if (d.fxjoin) return fxJoin(d.fxjoin);
+    if (d.fxinv) return fxInvite(d.fxinv);
+    if (d.fxmore) return fxMore(d.fxmore);
+    if (d.fxopen) { fxBuzz(); return fxProfile(d.fxopen); }
+    switch (d.fx) {
+      case "add": return fxAddSheet();
+      case "close": return fxCloseSheet();
+      case "chat-back": return closeChat();
+      case "notify": fx.notify[chatWith] = !fx.notify[chatWith]; fx.prev[chatWith] = friendState(chatWith); return renderChat();
+      case "mute": if (data.muted[d.id]) delete data.muted[d.id]; else data.muted[d.id] = 1; persist(); K.toast(t(data.muted[d.id] ? "fx.muted" : "fx.unmuted", { n: (data.friends[d.id] || {}).n })); return fxCloseSheet();
+      case "block": fxCloseSheet(); fxBlock(d.id); return renderFriends();
+    }
+    switch (d.act) {
       case "save-me":
-        var nm = document.getElementById("f-name").value.trim().slice(0, 16);
-        if (!nm) { K.toast(t("f.needName")); return; }
-        data.me.name = nm; data.me.avatar = draftAvatar; nameEdit = false; persist(); startSocial(); syncMe(); renderChip(); return renderFriends();
-      case "edit-me": draftAvatar = data.me.avatar; nameEdit = true; renderFriends(); var fi = document.getElementById("f-name"); if (fi) fi.focus(); return;
+        var nm2 = document.getElementById("f-name").value.trim().slice(0, 16);
+        if (!nm2) { K.toast(t("f.needName")); return; }
+        data.me.name = nm2; data.me.avatar = draftAvatar; nameEdit = false; persist(); startSocial(); syncMe(); renderChip(); return renderFriends();
       case "cancel-name": nameEdit = false; return renderFriends();
-      case "invite": var w = myWeek(); return shareLink(t("f.shareText", { n: data.me.name, m: w.m }), cardLink(myCard()));
-      case "cancel-cheer": cheerTo = null; return renderFriends();
+      case "invite": var w = myWeek(); return shareLink(t("f.shareText", { n: data.me.name, m: w.m }), addLink());
       case "sim-on":
-        BOTS.forEach(function (b, i) { if (!data.friends[b.id]) data.friends[b.id] = { n: b.name, a: SIM_AV[i], k: "", m: 0, p: 0, s: 0, t: Date.now() }; });
+        BOTS.forEach(function (bt, i) { if (!data.friends[bt.id]) data.friends[bt.id] = { n: bt.name, a: SIM_AV[i], fl: bt.fl, k: "", m: 0, p: 0, s: 0, t: Date.now(), since: Date.now() }; });
         persist(); K.toast(t("f.simAdded")); return renderFriends();
       case "sim-off":
         Object.keys(data.friends).filter(isBot).forEach(function (id) { delete data.friends[id]; delete data.chats[id]; delete data.unread[id]; });
-        if (chatWith && isBot(chatWith)) chatWith = null;
+        if (chatWith && isBot(chatWith)) closeChat();
         persist(); updateBadge(); return renderFriends();
-      case "send-cheer":
-        var custom = document.getElementById("f-custom").value.trim();
-        return sendCheer(custom || t("f.presets").split("|")[cheerPick]);
     }
-  });
+  }
+  (function () {
+    var root = document.createElement("div");
+    root.innerHTML = '<div class="fx-scrim" id="fx-scrim" hidden></div><div class="fx-sheet" id="fx-sheet" role="dialog" aria-modal="true" hidden><div class="fx-grab" id="fx-grab"><i></i></div><div id="fx-sheet-body"></div></div>' +
+      '<div class="fx-chat" id="fx-chat" role="dialog" aria-modal="true" hidden></div><div class="fx-banner" id="fx-banner" hidden></div>';
+    while (root.firstChild) document.body.appendChild(root.firstChild);
+    ["view-friends", "fx-sheet", "fx-chat"].forEach(function (k) { document.getElementById(k).addEventListener("click", fxClick); });
+    document.getElementById("fx-scrim").addEventListener("click", function () { fxCloseSheet(); });
+    document.getElementById("view-friends").addEventListener("input", function (e) { if (e.target.id === "fx-q") { fx.q = e.target.value.trim(); renderFriends(); } });
+    var sh = document.getElementById("fx-sheet");
+    sh.addEventListener("input", function (e) {
+      if (e.target.id !== "f-id") return; var v = e.target.value.trim(), n = document.getElementById("fx-note"), ok = /^[A-Za-z0-9]{4,16}$/.test(v);
+      e.target.className = !v ? "" : ok ? "ok" : "bad"; n.className = "fx-note" + (v && !ok ? " bad" : ""); n.textContent = t(!v ? "fx.idNote" : ok ? "fx.idOk" : "f.badId");
+    });
+    sh.addEventListener("submit", function (e) { if (e.target.id !== "fx-req") return; e.preventDefault(); var inp = document.getElementById("f-id"); if (sendFriendReq(inp.value)) { fxBuzz(); fxAddSheet(); } });
+    sh.addEventListener("change", function (e) { if (e.target.id === "fx-showroom") { data.opts.hideRoom = !e.target.checked; persist(); if (social) social.setRoom(roomInfo()); } });
+    // 往下拉關掉面板
+    var y0 = 0, dy = 0, on = false;
+    sh.addEventListener("pointerdown", function (e) { if (e.target.closest("#fx-grab") || (sh.scrollTop <= 0 && e.target.closest(".fx-hero"))) { on = true; y0 = e.clientY; dy = 0; sh.classList.add("drag"); } });
+    addEventListener("pointermove", function (e) { if (!on) return; dy = Math.max(0, e.clientY - y0); sh.style.transform = "translateY(" + dy + "px)"; });
+    var up = function () { if (!on) return; on = false; sh.classList.remove("drag"); sh.style.transform = ""; if (dy > 110) fxCloseSheet(); };
+    addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    // 倒數和進度圈每秒動一下
+    setInterval(function () {
+      if (current !== "friends" && !chatWith) return;
+      fxIds().forEach(function (id) {
+        var rm = fxRoom(id), l = fxLeft(rm);
+        document.querySelectorAll('[data-left="' + id + '"]').forEach(function (x) { x.textContent = l ? mmss(l) : "🍅"; });
+        if (l && rm.l) document.querySelectorAll('[data-ring="' + id + '"]').forEach(function (x) { x.style.setProperty("--p", Math.round((1 - l / rm.l) * 100) + "%"); });
+        if (Date.now() % 60000 < 1000) document.querySelectorAll('[data-fxst="' + id + '"]').forEach(function (x) { x.textContent = fxStatus(id); });
+      });
+    }, 1000);
+  })();
   document.getElementById("modal").addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (e.target.id === "modal" || (b && b.dataset.act === "close-modal")) { this.hidden = true; return; }
-    if (b && b.dataset.cheer) { this.hidden = true; cheerTo = b.dataset.cheer; cheerPick = 0; show("friends"); }
+    if (b && b.dataset.cheer) { this.hidden = true; if (current !== "friends") show("friends"); fxCheerSheet(b.dataset.cheer); }
   });
   function copyText(v) {
     var done = function () { K.toast(t("f.copied")); };
@@ -4183,12 +4552,12 @@
     if (b.dataset.invlink) { if (session && session.code) shareLink(t("s.inviteText", { code: session.code }), location.origin + location.pathname + "#room=" + session.code); return; }
     if (b.dataset.inv) {
       var id = b.dataset.inv, f = data.friends[id]; if (!session || !f) return;
-      if (social && social.send(id, { type: "invite", from: data.me.id, n: data.me.name, av: data.me.avatar, lk: myLook(), code: session.code, th: session.theme || "", t: Date.now() })) { invSent[id] = Date.now(); K.toast(t("inv.done", { n: f.n })); showInvite(); }
+      if (social && social.send(id, { type: "invite", from: data.me.id, n: data.me.name, av: data.me.avatar, lk: myLook(), code: session.code, th: session.theme || "", t: Date.now() })) { invSent[id] = Date.now(); pushChat(id, { me: true, inv: session.code, th: session.theme || "", h: session.host || "", text: "", t: Date.now() }); K.toast(t("inv.done", { n: f.n })); showInvite(); }
       else K.toast(t("c.noNet"));
       return;
     }
     if (b.dataset.invjoin) {
-      var code = b.dataset.invjoin; document.getElementById("modal").hidden = true;
+      var code = b.dataset.invjoin; document.getElementById("modal").hidden = true; fxCloseAll();
       if (session && session.code === code) return;
       if (session) leave(true);
       pendingCode = code; startHop(); openRoom(false, code);
