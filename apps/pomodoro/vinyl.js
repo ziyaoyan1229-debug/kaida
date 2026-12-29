@@ -1,7 +1,7 @@
 /* 軟膠玩具風：把烘好光的房間和公仔零件接到 3D 讀書房上。每間房間一個檔 vinyl/<主題>.bin，公仔零件在 vinyl/chars.bin
    房間的光分三份：燈光（一直亮）、爐火（會閃）、日光（跟著真的時間），每一格依時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261229w";
+import GLOW from "./glow.js?v=20261229x";
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), C = (c) => new THREE.Color(c), S = Math.sin;
 const ATLAS = ["floor", "walls", "props", "furn", "soft"];

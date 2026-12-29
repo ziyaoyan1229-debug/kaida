@@ -844,8 +844,18 @@
   .shop-head { position: sticky; top: 0; z-index: 6; background: var(--paper); margin: 0 -16px; padding: 8px 16px 6px; box-shadow: 0 6px 10px -8px rgba(0,0,0,.25); }
   .shop-head .card { margin: 0; }
   .shop-head .card { padding: 10px 14px; }
-  .shop-head .shop-top svg { width: 84px; height: 81px; }
-  .shop-head .shop-top p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .shop-head .shop-top { align-items: stretch; gap: 12px; }
+  .shop-head .shop-doll { width: 43%; max-width: 200px; height: auto; aspect-ratio: 43 / 60; }
+  .shop-head .shop-doll svg { display: block; width: 100%; height: 100%; }
+  .shop-wr { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .shop-wr h3 { margin: 0 0 6px; font-size: 15px; }
+  .shop-wr .shop.mini { grid-template-columns: repeat(2, 1fr); gap: 6px; flex: 1; max-height: 0; min-height: 100%; overflow-y: auto; align-content: start; scrollbar-width: none; }
+  .shop-wr .shop.mini .it { padding: 4px; }
+  .shop-wr .shop.mini .it svg, .shop-wr .shop.mini .it img { width: 52px; height: 52px; }
+  .shop-wr .shop.mini .it b { font-size: 12px; line-height: 1.25; }
+  .shop-wr .shop.mini .it .small { display: none; }
+  .shop-wr .shop.mini .it .btn { min-height: 28px; font-size: 12px; margin-top: 4px; padding: 2px 6px; }
+  .shop-wr .swrow.mini { margin: 0; }
   .shop-head .cats { position: static; margin: 10px -16px 0; }
   .swrow { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 14px; }
   .swc { position: relative; width: 38px; height: 38px; border-radius: 50%; padding: 0; cursor: pointer; border: 1px solid var(--line); box-shadow: 0 0 0 2px var(--paper); }
@@ -992,9 +1002,9 @@
         <g class="rb-spark"><circle class="sp s1" cx="62" cy="196" r="3" fill="#FFD36B"/><circle class="sp s2" cx="140" cy="192" r="2.6" fill="#FFB347"/><circle class="sp s3" cx="92" cy="200" r="2.2" fill="#FFE9A0"/><circle class="sp s4" cx="122" cy="198" r="2.8" fill="#FFC247"/></g>
         <!-- 番茄公仔：跟角色一樣的軟膠材質，圓圓實心眼睛，休息時笑眼 -->
         <g class="rb-tom">
-          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261229w" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261229w" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261229w" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261229x" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261229x" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261229x" x="6" y="0" width="188" height="176"/>
         </g>
         <!-- 熱氣 -->
         <g class="rb-steam" fill="none" stroke-width="5" stroke-linecap="round"><path class="st t1" d="M58 34C50 24 64 16 56 4"/><path class="st t2" d="M146 38C138 28 152 20 144 8"/></g>
@@ -1076,10 +1086,10 @@
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="../shared/kaida-app.js?v=20261229w"></script>
+<script src="../shared/kaida-app.js?v=20261229x"></script>
 <script>/* 語言：繁中、英文寫在這頁；簡中、日文、韓文放 lang/，只載入選到的那一種。老玩家沒選過就當作繁中，不再問 */
 (function (K) {
-  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261229w"; };
+  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261229x"; };
   var l = K.lang(); if (l !== "zh" && l !== "en") document.write('<script src="' + K.langSrc(l) + '"><\/script>');
   if (!K.langChosen()) {
     var old = false; try { old = !!(localStorage.getItem("kaida-acct") || localStorage.getItem("kaida-pomodoro-v1")); } catch (e) {}
@@ -1087,14 +1097,14 @@
   }
 })(window.Kaida);</script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261229w"></script>
-<script src="net.js?v=20261229w"></script>
-<script src="music.js?v=20261229w"></script>
-<script type="module" src="scene3d.js?v=20261229w" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="home3d.js?v=20261229w"></script>
-<script type="module" src="portrait.js?v=20261229w"></script>
-<script src="books.js?v=20261229w"></script>
-<script type="module" src="account.js?v=20261229w"></script>
+<script src="scene.js?v=20261229x"></script>
+<script src="net.js?v=20261229x"></script>
+<script src="music.js?v=20261229x"></script>
+<script type="module" src="scene3d.js?v=20261229x" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="home3d.js?v=20261229x"></script>
+<script type="module" src="portrait.js?v=20261229x"></script>
+<script src="books.js?v=20261229x"></script>
+<script type="module" src="account.js?v=20261229x"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -2058,6 +2068,7 @@
     if (v === "session" && current !== "session") { window.scrollTo(0, 0); showLoad(); }
     if (hopOn) { if (v === "session") endHop(); else if (v !== "rooms") endHop(true); }
     if (current === "char" && v !== "char") { dropTrialColors(); charStop(); }
+    if (current === "shop" && v !== "shop") shopStop();
     current = v;
     document.body.classList.toggle("in-room", v === "session");
     applyRoomBar();
@@ -2130,7 +2141,7 @@
   var readerSpec = null, readerPlay = null;
   // 照片出來之後再拍會動的版本，拍好直接換上去；主頁重畫時會自己跟過去
   function readerLive() {
-    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261229w").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
+    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261229x").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
   }
   var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
@@ -2622,7 +2633,7 @@
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261229w").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20261229x").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2634,10 +2645,6 @@
     if (shopTry.set) wearItem(PL, S.item(shopTry.set));
     Object.keys(shopTry).forEach(function (k) { if (k === "set") return; if (S.STACK.indexOf(k) >= 0) { if (!S.has(PL[k], shopTry[k])) PL[k] = S.toggle(PL[k], shopTry[k]); } else PL[k] = shopTry[k]; });
     // 上面（預覽、種子、分類）固定不動，只有下面的商品可以滑
-    html += '<div class="shop-head"><div class="card"><div class="shop-top"><svg viewBox="-60 -100 120 116" aria-hidden="true">' + S.preview(PL) + '</svg>' +
-      '<div style="min-width:0"><div><span class="wood">' + SEED_IC + ' ' + data.wood + '</span> <span class="small muted">' + K.esc(t("c.wood")) + '</span></div>' +
-      '<p class="small muted" style="margin:6px 0 0">' + K.esc(t("c.woodP")) + '</p>' +
-      (Object.keys(shopTry).length || Object.keys(shopPick).length ? '<button class="linkbtn" type="button" data-act="untry-all" style="margin-top:4px">' + K.esc(t("c.untry")) + '</button>' : "") + '</div></div></div>';
     var CATS2 = [{ id: "skin", slots: [] }, { id: "hair", slots: [] }].concat(S.CATS);
     var cat = CATS2.filter(function (c) { return c.id === shopCat; })[0] || S.CATS[0];
     var inCat = S.ITEMS.filter(function (it) { return cat.slots.indexOf(it.slot) >= 0; });
@@ -2651,6 +2658,14 @@
                                  : '<button class="btn ghost" type="button" disabled>' + SEED_IC + ' ' + K.esc(t("c.poor", { n: it.price - data.wood })) + '</button>');
       return '<div class="it' + (on ? " on" : "") + (shopTry[it.slot] === it.id ? " try" : "") + '" data-try="' + it.id + '">' + itemThumb(it) + '<b>' + K.esc(name) + '</b><span class="small muted">' + K.esc(t("slot." + it.slot)) + '</span>' + btn + '</div>';
     }
+    // 上面（大公仔＋右邊的衣櫃、分類）固定不動，只有下面的商品可以滑；公仔可以拖著轉
+    var colOwn = cat.id === "skin" ? data.ownSkin : cat.id === "hair" ? data.ownHair : null, wr;
+    if (colOwn) { var csel = pick != null ? pick : L[cat.id]; wr = '<div class="swrow mini">' + colOwn.slice().sort(function (a, b) { return a - b; }).map(function (i) {
+        return '<button type="button" class="swc own" data-pickcol="' + cat.id + ':' + i + '" aria-pressed="' + (i === csel) + '" aria-label="' + K.esc(t("cat." + cat.id)) + ' ' + (i + 1) + '" style="background:' + (cat.id === "skin" ? S.SKINS : S.HAIRS)[i] + '"></button>'; }).join("") + '</div>'; }
+    else wr = owned.length ? '<div class="shop mini">' + owned.map(function (it) { return card(it, true); }).join("") + '</div>' : '<p class="small muted">' + K.esc(t("c.noneOwned")) + '</p>';
+    html += '<div class="shop-head"><div class="card"><div class="shop-top"><div class="char-3d shop-doll"><svg viewBox="-60 -100 120 116" aria-hidden="true">' + S.preview(PL) + '</svg></div>' +
+      '<div class="shop-wr"><h3>' + K.esc(t("c.wardrobe")) + '</h3>' + wr +
+      (Object.keys(shopTry).length || Object.keys(shopPick).length ? '<button class="linkbtn" type="button" data-act="untry-all" style="margin-top:4px">' + K.esc(t("c.untry")) + '</button>' : "") + '</div></div></div>';
     html += '<div class="cats" role="tablist">' + CATS2.map(function (c) {
       return '<button type="button" role="tab" data-cat="' + c.id + '" aria-selected="' + (c.id === cat.id) + '">' + K.esc(t("cat." + c.id)) + '</button>';
     }).join("") + '</div></div>';
@@ -2665,12 +2680,22 @@
         (has ? (L[ck] === sel ? '<button class="btn ghost block" type="button" disabled>' + K.esc(t("c.colorOn")) + '</button>' : '<button class="btn block" type="button" data-usecol="' + ck + ':' + sel + '">' + K.esc(t("c.use")) + '</button>')
           : data.wood >= COLOR_PRICE ? '<button class="btn block" type="button" data-buycol="' + ck + ':' + sel + '">' + SEED_IC + ' ' + K.esc(t("c.colorBuy", { n: COLOR_PRICE })) + '</button>'
           : '<button class="btn ghost block" type="button" disabled>' + SEED_IC + ' ' + K.esc(t("c.poor", { n: COLOR_PRICE - data.wood })) + '</button>') + '</div>';
-      el.innerHTML = html; return;
+      el.innerHTML = html; shopStage(el.querySelector(".shop-doll"), PL); return;
     }
-    html += '<h2>' + K.esc(t("c.wardrobe")) + '</h2>' + (owned.length ? '<div class="shop wardrobe">' + owned.map(function (it) { return card(it, true); }).join("") + '</div>' : '<p class="small muted">' + K.esc(t("c.noneOwned")) + '</p>');
     html += '<h2>' + K.esc(t("c.shop")) + '</h2>' + (shop.length ? '<div class="shop">' + shop.map(function (it) { return card(it, false); }).join("") + '</div>' : '<p class="small muted">' + K.esc(t("c.noneHere")) + '</p>');
-    el.innerHTML = html;
+    el.innerHTML = html; shopStage(el.querySelector(".shop-doll"), PL);
   }
+  // 商店的大公仔：跟個人頁一樣用同一塊畫布，換試穿時不會閃；離開商店就停下來
+  var shopCv = null, shopLive = null, shopWait = false;
+  function shopStage(box, PL) {
+    if (!box || !S.has3d()) return;
+    var look = Object.assign({}, PL, { pet: "", ps: 0, pm: "" });
+    if (!shopCv) { shopCv = document.createElement("canvas"); shopCv.width = 344; shopCv.height = 480; shopCv.tabIndex = 0; shopCv.setAttribute("role", "img"); }
+    shopCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(shopCv);
+    if (shopLive) { shopLive.wear(look); return; } if (shopWait) return; shopWait = true;
+    import("./mood.js?v=20261229x").then(function (m) { shopWait = false; if (current === "shop") shopLive = m.live(shopCv, look); }).catch(function () { shopWait = false; });
+  }
+  function shopStop() { if (shopLive) { shopLive.stop(); shopLive = null; } if (shopCv) shopCv.classList.remove("on"); }
   function syncMe() {
     if (session && session.kind === "room" && net) net.publishMe({ name: data.me.name, look: data.look, act: myAct(), fl: data.me.flag });
     publishHome(); // 名字、造型改了，家門口的名牌和人物也跟著更新
@@ -2973,7 +2998,7 @@
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261229w").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261229x").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }

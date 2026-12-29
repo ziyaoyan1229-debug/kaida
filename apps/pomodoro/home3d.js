@@ -2,9 +2,9 @@
    空房間、地板分成方格；家具用番茄種子買，擺在格子上，不能重疊。
    window.KaidaHome.mount(el)；.set({ owner, guest, items, edit })；.place(kind)；.rotate()；.store()；.select(i) */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeChar, armPose, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261229w"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
-import V7 from "./vinyl.js?v=20261229w";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261229w";
+import { makeChar, armPose, mat as mat0, box as box0, cyl as cyl0, sph as sph0, cap as cap0, envAt } from "./scene3d.js?v=20261229x"; // 版本號要跟 index.html 的 script 一樣，才會是同一份模組
+import V7 from "./vinyl.js?v=20261229x";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261229x";
 
 // 寵物在家的動作，每 6 秒換一個；在窩裡就睡覺
 const PET_HOME = ["idle", "wag", "look", "idle", "love", "wink"], PET_REST = ["sleep", "sleep", "yawn", "sleep", "sleep", "sleep"];
