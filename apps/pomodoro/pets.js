@@ -2,7 +2,7 @@
    一隻寵物 P 分成 body（身體、尾巴、翅膀）和 head（從脖子轉），表情是疊在臉上的零件，換表情只是換哪幾個看得到。
    petAct(P, 秒, 每格秒數, 動作) 每格呼叫一次，表情、耳朵、尾巴、呼吸、眨眼都在裡面 */
 import * as THREE from "./vendor/three.module.min.js";
-import V7 from "./vinyl.js?v=20261229w";
+import V7 from "./vinyl.js?v=20261229zf";
 
 const PET_SCALE = [0.6, 0.8, 1], NECK = [0, 0.168, -0.004], HEAD = [0, 0.262, 0.012];
 const FACE = {
