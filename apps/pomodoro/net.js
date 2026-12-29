@@ -98,6 +98,11 @@
             } else {
               if (!alive || !meta || !meta.focus) { self.leave(); finish({ ok: false, reason: "notfound" }); return; }
               if (others.length >= MAX) { self.leave(); finish({ ok: false, reason: "full" }); return; }
+              // 「直接開始」只進真的有人在的房間：大廳說有人、其實人已經關掉 App 走了，就把那筆大廳紀錄清掉
+              if (opts.needPeople && !others.length) {
+                if (meta.pub && meta.mode) c.publish(PREFIX + "lobby/" + meta.mode + "/" + opts.code, "", { retain: true, qos: 1 });
+                self.leave(); finish({ ok: false, reason: "empty" }); return;
+              }
               // 有人在就延長房間壽命
               meta.created = now;
               c.publish(base + "/meta", JSON.stringify(meta), { retain: true, qos: 1 });
@@ -148,27 +153,30 @@
     this.me = null; this.lobby = null;
   };
 
-  /* 直接開始：看大廳裡同一種時間、還有空位的公開房間，人多的排前面 → Promise<[code]> */
-  function findPublic(mode) {
+  /* 直接開始：看大廳裡所有還有空位、有人在的公開房間（不分時間設定） → Promise<[code]>
+     list.counts / themes / ids / modes：每間房的人數、主題、房裡的人、時間設定 */
+  function findPublic() {
     if (!window.mqtt) return Promise.resolve(null);
     return new Promise(function (resolve) {
-      var found = {}, themes = {}, ids = {}, c, done = false;
+      var found = {}, themes = {}, ids = {}, modes = {}, c, done = false;
       function finish(r) { if (done) return; done = true; try { c && c.end(true); } catch (e) {} resolve(r); }
       try { c = window.mqtt.connect(BROKER, { clientId: "kl_" + Math.random().toString(36).slice(2, 10), clean: true, connectTimeout: 9000, reconnectPeriod: 0 }); }
       catch (e) { finish(null); return; }
       var timer = setTimeout(function () { finish(null); }, 12000);
-      var base = PREFIX + "lobby/" + mode + "/";
+      var base = PREFIX + "lobby/";
       c.on("message", function (topic, payload) {
-        var m = parse(payload), code = topic.slice(base.length);
-        if (/^\d{4}$/.test(code) && m && m.n > 0 && m.n < MAX && Date.now() - (+m.ts || 0) < 90 * 1000) { found[code] = m.n; themes[code] = m.th || ""; ids[code] = Array.isArray(m.ids) ? m.ids.map(String) : []; } else delete found[code];
+        var m = parse(payload), parts = topic.slice(base.length).split("/"), mode = parts[0], code = parts[1];
+        if (!/^\d{4}$/.test(code || "") || !/^[a-z0-9-]{1,8}$/.test(mode || "")) return;
+        if (m && m.n > 0 && m.n < MAX && Date.now() - (+m.ts || 0) < 90 * 1000) { found[code] = m.n; themes[code] = m.th || ""; ids[code] = Array.isArray(m.ids) ? m.ids.map(String) : []; modes[code] = mode; }
+        else if (modes[code] === mode || !modes[code]) { delete found[code]; delete modes[code]; }
       });
       c.on("connect", function () {
-        c.subscribe(base + "+", { qos: 1 }, function (err) {
+        c.subscribe(base + "+/+", { qos: 1 }, function (err) {
           if (err) { clearTimeout(timer); finish(null); return; }
           setTimeout(function () {
             clearTimeout(timer);
             var list = Object.keys(found).sort(function (a, b) { return found[b] - found[a] || Math.random() - 0.5; });
-            list.counts = found; list.themes = themes; list.ids = ids;
+            list.counts = found; list.themes = themes; list.ids = ids; list.modes = modes;
             finish(list);
           }, 1500);
         });
