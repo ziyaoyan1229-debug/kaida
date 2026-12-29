@@ -277,7 +277,7 @@
         if (self.friends.indexOf(id) < 0) return;
         var on = m && !m.off && Date.now() - (+m.ts || 0) < 15 * 60 * 1000;
         self.status[id] = on ? { online: true, focus: !!m.focus, ts: +m.ts || 0, room: (self.status[id] || {}).room || null } : { online: false };
-        self.onStatus(id, m && typeof m.k === "string" ? { k: m.k.slice(0, 12), m: Math.max(0, Math.min(10080, +m.m || 0)), p: Math.max(0, +m.p || 0), s: Math.max(0, +m.s || 0), ts: +m.ts || 0, fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", hr: Math.max(0, Math.min(5e6, +m.hr || 0)) } : null);
+        self.onStatus(id, m && typeof m.k === "string" ? { k: m.k.slice(0, 12), m: Math.max(0, Math.min(10080, +m.m || 0)), p: Math.max(0, +m.p || 0), s: Math.max(0, +m.s || 0), ts: +m.ts || 0, fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", hr: Math.max(0, Math.min(5e6, +m.hr || 0)), tm: /^[a-z0-9]{5}$/.test(m.tm || "") ? m.tm : "" } : null);
         if (on && typeof m.pk === "string") {
           // 第一次看到這位好友的公鑰：馬上重發一次自己的狀態，他才拿得到房間資訊
           if (self.pks[id] !== m.pk) { self.pks[id] = m.pk; if (self.room) self.publishSoon(); }
@@ -293,6 +293,7 @@
         var o = { type: m.type === "friend" || m.type === "cheer" || m.type === "invite" ? m.type : "chat", from: m.from.slice(0, 16), n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), text: String(m.text || "").slice(0, 200), t: +m.t || Date.now() };
         if (m.lk && typeof m.lk === "object") o.lk = cleanLook(m.lk);
         // 房間邀請：只帶房號和房間主題
+        if (o.type === "chat" && /^[a-z0-9]{5}$/.test(m.tm || "")) { o.tm = m.tm; o.tn = String(m.tn || "").slice(0, 20); }
         if (o.type === "invite") { o.code = /^(\d{4}|\d{6})$/.test(m.code || "") ? m.code : ""; o.th = /^[a-z]{2,16}$/.test(m.th || "") ? m.th : ""; if (!o.code) return; }
         self.onMessage(o);
       }
@@ -326,7 +327,7 @@
   Social.prototype.publishState = function () {
     if (!this.client || !this.client.connected) return;
     var self = this, st = this.state, n = ++this.seq, room = this.room;
-    var msg = { focus: !!st.focus, k: st.k, m: st.m, p: st.p, s: st.s, fl: st.fl || "", hr: st.hr || 0, ts: Date.now() };
+    var msg = { focus: !!st.focus, k: st.k, m: st.m, p: st.p, s: st.s, fl: st.fl || "", hr: st.hr || 0, tm: st.tm || "", ts: Date.now() };
     var send = function () { if (n === self.seq && self.client && self.client.connected) self.client.publish(PREFIX + "u/" + self.meId + "/st", JSON.stringify(msg), { retain: true, qos: 1 }); };
     myKeys().then(function (me) {
       if (!me) return send();
@@ -355,10 +356,21 @@
   };
   Social.prototype.online = function () { return !!(this.client && this.client.connected); };
 
-  /* 團隊排行：每個人把自己這週的讀書分鐘放在 lb/<團隊>/<自己>（保留訊息），
-     團隊名稱放在team/<團隊>/info。看排行的人訂閱全部，自己算分數。
-     需要審核的團隊：申請放在 team/<團隊>/req/<自己>，隊長的回覆放在 team/<團隊>/ok/<申請人>。 */
-  function Teams() { this.client = null; this.teams = {}; this.onUpdate = function () {}; this.onReply = function () {}; this.pending = []; }
+  /* 團隊：每個人把自己這週的讀書分鐘放在 lb/<團隊>/<自己>（保留訊息），
+     團隊名稱、隊徽、目標、隊長的話放在 team/<團隊>/info。看排行的人訂閱全部，自己算分數。
+     需要審核的團隊：申請放在 team/<團隊>/req/<自己>，隊長的回覆放在 team/<團隊>/ok/<申請人>。
+     自己的團隊另外訂閱動態 team/<團隊>/feed/<0..29>（輪流覆蓋的 30 格）和回應 team/<團隊>/re/<自己>。 */
+  var TEAM_EM = ["tomato", "cat", "books", "coffee", "fire", "sprout", "moon", "owl"];
+  var FEED_K = ["msg", "cheer", "round", "join", "goal", "rally", "create", "cap"];
+  var FEED_N = 30;
+  function uidOk(x) { return typeof x === "string" && /^[a-z0-9]{4,16}$/i.test(x); }
+  function cleanFeed(m) {
+    if (!m || typeof m !== "object" || FEED_K.indexOf(m.k) < 0 || !(+m.s > 0)) return null;
+    return { s: Math.floor(+m.s), k: m.k, f: uidOk(m.f) ? m.f : "", n: String(m.n || "").slice(0, 16), t: String(m.t || "").slice(0, 80), to: uidOk(m.to) ? m.to : "", tn: String(m.tn || "").slice(0, 16),
+      v: Math.max(0, Math.min(1e5, Math.floor(+m.v || 0))), c: Math.max(0, Math.min(99, Math.floor(+m.c || 0))), w: String(m.w || "").slice(0, 10), lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null, ts: +m.ts || 0 };
+  }
+  function Teams() { this.client = null; this.teams = {}; this.onUpdate = function () {}; this.onReply = function () {}; this.onFeed = function () {}; this.pending = []; this.mine = null; }
+  Teams.prototype.team = function (tid) { return this.teams[tid] || (this.teams[tid] = { id: tid, name: "", members: {}, reqs: {}, feed: {}, re: {} }); };
   Teams.prototype.start = function () {
     if (!window.mqtt || this.client) return;
     var self = this;
@@ -367,45 +379,94 @@
     } catch (e) { this.client = null; return; }
     this.client.on("connect", function () {
       self.client.subscribe([PREFIX + "lb/+/+", PREFIX + "team/+/info", PREFIX + "team/+/req/+", PREFIX + "team/+/ok/+"], { qos: 1 });
+      if (self.mine) self.client.subscribe([PREFIX + "team/" + self.mine + "/feed/+", PREFIX + "team/" + self.mine + "/re/+"], { qos: 1 });
       var q = self.pending; self.pending = []; q.forEach(function (f) { f(); });
     });
     this.client.on("message", function (topic, payload) {
       var parts = topic.slice(PREFIX.length).split("/"), m = parse(payload);
       var tid = parts[1]; if (!/^[a-z0-9]{5}$/.test(tid || "")) return;
-      var tm = self.teams[tid] || (self.teams[tid] = { id: tid, name: "", members: {}, reqs: {} });
-      if (parts[0] === "team" && parts[2] === "info") { if (m && typeof m.name === "string") { tm.name = m.name.slice(0, 20); tm.mode = m.mode === "review" ? "review" : "open"; tm.owner = String(m.owner || "").slice(0, 40); } }
-      else if (parts[0] === "team" && parts[2] === "req" && parts[3]) { if (!m) delete tm.reqs[parts[3]]; else tm.reqs[parts[3]] = { n: String(m.n || "?").slice(0, 16), fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", ts: +m.ts || 0 }; }
+      var tm = self.team(tid);
+      if (parts[0] === "team" && parts[2] === "info") {
+        if (m && typeof m.name === "string") {
+          tm.name = m.name.slice(0, 20); tm.mode = m.mode === "review" ? "review" : "open"; tm.owner = String(m.owner || "").slice(0, 40); tm.gone = false;
+          tm.e = TEAM_EM.indexOf(m.e) >= 0 ? m.e : ""; tm.c = m.c >= 0 && m.c < 8 ? Math.floor(m.c) : -1;
+          tm.g = Math.max(0, Math.min(1000, Math.floor(+m.g || 0))); tm.note = typeof m.note === "string" ? m.note.slice(0, 60) : "";
+          tm.out = Array.isArray(m.out) ? m.out.filter(uidOk).slice(0, 30) : []; tm.born = +m.born || +m.ts || 0;
+        } else if (!m) { tm.name = ""; tm.gone = true; }
+      }
+      else if (parts[0] === "team" && parts[2] === "req" && parts[3]) { if (!m) delete tm.reqs[parts[3]]; else tm.reqs[parts[3]] = { n: String(m.n || "?").slice(0, 16), fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", ts: +m.ts || 0, wk: Math.max(0, Math.min(10080, +m.wk || 0)), lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null }; }
       else if (parts[0] === "team" && parts[2] === "ok" && parts[3]) { if (m) self.onReply(tid, parts[3], !!m.yes); }
+      else if (parts[0] === "team" && parts[2] === "feed" && /^\d{1,2}$/.test(parts[3] || "")) {
+        var it = cleanFeed(m); if (it) { var had = tm.feed[parts[3]]; tm.feed[parts[3]] = it; if (!had || had.s !== it.s || had.v !== it.v) self.onFeed(tid, it); } else delete tm.feed[parts[3]];
+      }
+      else if (parts[0] === "team" && parts[2] === "re" && uidOk(parts[3])) {
+        if (m && Array.isArray(m.s)) tm.re[parts[3]] = m.s.map(function (x) { return Math.floor(+x) || 0; }).filter(Boolean).slice(-FEED_N); else delete tm.re[parts[3]];
+      }
       else if (parts[0] === "lb" && parts[2]) {
         if (!m) delete tm.members[parts[2]];
-        else tm.members[parts[2]] = { n: String(m.n || "?").slice(0, 16), fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", w: String(m.w || "").slice(0, 10), m: Math.max(0, Math.min(7 * 24 * 60, +m.m || 0)), tot: Math.max(0, Math.min(5e6, +m.tot || 0)), f: !!m.f, ts: +m.ts || 0 };
+        else tm.members[parts[2]] = { n: String(m.n || "?").slice(0, 16), fl: /^[A-Z]{2}$/.test(m.fl || "") ? m.fl : "", w: String(m.w || "").slice(0, 10), m: Math.max(0, Math.min(7 * 24 * 60, +m.m || 0)), tot: Math.max(0, Math.min(5e6, +m.tot || 0)), f: !!m.f, ts: +m.ts || 0,
+          e: +m.e || 0, l: Math.max(0, Math.min(864e5, +m.l || 0)), r: m.r >= 1 && m.r <= 3 ? Math.floor(m.r) : 0, th: /^[a-z]{2,16}$/.test(m.th || "") ? m.th : "", lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null, at: +m.at || 0 };
       }
-      self.onUpdate();
+      self.onUpdate(tid);
     });
   };
   Teams.prototype.run = function (f) { if (this.client && this.client.connected) f(); else { this.pending.push(f); this.start(); } };
-  Teams.prototype.create = function (tid, name, mode, owner) {
-    var c = this; this.run(function () { c.client.publish(PREFIX + "team/" + tid + "/info", JSON.stringify({ name: name, mode: mode === "review" ? "review" : "open", owner: owner || "", ts: Date.now() }), { retain: true, qos: 1 }); });
+  Teams.prototype.pub = function (topic, obj) { var c = this; this.run(function () { c.client.publish(PREFIX + topic, obj == null ? "" : JSON.stringify(obj), { retain: true, qos: 1 }); }); };
+  // 團隊資料（隊名、加入方式、隊長、隊徽 e、顏色 c、每週目標 g 小時、隊長的話 note、請出的人 out）
+  Teams.prototype.setInfo = function (tid, info) {
+    var o = { name: String(info.name || "").slice(0, 20), mode: info.mode === "review" ? "review" : "open", owner: info.owner || "", e: TEAM_EM.indexOf(info.e) >= 0 ? info.e : "", c: info.c >= 0 && info.c < 8 ? info.c : 0,
+      g: Math.max(1, Math.min(1000, Math.floor(+info.g || 20))), note: String(info.note || "").slice(0, 60), out: (info.out || []).filter(uidOk).slice(-30), born: info.born || Date.now(), ts: Date.now() };
+    var tm = this.team(tid); tm.name = o.name; tm.mode = o.mode; tm.owner = o.owner; tm.e = o.e; tm.c = o.c; tm.g = o.g; tm.note = o.note; tm.out = o.out; tm.born = o.born; tm.gone = false;
+    this.pub("team/" + tid + "/info", o);
+  };
+  Teams.prototype.create = function (tid, name, mode, owner, extra) { this.setInfo(tid, Object.assign({ name: name, mode: mode, owner: owner }, extra || {})); };
+  // 解散：清掉團隊資料和動態
+  Teams.prototype.dissolve = function (tid) {
+    var tm = this.team(tid); tm.name = ""; tm.gone = true; this.pub("team/" + tid + "/info", null);
+    for (var i = 0; i < FEED_N; i++) if (tm.feed[i]) this.pub("team/" + tid + "/feed/" + i, null);
+    tm.feed = {};
   };
   // 申請加入（entry 為空就是取消申請）
-  Teams.prototype.request = function (tid, uid, entry) {
-    var c = this; this.run(function () { c.client.publish(PREFIX + "team/" + tid + "/req/" + uid, entry ? JSON.stringify(Object.assign({ ts: Date.now() }, entry)) : "", { retain: true, qos: 1 }); });
-  };
+  Teams.prototype.request = function (tid, uid, entry) { this.pub("team/" + tid + "/req/" + uid, entry ? Object.assign({ ts: Date.now() }, entry) : null); };
   // 隊長回覆：同意或拒絕，同時清掉申請；reply 為 null 就是清掉回覆
   Teams.prototype.reply = function (tid, uid, yes) {
-    var c = this; if (this.teams[tid] && yes != null) delete this.teams[tid].reqs[uid];
-    this.run(function () {
-      c.client.publish(PREFIX + "team/" + tid + "/ok/" + uid, yes == null ? "" : JSON.stringify({ yes: !!yes, ts: Date.now() }), { retain: true, qos: 1 });
-      if (yes != null) c.client.publish(PREFIX + "team/" + tid + "/req/" + uid, "", { retain: true, qos: 1 });
-    });
+    if (this.teams[tid] && yes != null) delete this.teams[tid].reqs[uid];
+    this.pub("team/" + tid + "/ok/" + uid, yes == null ? null : { yes: !!yes, ts: Date.now() });
+    if (yes != null) this.pub("team/" + tid + "/req/" + uid, null);
   };
   Teams.prototype.publish = function (tid, uid, entry) {
-    var c = this; entry.ts = Date.now();
-    this.run(function () { c.client.publish(PREFIX + "lb/" + tid + "/" + uid, JSON.stringify(entry), { retain: true, qos: 1 }); });
+    entry.ts = Date.now(); var tm = this.team(tid), m = tm.members[uid] = tm.members[uid] || {};
+    Object.keys(entry).forEach(function (k) { m[k] = entry[k]; });
+    this.pub("lb/" + tid + "/" + uid, entry);
   };
   Teams.prototype.quit = function (tid, uid) {
-    var c = this; if (this.teams[tid]) delete this.teams[tid].members[uid];
-    this.run(function () { c.client.publish(PREFIX + "lb/" + tid + "/" + uid, "", { retain: true, qos: 1 }); });
+    if (this.teams[tid]) delete this.teams[tid].members[uid];
+    this.pub("lb/" + tid + "/" + uid, null);
+  };
+  // 只有自己的團隊才收動態
+  Teams.prototype.watch = function (tid) {
+    if (this.mine === tid) return;
+    var old = this.mine, c = this; this.mine = tid || null;
+    this.run(function () {
+      if (old) c.client.unsubscribe([PREFIX + "team/" + old + "/feed/+", PREFIX + "team/" + old + "/re/+"]);
+      if (tid) c.client.subscribe([PREFIX + "team/" + tid + "/feed/+", PREFIX + "team/" + tid + "/re/+"], { qos: 1 });
+    });
+  };
+  Teams.prototype.lastFeed = function (tid) {
+    var tm = this.teams[tid], best = null; if (!tm) return null;
+    Object.keys(tm.feed).forEach(function (k) { var x = tm.feed[k]; if (!best || x.s > best.s) best = x; });
+    return best;
+  };
+  // 發一則動態（放在下一格；same 給了就是改寫那一則，例如連續讀完好幾輪合成一則）
+  Teams.prototype.post = function (tid, item, same) {
+    var tm = this.team(tid), last = this.lastFeed(tid);
+    item = cleanFeed(Object.assign({ s: same ? same.s : (last ? last.s : 0) + 1, ts: Date.now() }, item)); if (!item) return null;
+    var slot = String(item.s % FEED_N); tm.feed[slot] = item;
+    this.pub("team/" + tid + "/feed/" + slot, item); return item;
+  };
+  Teams.prototype.react = function (tid, uid, list) {
+    var tm = this.team(tid); list = list.slice(-FEED_N); tm.re[uid] = list;
+    this.pub("team/" + tid + "/re/" + uid, list.length ? { s: list } : null);
   };
 
   /* 我的家：家具擺設放在 home/<自己>（保留訊息），朋友打開連結就讀得到 */
@@ -432,5 +493,5 @@
     }, 9000);
   }
 
-  window.KaidaNet = { homePut: homePut, homeGet: homeGet, Teams: Teams, Room: Room, Social: Social, findPublic: findPublic, MAX: MAX, BROKER: function () { return BROKER; } };
+  window.KaidaNet = { homePut: homePut, homeGet: homeGet, Teams: Teams, TEAM_EM: TEAM_EM, Room: Room, Social: Social, findPublic: findPublic, MAX: MAX, BROKER: function () { return BROKER; } };
 })();
