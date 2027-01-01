@@ -6,7 +6,9 @@
   // 兩個聲道：music（一般音樂）和 amb（風吹聲等環境音），可以同時播、各自調音量
   var ctx = null, L = null, layers = {
     music: { name: "music", master: null, verb: null, cur: "", timer: null, nextT: 0, step: 0, vol: 0.3, noiseSrc: null, nodes: [] },
-    amb: { name: "amb", master: null, verb: null, cur: "", timer: null, nextT: 0, step: 0, vol: 0.3, noiseSrc: null, nodes: [] }
+    amb: { name: "amb", master: null, verb: null, cur: "", timer: null, nextT: 0, step: 0, vol: 0.3, noiseSrc: null, nodes: [] },
+    // 第三道 wx：iPhone App 依當地天氣自動放的小聲雨聲（自己沒選環境音時才放）
+    wx: { name: "wx", master: null, verb: null, cur: "", timer: null, nextT: 0, step: 0, vol: 0.18, noiseSrc: null, nodes: [] }
   };
   L = layers.music;
 
@@ -343,7 +345,7 @@
     return true;
   }
   function stop(layer) {
-    var list = layer ? [layers[layer]] : [layers.music, layers.amb];
+    var list = layer ? [layers[layer]] : [layers.music, layers.amb, layers.wx];
     list.forEach(function (y) {
       if (!y) return;
       y.cur = "";
@@ -354,7 +356,7 @@
     });
     if (silent && !silent.paused && !anyOn()) silent.pause();
   }
-  function anyOn() { return !!(layers.music.cur || layers.amb.cur); }
+  function anyOn() { return !!(layers.music.cur || layers.amb.cur || layers.wx.cur); }
   function setVolume(v, layer) {
     var y = layers[layer || "music"] || layers.music;
     y.vol = Math.max(0, Math.min(1, v));

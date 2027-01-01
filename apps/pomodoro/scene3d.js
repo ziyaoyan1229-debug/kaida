@@ -2,10 +2,10 @@
    window.KaidaScene3D.mount(el) → 是否成功；.update(members)；members: [{ id, name, look, act, me, bubble, up }] */
 import * as THREE from "./vendor/three.module.min.js";
 
-import V7 from "./vinyl.js?v=20261230j";
-import { SIGNS } from "./signs.js?v=20261230j";
-import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20261230j";
-import OUTSIDE from "./outside.js?v=20261230j";
+import V7 from "./vinyl.js?v=20270101a";
+import { SIGNS } from "./signs.js?v=20270101a";
+import { makePet, petAct, petYay, petCelebrate, celebK } from "./pets.js?v=20270101a";
+import OUTSIDE from "./outside.js?v=20270101a";
 for (let i = 1; ; i++) {
   try { await V7.load((k) => window.dispatchEvent(new CustomEvent("kaida3d-progress", { detail: k }))); break; } catch (e) {
     if (i > 3) { window.dispatchEvent(new Event("kaida3d-fail")); throw e; }
@@ -393,19 +393,33 @@ let focusMe = true;
 let focusZoom = 0.66;
 
 /* ===== 一天的光線：跟著真實時間的日出日落慢慢變 ===== */
-let hourOverride = null;
+let hourOverride = null, wxOn = false;   // wxOn：整個檔跑完才開始看天氣（THEME 那些變數還沒準備好）
 try { const q = new URLSearchParams(location.search).get("hour"); if (q !== null && q !== "") hourOverride = +q; } catch (e) {}
-function hourNow() { if (hourOverride !== null) return hourOverride; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; }
+function hourNow() { if (hourOverride !== null) return hourOverride; const d = new Date(); return skyHour(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600); }
+/* 有當地今天的日出日落（iPhone App 的天氣）就對準它：冬天五點多天黑、夏天七點才黑，天色跟著真的太陽走。
+   下面那份時間表是照「6:10 日出、18:30 日落」排的，這裡把真實時間換算過去 */
+const RISE = 6.15, SET = 18.5;
+function skyHour(h) {
+  const W = window.KaidaWeather && window.KaidaWeather.now(), s = W && W.sun; if (!s) return h;
+  const hr = (ms) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; }, r = hr(s[0]), st = hr(s[1]);
+  if (!(st - r > 6 && st - r < 19)) return h;   // 極圈附近或資料怪怪的就照原本的
+  if (h >= r && h <= st) return RISE + (h - r) / (st - r) * (SET - RISE);
+  const night = 24 - (st - r), x = h > st ? h - st : h + 24 - st;
+  return (SET + x / night * (24 - (SET - RISE))) % 24;
+}
 const NIGHT = { top: "#101a33", bot: "#2c3d63", hemi: 0.5, sun: 0.2, sunC: "#8aa0d0", fill: 0.3, lamp: 3.4, fire: 4.2, floor: 2.2, beam: 0, beamC: "#a0b8ff", bg: "#3a2a22", dark: 1, exp: 1.0 };
+// 深夜（23 點到 3 點半）：天空再深一點、星星多一點，房間裡的燈顯得更暖
+const LATE = Object.assign({}, NIGHT, { top: "#0a1126", bot: "#1e2a4c", hemi: 0.45, sun: 0.16, fill: 0.26, late: 1 });
+NIGHT.late = 0;
 const DAYK = [
-  [0, NIGHT], [5, NIGHT],
+  [0, LATE], [3.5, LATE], [5, NIGHT],
   [6, { top: "#6d7fb8", bot: "#f6b38a", hemi: 0.7, sun: 0.9, sunC: "#ffb488", fill: 0.45, lamp: 2.8, fire: 3.8, floor: 1.9, beam: 0.1, beamC: "#ffb488", bg: "#8a6248", dark: 0.5, exp: 1.02 }],
   [7.5, { top: "#8cc4ec", bot: "#f3e6c8", hemi: 0.95, sun: 1.6, sunC: "#ffe6c0", fill: 0.55, lamp: 2.3, fire: 3.3, floor: 1.5, beam: 0.13, beamC: "#ffe2b0", bg: "#c9a074", dark: 0, exp: 1.05 }],
   [12, { top: "#7fbdea", bot: "#d8eef7", hemi: 1.0, sun: 1.8, sunC: "#fff2d8", fill: 0.6, lamp: 2.2, fire: 3.2, floor: 1.4, beam: 0.12, beamC: "#ffe2b0", bg: "#c9a074", dark: 0, exp: 1.05 }],
   [16.5, { top: "#8cbfe0", bot: "#f3e3c0", hemi: 0.95, sun: 1.7, sunC: "#ffe2b8", fill: 0.58, lamp: 2.3, fire: 3.3, floor: 1.5, beam: 0.14, beamC: "#ffd8a0", bg: "#c29468", dark: 0, exp: 1.05 }],
   [18, { top: "#e98a5e", bot: "#fbd59a", hemi: 0.85, sun: 1.5, sunC: "#ffa060", fill: 0.5, lamp: 2.6, fire: 3.6, floor: 1.7, beam: 0.18, beamC: "#ffb070", bg: "#a8714a", dark: 0.2, exp: 1.04 }],
   [19.3, { top: "#3b3f72", bot: "#c47a7a", hemi: 0.65, sun: 0.5, sunC: "#c08aa0", fill: 0.4, lamp: 3.1, fire: 4.0, floor: 2.0, beam: 0.04, beamC: "#d0a0c0", bg: "#6a4836", dark: 0.7, exp: 1.0 }],
-  [20.5, NIGHT], [24, NIGHT]
+  [20.5, NIGHT], [23, LATE], [24, LATE]
 ];
 const cA = new THREE.Color(), cB = new THREE.Color();
 function lerpC(a, b, k) { return "#" + cA.set(a).lerp(cB.set(b), k).getHexString(); }
@@ -413,7 +427,28 @@ function envAt(h) {
   h = ((h % 24) + 24) % 24;
   let i = 0; while (i < DAYK.length - 2 && DAYK[i + 1][0] <= h) i++;
   const [h0, a] = DAYK[i], [h1, b] = DAYK[i + 1], k = h1 > h0 ? (h - h0) / (h1 - h0) : 0, e = { h };
-  Object.keys(a).forEach((key) => { e[key] = typeof a[key] === "string" ? lerpC(a[key], b[key], k) : a[key] + (b[key] - a[key]) * k; });
+  Object.keys(a).forEach((key) => { const x = a[key], y = b[key] === undefined ? (typeof x === "string" ? x : 0) : b[key]; e[key] = typeof x === "string" ? lerpC(x, y, k) : x + (y - x) * k; });
+  if (e.late === undefined) e.late = 0;
+  return wxOn ? weatherEnv(e) : e;
+}
+/* ===== 天氣：窗外下雨、下雪、起霧、多雲（weather.js 問來的，沒有就是晴天） =====
+   太空站不管天氣；超商本來就是雨夜的街角，一直下雨；雪山小屋本來就在下雪，下雨也當下雪 */
+function wxNow() {
+  const W = window.KaidaWeather && window.KaidaWeather.now(); let kind = (W && W.kind) || "clear", k = (W && W.k) || 0;
+  if (THEME === "space") return { kind: "clear", k: 0 };
+  if (THEME === "konbini" && kind !== "storm") { kind = "rain"; k = Math.max(k, 0.55); }
+  if (THEME === "lodge" && (kind === "rain" || kind === "storm")) kind = "snow";
+  return { kind, k: Math.max(0, Math.min(1, k)) };
+}
+const GREY = { cloudy: [0.5, 0], rain: [0.75, 0.2], storm: [0.85, 0.15], snow: [0.6, 0.2], fog: [0.5, 0.25] };
+function weatherEnv(e) {
+  const w = wxNow(), m = GREY[w.kind]; e.wx = w.kind; e.wk = w.k; if (!m) return e;
+  const g = Math.min(1, m[0] * w.k + m[1]), day = 1 - e.dark;
+  e.sun *= 1 - 0.6 * g; e.beam *= 1 - 0.9 * g; e.hemi *= 1 - 0.2 * g; e.fill *= 1 - 0.15 * g;
+  e.top = lerpC(e.top, lerpC("#1a2030", "#95a0ae", day), 0.7 * g); e.bot = lerpC(e.bot, lerpC("#283040", "#c2c8cf", day), 0.7 * g);
+  if (w.kind === "snow") { e.top = lerpC(e.top, "#cfd6de", 0.3 * g * day); e.bot = lerpC(e.bot, "#eef1f4", 0.3 * g * day); }
+  e.sunC = lerpC(e.sunC, "#dfe6ee", 0.6 * g); e.beamC = lerpC(e.beamC, "#cfd8e4", 0.6 * g);
+  e.dark += (1 - e.dark) * 0.22 * g;   // 陰天和下雨天白天暗一點，燈和爐火就顯得亮
   return e;
 }
 let env = envAt(hourNow()), skyCanvas = null, skyTex = null;
@@ -433,22 +468,30 @@ function drawSky(e) {
   }
   const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, e.top); grad.addColorStop(1, e.bot);
   g.fillStyle = grad; g.fillRect(0, 0, W, H);
-  if (e.dark > 0.05) { g.fillStyle = "#fff"; for (let i = 0; i < 50; i++) { g.globalAlpha = e.dark * (0.35 + (i % 5) / 8); g.fillRect((i * 73) % W, (i * 41) % 120, 1.6, 1.6); } g.globalAlpha = 1; }
+  const starN = e.wx && e.wx !== "clear" ? Math.round(50 * (1 - Math.min(1, e.wk * 1.4))) : 50 + Math.round(40 * (e.late || 0));
+  if (e.dark > 0.05) { g.fillStyle = "#fff"; for (let i = 0; i < starN; i++) { g.globalAlpha = e.dark * (0.35 + (i % 5) / 8); g.fillRect((i * 73) % W, (i * 41) % 120, 1.6, 1.6); } g.globalAlpha = 1; }
+  const gm = GREY[e.wx], cov = gm ? Math.min(1, gm[0] * e.wk + gm[1]) : 0, see = 1 - 0.85 * cov;   // 雲多厚：太陽月亮被遮住多少
   // 太陽 6:00–18:30，月亮在晚上
-  if (h >= 5.6 && h <= 18.9) {
+  if (h >= 5.6 && h <= 18.9 && see > 0.05) {
     const k = (h - 5.6) / 13.3, x = 20 + k * 216, y = 165 - Math.sin(Math.PI * k) * 135;
-    g.fillStyle = h < 7 || h > 17.3 ? "#ffd49a" : "#fff8dc"; g.globalAlpha = 0.35; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill(); g.globalAlpha = 1;
-    g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill();
+    g.fillStyle = h < 7 || h > 17.3 ? "#ffd49a" : "#fff8dc"; g.globalAlpha = 0.35 * see; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill(); g.globalAlpha = see;
+    g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill(); g.globalAlpha = 1;
   }
-  if (h >= 18.6 || h <= 6.2) {
+  if ((h >= 18.6 || h <= 6.2) && see > 0.05) {
     const hh = h >= 18.6 ? h - 18.6 : h + 5.4, k = hh / 11.6, x = 20 + k * 216, y = 165 - Math.sin(Math.PI * k) * 130;
-    g.globalAlpha = Math.min(1, e.dark * 1.3); g.fillStyle = "#fff4d2"; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill();
-    g.fillStyle = e.top; g.beginPath(); g.arc(x + 7, y - 5, 13, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.globalAlpha = Math.min(1, e.dark * 1.3) * see; g.fillStyle = "#fff4d2"; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill();
+    g.globalAlpha = Math.min(1, e.dark * 1.3); g.fillStyle = e.top; g.beginPath(); g.arc(x + 7, y - 5, 13, 0, 7); g.fill(); g.globalAlpha = 1;
   }
   if (T().rain && !live) { g.fillStyle = "rgba(60,70,88,.5)"; g.fillRect(0, 0, W, H); }
   g.globalAlpha = 0.8 * (1 - e.dark * 0.8); g.fillStyle = lerpC("#ffffff", e.bot, 0.35);
   const drift = (h * 18) % 300;
   [[40, 90], [150, 60], [210, 100]].forEach(([x, y]) => { x = ((x + drift) % 300) - 30; g.beginPath(); g.ellipse(x, y, 26, 9, 0, 0, 7); g.ellipse(x + 14, y - 6, 16, 9, 0, 0, 7); g.fill(); });
+  if (cov > 0) {   // 陰天：多幾朵又大又灰的雲，慢慢飄
+    const d2 = (performance.now() / 1000 * 2 + h * 18) % 340;
+    g.globalAlpha = (0.5 + 0.4 * cov) * (1 - e.dark * 0.55); g.fillStyle = lerpC(lerpC("#ffffff", e.bot, 0.3), "#6f7886", 0.25 + 0.45 * cov);
+    [[10, 40, 1.3], [95, 22, 1.6], [180, 48, 1.2], [250, 18, 1.5], [60, 75, 1.1], [150, 90, 1.25]].slice(0, 2 + Math.round(4 * cov)).forEach(([x, y, r]) => {
+      x = ((x + d2) % 340) - 40; g.beginPath(); g.ellipse(x, y, 30 * r, 11 * r, 0, 0, 7); g.ellipse(x + 18 * r, y - 8 * r, 20 * r, 12 * r, 0, 0, 7); g.ellipse(x - 16 * r, y - 3 * r, 16 * r, 9 * r, 0, 0, 7); g.fill(); });
+  }
   g.globalAlpha = 1;
   const land = LAND[T().sky];
   if (live) {}
@@ -462,7 +505,29 @@ function drawSky(e) {
   // 遠方人家的燈
   if (e.dark > 0.3) { g.fillStyle = "#ffd27a"; g.globalAlpha = e.dark; [[60, 168], [150, 172], [205, 165]].forEach(([x, y]) => g.fillRect(x, y, 3, 3)); g.globalAlpha = 1; }
   }
+  skyWeather(g, e, W, H, live);
   skyTex.needsUpdate = true;
+}
+/* 窗外的雨、雪、霧、閃電。看得到真正外景的時候，雨和雪是外景那邊的 3D 粒子，這裡只補霧和閃電 */
+let flashAt = 0, flashNext = 0;
+function skyWeather(g, e, W, H, live) {
+  const w = e.wx, k = e.wk || 0, t = performance.now() / 1000;
+  if (!live && (w === "rain" || w === "storm") && !T().rain) {
+    g.strokeStyle = "rgba(210,225,245," + (0.3 + 0.25 * k) + ")"; g.lineWidth = 1; const off = (t * 260) % H, n = Math.round(40 + 70 * k);
+    for (let i = 0; i < n; i++) { const rx = (i * 53) % W, ry = ((i * 97) % H + off) % H; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 3, ry + 12); g.stroke(); }
+  }
+  if (!live && w === "snow" && T().sky !== "snow") {
+    g.fillStyle = "#fff"; const n = Math.round(30 + 60 * k);
+    for (let i = 0; i < n; i++) { const x = ((i * 61) % W + Math.sin(t * 0.7 + i) * 6 + W) % W, y = ((i * 89) % H + t * (14 + (i % 5) * 3)) % H; g.globalAlpha = 0.6 + (i % 3) * 0.15; g.beginPath(); g.arc(x, y, 1.2 + (i % 3) * 0.5, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  if (w === "fog" || w === "rain" || w === "storm") { g.fillStyle = e.bot; g.globalAlpha = (w === "fog" ? 0.55 : 0.2) * k; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  if (w === "storm") {
+    const now = performance.now(); if (!flashNext) flashNext = now + 4000 + Math.random() * 9000;
+    if (now > flashNext) { flashAt = now; flashNext = now + 7000 + Math.random() * 16000; }
+    const a = now - flashAt < 90 ? 0.6 : now - flashAt > 160 && now - flashAt < 240 ? 0.35 : 0;
+    if (a) { g.fillStyle = "#eef2ff"; g.globalAlpha = a; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  }
 }
 // 各主題窗外的景色（天空、太陽月亮共用，這裡畫地面那一層）
 function pine(g, x, base, h, col, snow) {
@@ -537,7 +602,7 @@ const LAND = {
     g.globalAlpha = 1;
   }
 };
-function applyEnv(e) { V7.applyEnv(e, renderer); OUTSIDE.light(e, scene, V7.dimNow()); drawSky(e); }
+function applyEnv(e) { V7.applyEnv(e, renderer); OUTSIDE.light(e, scene, V7.dimNow()); OUTSIDE.weather({ kind: e.wx, k: e.wk }); drawSky(e); }
 
 /* ===== 窗外：從窗戶往外看到的就是房間外面那片景（同一個 3D 世界），所以景色和大小都對得上 =====
    像站在窗前 VIEW_D 公尺往外看。只畫外景那一層，畫在一張小圖上，再跟畫好的天空疊在一起 */
@@ -550,15 +615,26 @@ function viewSetup() {
   const { width: w, height: h } = o.geometry.parameters, H = Math.round(512 * h / w);
   if (!viewRT) {
     viewCam = new THREE.PerspectiveCamera(30, 1, 1, 150); viewCam.layers.set(1);
-    viewMat = new THREE.ShaderMaterial({ uniforms: { sky: { value: null }, view: { value: null }, on: { value: 0 } },
+    // 窗戶上另外畫雨絲（rain）或雪花（snow），0 就是沒有：3D 的雨離窗戶太遠、太稀，從窗戶看幾乎看不到
+    viewMat = new THREE.ShaderMaterial({ uniforms: { sky: { value: null }, view: { value: null }, on: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, t: { value: 0 }, asp: { value: 1 } },
       vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "uniform sampler2D sky; uniform sampler2D view; uniform float on; varying vec2 vU; void main() { vec3 s = texture2D(sky, vU).rgb; vec4 v = texture2D(view, vU) * on; gl_FragColor = vec4(s * (1. - v.a) + v.rgb, 1.);\n#include <colorspace_fragment>\n}" });
+      fragmentShader: `uniform sampler2D sky; uniform sampler2D view; uniform float on, rain, snow, t, asp; varying vec2 vU;
+float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+float drops(vec2 u, float n, float sp, float len) { vec2 p = vec2(u.x * n * asp + u.y * .12 * n, u.y * 3.); float c = floor(p.x), r = h1(c); if (r > .55) return 0.; float y = fract(p.y + t * sp * (.8 + .4 * r) + r * 7.); float x = abs(fract(p.x) - .5); return smoothstep(.09, 0., x) * smoothstep(0., .02, y) * smoothstep(len, 0., y); }
+float flakes(vec2 u, float n, float sp) { vec2 p = vec2(u.x * asp, u.y) * n; p.y += t * sp; p.x += .25 * sin(t * .7 + floor(p.y) * 1.7); vec2 c = floor(p), f = fract(p) - .5; float r = h1(c.x * 17. + c.y * 3.1); if (r > .5) return 0.; vec2 o = vec2(h1(r * 9.) - .5, h1(r * 5.) - .5) * .5; return smoothstep(.16, .04, length(f - o)); }
+void main() { vec3 s = texture2D(sky, vU).rgb; vec4 v = texture2D(view, vU) * on; vec3 c = s * (1. - v.a) + v.rgb;
+  if (rain > 0.) { float d = drops(vU, 38., 1.9, .28) * .7 + drops(vU + .37, 60., 2.6, .2) * .45; c = mix(c, vec3(.86, .9, .96), clamp(d * rain, 0., .75)); c *= 1. - .12 * rain; }
+  if (snow > 0.) { float d = flakes(vU, 9., .35) + flakes(vU + .5, 15., .22) * .7; c = mix(c, vec3(1.), clamp(d * snow, 0., .95)); }
+  gl_FragColor = vec4(c, 1.);
+#include <colorspace_fragment>
+}` });
     // 有的房間窗戶後面的牆離窗景不到 1 公釐，手機上兩個面會搶著畫、看起來一直閃：窗景一律往前推一點點
     viewMat.polygonOffset = true; viewMat.polygonOffsetFactor = -2; viewMat.polygonOffsetUnits = -8;
   }
   if (!viewRT || viewRT.height !== H) { if (viewRT) viewRT.dispose(); viewRT = new THREE.WebGLRenderTarget(512, H, { samples: 4 }); }
   viewMat.uniforms.sky.value = skyTex; viewMat.uniforms.view.value = viewRT.texture; viewMat.uniforms.on.value = 0;
   if (o.material !== viewMat) { o.material.dispose(); o.material = viewMat; }
+  viewMat.uniforms.asp.value = w / h;
   const p = o.position; viewCam.fov = 2 * Math.atan(h / 2 / VIEW_D) * 180 / Math.PI; viewCam.aspect = w / h; viewCam.near = VIEW_D + 0.02; viewCam.far = 150;
   viewCam.position.set(p.x, p.y, p.z + VIEW_D); viewCam.lookAt(p.x, p.y, p.z - 10); viewCam.updateProjectionMatrix(); viewCam.updateMatrixWorld();
   viewLive = true; viewNext = 0;
@@ -851,7 +927,7 @@ function makeParticles(n, color, size, spawn) {
   return { pts, pos, life, spawn, n };
 }
 
-function lighting() { V7.lighting(scene, renderer); scene.fog = null; OUTSIDE.build(scene, THEME); applyEnv(env); }
+function lighting() { V7.lighting(scene, renderer); scene.fog = null; OUTSIDE.build(scene, THEME); env = envAt(hourNow()); applyEnv(env); }
 
 /* ===== 角色狀態 ===== */
 function seatPos(i) { const s = SEATS[i]; return { x: s.x, z: s.z }; }
@@ -1480,7 +1556,8 @@ function step() {
   notes.forEach((n) => { const l = (t * 0.25 + n.userData.ph) % 1; n.position.set(-4.5 + l * 0.5 + Math.sin(l * 9 + n.userData.ph * 6) * 0.12, 1.15 + l * 1.3, 1.45 - n.userData.ph * 0.3); n.material.opacity = Math.sin(l * Math.PI) * 0.9; });
   renderView(now);
   if (now > envNext) { env = envAt(hourNow()); applyEnv(env); envNext = now + 20000; }
-  else if (T().skyAnim && now > skyNext) { drawSky(env); skyNext = now + 80; }
+  else if ((T().skyAnim || (env.wx && env.wx !== "clear")) && now > skyNext) { drawSky(env); skyNext = now + 80; }
+  if (viewMat) { const w = env.wx, k = env.wk || 0, lodgeSnow = T().sky === "snow"; viewMat.uniforms.t.value = (now / 1000) % 1000; viewMat.uniforms.rain.value = w === "rain" || w === "storm" ? 0.5 + 0.5 * k : 0; viewMat.uniforms.snow.value = w === "snow" && !lodgeSnow ? 0.5 + 0.5 * k : 0; }
   Object.values(chars).forEach((st) => animChar(st, dt, now));
   // 鏡頭：慢慢晃動
   zoom += (zoomT - zoom) * Math.min(1, dt * 10); panOff.lerp(panT, Math.min(1, dt * 10));
@@ -1673,6 +1750,8 @@ function proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r
 // 自己的角色正在走動、離開座位或做動作（對話、喝咖啡…）：座位專注時間先暫停
 function meBusy() { const st = Object.values(chars).find((c) => c.m.me); if (!st) return false; return st.mode !== "sit" || !!(st.emo && performance.now() - st.emoT0 < 3000); }
 function meState() { const st = Object.values(chars).find((c) => c.m.me); return st ? { mode: st.mode, spot: st.spot, pose: SPOTS[st.spot] ? SPOTS[st.spot].pose : "", x: +st.pos.x.toFixed(2), z: +st.pos.z.toFixed(2) } : null; }
+wxOn = true; envNext = 0;
+window.addEventListener("kaida-weather", () => { envNext = 0; });
 window.KaidaScene3D = { walkAll: setWalkAll, viewNow: () => focusZoom, pace: V7.PC, seats: () => SEATS.map((s) => ({ x: s.x, z: s.z })), proj, meState, meBusy, spots: () => SPOTS.map((s) => ({ x: s.x, z: s.z, pose: s.pose, m: s.m || "" })), times, mount, update, findPath, setTheme, setClassic, themes: Object.keys(THEMES), ready: isReady, shown: () => built, setBreak: (b) => { petPlay = !!b; }, celebrate: petCelebrate, setHour: (h) => { hourOverride = h; envNext = 0; }, cam: (r, y, p) => { camR = r; yaw = y; pitch = p; }, zoom: (z) => { setZoom(z); zoom = zoomT; }, focus: () => { focusMe = true; if (lastList) update(lastList); }, view: (z) => { focusZoom = z; focusMe = true; if (lastList) update(lastList); } };
 window.dispatchEvent(new Event("kaida3d-ready"));
 export { makeChar, armPose, mat, box, cyl, sph, cap, envAt };
