@@ -2,7 +2,7 @@
    每種景一個檔 outside/<景>.bin，進房間時一起下載。光影是先算好的，跟房間裡同一種做法，分成三份：
    天光、太陽、晚上的燈，依真的時間加在一起。 */
 import * as THREE from "./vendor/three.module.min.js";
-import GLOW from "./glow.js?v=20261230j";
+import GLOW from "./glow.js?v=20270101a";
 
 const OUT = { home: "garden", school: "garden", cafe: "street", library: "street", study: "street", konbini: "street", rooftop: "city", washitsu: "zen", cabin: "forest", lodge: "snow", beach: "beach", space: "space" };
 const kindOf = (theme) => OUT[theme] || "garden";
@@ -36,10 +36,10 @@ async function load(theme) {
 
 /* ---------- 材質 ---------- */
 const LIGHT = `
-uniform float dark; uniform float lampK; uniform vec3 sunC; uniform vec3 skyC; uniform vec3 warm; uniform vec3 bg; uniform float fogK; uniform float dim; uniform float t;
+uniform float dark; uniform float lampK; uniform vec3 sunC; uniform vec3 skyC; uniform vec3 warm; uniform vec3 bg; uniform float fogK; uniform float fogA; uniform float dim; uniform float t;
 /* 房間裡透出來的光：靠近牆邊最亮 */
 vec3 spill(vec3 p) { vec2 b = max(abs(p.xz - vec2(${CX}, ${CZ})) - vec2(6.3, 5.4), 0.); return warm * .34 * dark * exp(-dot(b, b) * .16) * smoothstep(3., 0., p.y); }
-vec3 haze(vec3 o, vec3 p) { return mix(o, bg, fogK * smoothstep(17., 40., length(p.xz - vec2(${CX}, ${CZ})))); }
+vec3 haze(vec3 o, vec3 p) { return mix(o, bg, fogK * smoothstep(fogA, 40., length(p.xz - vec2(${CX}, ${CZ})))); }
 `;
 const NOISE = `
 float h21(vec2 p) { p = fract(p * vec2(.1031, .1130) + .317); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -119,7 +119,7 @@ function sector(m) {
 function build(scene, theme) {
   clear(); const kind = kindOf(theme); if (next && next.kind === kind) { toss(D); D = next; next = null; }   // 舊的景用到這一刻才丟
   const ok = !!D && D.kind === kind, J = ok ? D.J : { mesh: [], halos: [], sun: [-0.4, 1, 0.6] }, space = kind === "space", list = [];
-  U = { t: { value: 0 }, dark: { value: 0 }, sunD: { value: new THREE.Vector3(...J.sun).normalize() }, sunC: { value: lin("#fff") }, skyC: { value: lin("#fff") }, bg: { value: lin("#fff") }, dim: { value: 1 }, warm: { value: lin(space ? "#7ae4ff" : "#ffb45e") }, fogK: { value: space ? 0 : 1 }, lampK: { value: { forest: 1.2, city: 1.2 }[kind] || 2.2 },
+  U = { t: { value: 0 }, dark: { value: 0 }, sunD: { value: new THREE.Vector3(...J.sun).normalize() }, sunC: { value: lin("#fff") }, skyC: { value: lin("#fff") }, bg: { value: lin("#fff") }, dim: { value: 1 }, warm: { value: lin(space ? "#7ae4ff" : "#ffb45e") }, fogK: { value: space ? 0 : 1 }, fogA: { value: 17 }, lampK: { value: { forest: 1.2, city: 1.2 }[kind] || 2.2 },
     map: { value: ok ? D.col : null }, litM: { value: ok ? D.lit : null }, has: { value: ok && D.col ? 1 : 0 }, plain: { value: lin(PLAIN[kind]) }, sea: { value: J.sea || 0 } };
   const put = (g, mat, sphere) => { const o = new THREE.Mesh(g, mat); o.raycast = () => {}; o.layers.enable(1); if (!sphere) o.frustumCulled = false; scene.add(o); list.push(o); return o; };
   if (J.mesh.length) {
@@ -151,7 +151,32 @@ function light(e, scene, room = 1) {
   U.bg.value.set(space ? "#04060e" : e.bot).lerp(lin(e.top), space ? 0 : 0.35); U.bg.value.multiplyScalar(0.5 + 0.5 * U.dim.value); scene.background = U.bg.value.clone();
 }
 function tick(t, dt) {
-  if (!cur) return; U.t.value = t % 3600; const a = cur.flakes; if (!a) return;
-  for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (0.6 + (i % 7) * 0.08); a[i] += Math.sin(t + i) * dt * 0.1; if (a[i + 1] < -0.2) a[i + 1] = 12; } cur.geo.attributes.position.needsUpdate = true;
+  if (!cur) return; U.t.value = t % 3600; dt = Math.min(dt, 0.1); const a = cur.flakes;
+  if (a) { for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (0.6 + (i % 7) * 0.08); a[i] += Math.sin(t + i) * dt * 0.1; if (a[i + 1] < -0.2) a[i + 1] = 12; } cur.geo.attributes.position.needsUpdate = true; }
+  const w = cur.wx; if (!w) return; const b = w.pos, n = w.n * 3;
+  if (w.rain) { const fall = dt * 9, side = dt * 1.2; for (let i = 0; i < n; i += 3) { b[i + 1] -= fall * (0.85 + (i % 5) * 0.06); b[i] -= side; if (b[i + 1] < -0.2) { b[i + 1] += 12; b[i] += 12 * 1.2 / 9; } } }
+  else for (let i = 0; i < n; i += 3) { b[i + 1] -= dt * (0.55 + (i % 7) * 0.08); b[i] += Math.sin(t * 0.8 + i) * dt * 0.15; if (b[i + 1] < -0.2) b[i + 1] = 12; }
+  w.geo.attributes.position.needsUpdate = true;
 }
-export default { load, build, light, tick, clear, ok: () => !!cur && cur.ok, kind: () => cur && cur.kind };
+/* 天氣：窗外和房子四周下雨或下雪、起霧。w 是 { kind, k }（weather.js）。雪山那種景本來就在下雪，不用再加雪 */
+const WX_MAX = 1400;
+let streakT = null;
+function streak() { if (streakT) return streakT; const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d"), r = g.createLinearGradient(0, 0, 0, 32); r.addColorStop(0, "rgba(255,255,255,0)"); r.addColorStop(0.5, "rgba(255,255,255,.9)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(14.5, 0, 3, 32); return (streakT = new THREE.CanvasTexture(c)); }
+function weather(w) {
+  if (!cur || !U) return; const kind = (w && w.kind) || "clear", k = Math.max(0, Math.min(1, (w && w.k) || 0)), space = cur.kind === "space";
+  U.fogA.value = space ? 17 : kind === "fog" ? 17 - 13 * k : kind === "rain" || kind === "storm" ? 17 - 6 * k : kind === "snow" ? 17 - 5 * k : 17;
+  const rain = kind === "rain" || kind === "storm", snow = kind === "snow" && cur.kind !== "snow", want = space || !(rain || snow) ? 0 : Math.round((rain ? 500 + 900 * k : 450 + 700 * k) * (kind === "storm" ? 1.15 : 1));
+  const have = cur.wx;
+  if (have && (have.rain !== rain || !want)) { cur.scene.remove(have.p); have.geo.dispose(); have.p.material.dispose(); cur.list = cur.list.filter((o) => o !== have.p); cur.wx = null; }
+  if (!want) return;
+  if (!cur.wx) {
+    const pos = new Float32Array(WX_MAX * 3), R = rnd(rain ? 11 : 13);
+    // 只下在房子後面和左右兩側（後牆、側牆外面）：房間前面沒有牆，雨落在鏡頭和房間中間會像下在屋裡
+    for (let i = 0; i < WX_MAX; i++) { let x, z; do { x = CX + (R() - 0.6) * 40; z = CZ + (R() - 0.6) * 40; } while (!(x < CX - 6.6 || z < CZ - 5.8)); pos.set([x, R() * 12, z], i * 3); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const p = new THREE.Points(geo, new THREE.PointsMaterial(rain ? { color: "#dfe9f6", size: 0.75, map: streak(), transparent: true, opacity: 0.7, depthWrite: false } : { color: "#ffffff", size: 0.24, map: dot(), transparent: true, opacity: 0.95, depthWrite: false }));
+    p.raycast = () => {}; p.frustumCulled = false; p.layers.enable(1); cur.scene.add(p); cur.list.push(p); cur.wx = { p, geo, pos, rain, n: want };
+  }
+  cur.wx.n = Math.min(WX_MAX, want); cur.wx.geo.setDrawRange(0, cur.wx.n); if (rain) cur.wx.p.material.opacity = 0.5 + 0.35 * k;
+}
+export default { load, build, light, tick, clear, weather, ok: () => !!cur && cur.ok, kind: () => cur && cur.kind };

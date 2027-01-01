@@ -32,3 +32,9 @@ Xcode 裡：
 4. 約 10–30 分鐘後在 App Store Connect → TestFlight 會看到這個版本，把自己加進「內部測試」，iPhone 裝 TestFlight App 就能下載。
 
 每次網頁改版後要重新 `npm run sync`，並把 Xcode 裡的 Build 號 +1 再 Archive。
+
+## 窗外天氣（WeatherKit，2027-01 加的）
+- `ios/App/App/WeatherPlugin.swift`：自己寫的 Capacitor 外掛 `PomoWeather`（status / request / current），用大概的位置問 WeatherKit 現在的天氣和今天的日出日落。SceneDelegate 改用 `PomoBridgeViewController` 把它掛上去。
+- App.entitlements 多了 `com.apple.developer.weatherkit`；Info.plist 多了位置說明和 `NSLocationDefaultAccuracyReduced`（只拿大概位置）。WeatherKit 是 iOS 16 起才有，用 `-weak_framework WeatherKit`，iOS 15 照常開。
+- **打包前要先在 developer.apple.com → Identifiers → com.kaida.pomodorm 勾 WeatherKit（Capabilities 和 App Services 兩個分頁都要勾），等約 30 分鐘生效**，不然匯出時描述檔會少這個權限。
+- 網頁端在 `apps/pomodoro/weather.js`。測試：網址加 `?weather=rain&wk=0.8`（clear / cloudy / rain / storm / snow / fog），`&hour=21` 換時間。

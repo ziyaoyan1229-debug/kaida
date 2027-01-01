@@ -24,6 +24,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用大概的位置查你那裡的天氣，讓讀書房的窗外跟著下雨或下雪。位置不會存下來。Your approximate location is only used to show your local weather outside the study room window.</string>
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

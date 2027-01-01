@@ -17,9 +17,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../shared/kaida-app.css">
-<link rel="stylesheet" href="friends.css?v=20261230j">
-<link rel="stylesheet" href="team.css?v=20261230j">
-<link rel="stylesheet" href="journal.css?v=20261230j">
+<link rel="stylesheet" href="friends.css?v=20270101a">
+<link rel="stylesheet" href="team.css?v=20270101a">
+<link rel="stylesheet" href="journal.css?v=20270101a">
 <style>
   /* 國旗字型：Windows 的 Chrome/Edge 沒有國旗表情，只會顯示「TW」字母，所以自帶一份（只用在國旗字元） */
   @font-face { font-family: "Twemoji Country Flags"; src: url("vendor/TwemojiCountryFlags.woff2") format("woff2"); unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; font-display: swap; }
@@ -825,7 +825,7 @@
   <h2 id="lp-t">選擇語言<small>Language · 言語 · 언어 · 语言</small></h2>
   <div class="lp-list" id="lp-list"></div>
 </div></div>
-<div class="intro-s" id="intro" aria-hidden="true"><video id="intro-v" playsinline webkit-playsinline preload="auto" src="sounds/intro.mp4?v=20261230j"></video></div>
+<div class="intro-s" id="intro" aria-hidden="true"><video id="intro-v" playsinline webkit-playsinline preload="auto" src="sounds/intro.mp4?v=20270101a"></video></div>
 <script>
 /* 開場畫面：播開場影片，播完淡出；點一下可以跳過。瀏覽器不准有聲自動播放時改成靜音播 */
 (function () {
@@ -833,7 +833,7 @@
   function end() { if (done) return; done = true; clearTimeout(window.pomoIntro.t); try { v.pause(); } catch (e) {} el.classList.add("out"); setTimeout(function () { root.classList.remove("intro"); el.classList.remove("out"); window.dispatchEvent(new Event("kaida-intro-end")); }, 480); }
   window.pomoIntro = function () {
     if (!el || !v) return; done = false; root.classList.add("intro"); el.classList.remove("out");
-    var src = "sounds/" + (innerWidth >= innerHeight ? "intro-wide.mp4" : "intro.mp4") + "?v=20261230j";
+    var src = "sounds/" + (innerWidth >= innerHeight ? "intro-wide.mp4" : "intro.mp4") + "?v=20270101a";
     if (v.getAttribute("src") !== src) v.setAttribute("src", src);
     try { v.currentTime = 0; } catch (e) {}
     v.muted = false; v.classList.remove("on");
@@ -880,6 +880,9 @@
       <h3 data-i18n="set.room">房間</h3>
       <div class="opt" id="row-view"><span data-i18n="opt.view">房間視角</span><span class="vseg" role="group" id="opt-view"><button type="button" data-view="l" data-i18n="opt.viewL">大</button><button type="button" data-view="m" data-i18n="opt.viewM">中</button><button type="button" data-view="s" data-i18n="opt.viewS">小</button></span></div>
       <div class="opt" id="row-layout"><span data-i18n="opt.layout">房間佈置</span><span class="vseg" role="group" id="opt-layout"><button type="button" data-layout="theme" data-i18n="opt.layTheme">主題版</button><button type="button" data-layout="classic" data-i18n="opt.layClassic">經典版</button></span></div>
+      <div class="opt" id="row-wx" hidden><span data-i18n="opt.wx">窗外跟著當地天氣</span><label class="switch"><input type="checkbox" id="opt-wx"><span></span></label></div>
+      <div class="opt" id="row-wxs" hidden><span data-i18n="opt.wxs">下雨時放小小的雨聲</span><label class="switch"><input type="checkbox" id="opt-wxs"><span></span></label></div>
+      <div class="opt-hint" id="wx-hint" hidden></div>
       <div class="opt-hint" data-i18n="s.drag">拖曳轉視角 · 兩指縮放、轉動、移動</div>
       <button class="btn ghost block set-quit" id="set-quit" type="button" data-i18n="set.quit">退出</button>
   </div>
@@ -965,9 +968,9 @@
         <g class="rb-spark"><circle class="sp s1" cx="62" cy="196" r="3" fill="#FFD36B"/><circle class="sp s2" cx="140" cy="192" r="2.6" fill="#FFB347"/><circle class="sp s3" cx="92" cy="200" r="2.2" fill="#FFE9A0"/><circle class="sp s4" cx="122" cy="198" r="2.8" fill="#FFC247"/></g>
         <!-- 番茄公仔：跟角色一樣的軟膠材質，圓圓實心眼睛，休息時笑眼 -->
         <g class="rb-tom">
-          <image class="tm tm-f" href="rb/tom-focus.webp?v=20261230j" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-b" href="rb/tom-blink.webp?v=20261230j" x="6" y="0" width="188" height="176"/>
-          <image class="tm tm-r" href="rb/tom-rest.webp?v=20261230j" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-f" href="rb/tom-focus.webp?v=20270101a" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-b" href="rb/tom-blink.webp?v=20270101a" x="6" y="0" width="188" height="176"/>
+          <image class="tm tm-r" href="rb/tom-rest.webp?v=20270101a" x="6" y="0" width="188" height="176"/>
         </g>
         <!-- 熱氣 -->
         <g class="rb-steam" fill="none" stroke-width="5" stroke-linecap="round"><path class="st t1" d="M58 34C50 24 64 16 56 4"/><path class="st t2" d="M146 38C138 28 152 20 144 8"/></g>
@@ -1042,12 +1045,12 @@
 <div class="fov" id="fov" hidden role="timer" aria-live="off"><div class="fov-ph" id="fov-ph"></div><div class="fov-t" id="fov-t"></div><div class="fov-sub" id="fov-sub"></div><button type="button" class="fov-x" id="fov-x" data-i18n="fov.x">關閉專注模式</button><button type="button" class="fov-dn" id="fov-dn" data-i18n-aria="s.more" aria-label="往下滑：音樂、成員和更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true"><div class="card" id="modal-card"></div></div>
 
-<script src="../shared/kaida-app.js?v=20261230j"></script>
+<script src="../shared/kaida-app.js?v=20270101a"></script>
 <script>/* 語言：繁中、英文寫在這頁；簡中、日文、韓文放 lang/，只載入選到的那一種。老玩家沒選過就當作繁中，不再問 */
 (function (K) {
   /* 「我的家」2026-12-29 從正式版拿掉。no-home 讓說明、登入畫面用沒有家的句子（lang/ 的 A 也看它） */
   document.documentElement.classList.add("no-home");
-  K.langSrc = function (l) { return "lang/" + l + ".js?v=20261230j"; };
+  K.langSrc = function (l) { return "lang/" + l + ".js?v=20270101a"; };
   var l = K.lang(); if (l !== "zh" && l !== "en") document.write('<script src="' + K.langSrc(l) + '"><\/script>');
   if (!K.langChosen()) {
     var old = false; try { old = !!(localStorage.getItem("kaida-acct") || localStorage.getItem("kaida-pomodoro-v1")); } catch (e) {}
@@ -1055,13 +1058,14 @@
   }
 })(window.Kaida);</script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="scene.js?v=20261230j"></script>
-<script src="net.js?v=20261230j"></script>
-<script src="music.js?v=20261230j"></script>
-<script>var FX_V = "20261230j";</script>
-<script type="module" src="scene3d.js?v=20261230j" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
-<script type="module" src="portrait.js?v=20261230j"></script>
-<script type="module" src="account.js?v=20261230j"></script>
+<script src="scene.js?v=20270101a"></script>
+<script src="net.js?v=20270101a"></script>
+<script src="music.js?v=20270101a"></script>
+<script src="weather.js?v=20270101a"></script>
+<script>var FX_V = "20270101a";</script>
+<script type="module" src="scene3d.js?v=20270101a" onerror="window.dispatchEvent(new Event('kaida3d-fail'))"></script>
+<script type="module" src="portrait.js?v=20270101a"></script>
+<script type="module" src="account.js?v=20270101a"></script>
 <script>
 (function () {
   var K = window.Kaida, t = K.t;
@@ -1092,7 +1096,7 @@
       "s.notesave": "留下這句話", "s.notesaved": "記下來了",
       "p.joined": "加入時間", "p.hours": "累積時數", "p.country": "國家", "s.leave": "離開讀書房", "set.quit": "退出", "s.exit": "暫離", "s.away": "你暫時離開了 {r}", "s.back": "回到房間", "s.awayP": "你的角色起身去走走了，番茄鐘還在跑。回去他就會走回座位。", "s.addFriend": "+ 好友", "p.now": "現在", "p.add": "加為好友", "p.chat": "去聊天", "p.close": "關閉", "p.self": "這是你", "s.isFriend": "好友", "s.added": "已經把 {n} 加為好友，對方也會看到你", "c.free": "有空", "c.busy": "專注中", "c.off": "離線", "c.chat": "聊天", "c.dnd": "專注中，請勿打擾", "c.close": "關閉", "c.ph": "說點什麼…", "c.send": "送出", "c.meBusy": "你正在專注，休息時間再聊吧", "c.themBusy": "{n} 正在專注，等他休息再聊", "c.themOff": "{n} 現在不在線上", "c.noNet": "聊天需要網路連線", "c.empty": "還沒有訊息，打聲招呼吧", "c.new": "{n}：{t}", "c.addedYou": "{n} 在讀書房加你為好友", "c.how": "好友沒在專注的時候可以聊天。訊息只存在你們兩個人的手機上。",
       "s.leaveconfirm": "現在離開，頭上計時的專注時間會照算，但這一輪的番茄種子不會給，寵物也會有點難過。確定離開嗎？",
-      "opt.sound": "換段時響一聲、震動", "set.title": "設定", "hop.t": "準備房間中", "set.close": "關閉", "set.lang": "語言 Language", "set.reload": "重新整理（拿到最新版本）", "set.sound": "聲音與提醒", "set.room": "房間", "opt.view": "房間視角", "opt.viewL": "大", "opt.viewM": "中", "opt.viewS": "小", "opt.wake": "讀書時保持螢幕亮著", "opt.mute": "全部靜音", "mu.mute": "靜音", "mu.unmute": "取消靜音", "opt.notify": "換段時跳出通知（電腦瀏覽器較穩）",
+      "opt.sound": "換段時響一聲、震動", "opt.wx": "窗外跟著當地天氣", "opt.wxs": "下雨時放小小的雨聲", "wx.hint": "用大概的位置問 Apple 天氣，只在手機上用、不會存下位置。", "wx.now": "現在：{w}", "wx.denied": "沒有位置權限，窗外先維持晴天。可以到 iPhone 的「設定 › Pomodorm › 位置」打開。", "wx.askT": "讓窗外跟著你那裡的天氣？", "wx.askP": "下雨時讀書房的窗外也會下雨、配上小小的雨聲；下雪、起霧、多雲也一樣。只用大概的位置，不會存下來，之後可以在設定裡關掉。", "wx.yes": "好", "wx.no": "先不要", "wx.clear": "晴", "wx.cloudy": "多雲", "wx.rain": "下雨", "wx.storm": "雷雨", "wx.snow": "下雪", "wx.fog": "有霧", "set.title": "設定", "hop.t": "準備房間中", "set.close": "關閉", "set.lang": "語言 Language", "set.reload": "重新整理（拿到最新版本）", "set.sound": "聲音與提醒", "set.room": "房間", "opt.view": "房間視角", "opt.viewL": "大", "opt.viewM": "中", "opt.viewS": "小", "opt.wake": "讀書時保持螢幕亮著", "opt.mute": "全部靜音", "mu.mute": "靜音", "mu.unmute": "取消靜音", "opt.notify": "換段時跳出通知（電腦瀏覽器較穩）",
       "opt.notifydenied": "瀏覽器沒有允許通知，可以到瀏覽器設定打開",
       "toast.done": "完成一顆番茄！休息 {m} 分鐘", "toast.focus": "休息結束，開始專注",
       "toast.away": "你離開太久了，已經自動結束讀書房，之前的專注時間都有記下來",
@@ -1195,7 +1199,7 @@
       "s.notesave": "Save note", "s.notesaved": "Saved",
       "p.joined": "Joined", "p.hours": "Total hours", "p.country": "Country", "s.leave": "Leave room", "set.quit": "Leave room", "s.exit": "Step away", "s.away": "You stepped away from {r}", "s.back": "Go back", "s.awayP": "Your character got up to wander. The timer keeps running, and they'll walk back to the desk when you return.", "s.addFriend": "+ Friend", "p.now": "Now", "p.add": "Add friend", "p.chat": "Chat", "p.close": "Close", "p.self": "That's you", "s.isFriend": "Friend", "s.added": "Added {n} as a friend. They'll see you too.", "c.free": "Free", "c.busy": "Focusing", "c.off": "Offline", "c.chat": "Chat", "c.dnd": "Focusing, do not disturb", "c.close": "Close", "c.ph": "Say something…", "c.send": "Send", "c.meBusy": "You're focusing. Chat on your break.", "c.themBusy": "{n} is focusing. Chat when they take a break.", "c.themOff": "{n} is offline right now", "c.noNet": "Chat needs an internet connection", "c.empty": "No messages yet. Say hi!", "c.new": "{n}: {t}", "c.addedYou": "{n} added you as a friend in the study room", "c.how": "You can chat with friends while they're not focusing. Messages stay only on your two phones.",
       "s.leaveconfirm": "If you leave now, your focus time still counts, but you won't get this round's seeds and your pet will look a little sad. Leave?",
-      "opt.sound": "Chime and vibrate between phases", "set.title": "Settings", "hop.t": "Getting your room ready", "set.close": "Close", "set.lang": "語言 Language", "set.reload": "Reload (get the latest version)", "set.sound": "Sound and reminders", "set.room": "Room", "opt.view": "Room view", "opt.viewL": "Close", "opt.viewM": "Medium", "opt.viewS": "Wide", "opt.wake": "Keep screen on while studying", "opt.mute": "Mute all sound", "mu.mute": "Mute", "mu.unmute": "Unmute", "opt.notify": "Show a notification between phases (best on desktop)",
+      "opt.sound": "Chime and vibrate between phases", "opt.wx": "Match the window to your local weather", "opt.wxs": "Soft rain sound when it rains", "wx.hint": "Uses your approximate location with Apple Weather, only on your phone. Your location isn't saved.", "wx.now": "Now: {w}", "wx.denied": "No location access, so the window stays sunny. You can turn it on in iPhone Settings › Pomodorm › Location.", "wx.askT": "Match the window to your weather?", "wx.askP": "When it rains where you are, it rains outside the study room window too, with a soft rain sound. Snow, fog and clouds as well. Only your approximate location is used and it isn't saved. You can turn this off in Settings.", "wx.yes": "Sure", "wx.no": "Not now", "wx.clear": "Clear", "wx.cloudy": "Cloudy", "wx.rain": "Rain", "wx.storm": "Thunderstorm", "wx.snow": "Snow", "wx.fog": "Fog", "set.title": "Settings", "hop.t": "Getting your room ready", "set.close": "Close", "set.lang": "語言 Language", "set.reload": "Reload (get the latest version)", "set.sound": "Sound and reminders", "set.room": "Room", "opt.view": "Room view", "opt.viewL": "Close", "opt.viewM": "Medium", "opt.viewS": "Wide", "opt.wake": "Keep screen on while studying", "opt.mute": "Mute all sound", "mu.mute": "Mute", "mu.unmute": "Unmute", "opt.notify": "Show a notification between phases (best on desktop)",
       "opt.notifydenied": "Notifications are blocked. You can allow them in browser settings.",
       "toast.done": "Pomodoro done! Take {m} minutes off", "toast.focus": "Break's over, time to focus",
       "toast.away": "You were away a long time, so the room was closed. Your focus time was saved.",
@@ -1496,6 +1500,8 @@
       if (music().kind) playMusic(SCENE_MUSIC[session.theme] || music().kind);
       if (music().amb) playAmb(music().amb); // 環境音不跟場景換，預設關閉，開了就放自己選的
     }
+    wxSound();
+    if (data.opts.wx === undefined && window.KaidaWeather && window.KaidaWeather.supported()) setTimeout(wxAsk, 3200);
   }
   var SCENE_MUSIC = { home: "light", cafe: "jazz", library: "piano", study: "lofi", space: "synth", school: "musicbox", konbini: "jazz", washitsu: "koto", cabin: "folk", beach: "bossa", rooftop: "lofi", lodge: "piano" };
 
@@ -2101,7 +2107,7 @@
   var readerSpec = null, readerPlay = null;
   // 照片出來之後再拍會動的版本，拍好直接換上去；主頁重畫時會自己跟過去
   function readerLive() {
-    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20261230j").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
+    if (readerPlay || !readerSpec || !S.has3d()) return; readerPlay = setTimeout(function () { import("./mood.js?v=20270101a").then(function (m) { readerPlay = m.desk(Object.assign({}, readerSpec, { look: Object.assign({}, readerSpec.look, { pet: "" }) }), function () { return document.querySelector("#big-time .reader"); }); }).catch(function () {}); }, 1500);
   }
   var readerNow = null;   // 這次開網頁抽到的小讀者。每次都重新產生圖，照片拍好的網址才帶得到
   function readerArt() {
@@ -2383,7 +2389,7 @@
   }
   // 實際音量：全部靜音或這一道按了小喇叭就是 0（不停止播放，取消靜音馬上回來）
   function muVol(layer) { var mu = music(); return data.opts.mute || (layer === "amb" ? mu.muteA : mu.muteM) ? 0 : layer === "amb" ? mu.ambVol : mu.vol; }
-  function applyMuVol() { if (window.KaidaMusic) { window.KaidaMusic.setVolume(muVol("music"), "music"); window.KaidaMusic.setVolume(muVol("amb"), "amb"); } }
+  function applyMuVol() { if (window.KaidaMusic) { window.KaidaMusic.setVolume(muVol("music"), "music"); window.KaidaMusic.setVolume(muVol("amb"), "amb"); } wxSound(); }
   var SPK_ON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>', SPK_OFF = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
   function renderMusic() {
     var mu = music(), M = window.KaidaMusic, playing = M ? M.current("music") : "", playingA = M ? M.current("amb") : "";
@@ -2407,7 +2413,7 @@
   function playAmb(k) {
     var mu = music(); mu.amb = k; K.save(STORE, data);
     if (window.KaidaMusic) { window.KaidaMusic.setVolume(muVol("amb"), "amb"); window.KaidaMusic.play(k, "amb"); }
-    renderMusic();
+    renderMusic(); wxSound();
   }
   document.getElementById("music").addEventListener("click", function (e) {
     var sp = e.target.closest("[data-spk]");
@@ -2436,7 +2442,8 @@
     var mu = music(), M = window.KaidaMusic, need = false;
     if (mu.kind && !M.current("music")) { playMusic(mu.kind); need = true; }
     if (mu.amb && !M.current("amb")) { playAmb(mu.amb); need = true; }
-    if (!need && (mu.kind || mu.amb)) M.unlock();
+    if (data.opts.wx && M.current && !M.current("wx")) wxSound();
+    if (!need && (mu.kind || mu.amb || M.current("wx"))) M.unlock();
   }
   ["pointerdown", "touchend", "click"].forEach(function (ev) { document.addEventListener(ev, resumeMusic, true); });
 
@@ -2593,7 +2600,7 @@
     }
     charCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(charCv); box.insertAdjacentHTML("beforeend", '<span class="tip' + (charTurned ? "" : " show") + '">' + K.esc(t("c.doll")) + '</span>');
     if (charLive) { charLive.wear(look); return; } if (charWait) return; charWait = true;
-    import("./mood.js?v=20261230j").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
+    import("./mood.js?v=20270101a").then(function (m) { charWait = false; if (current === "char") charLive = m.live(charCv, Object.assign({}, data.look, { pet: "", ps: 0, pm: "" })); }).catch(function () { charWait = false; });
   }
   function charStop() { if (charLive) { charLive.stop(); charLive = null; } if (charCv) charCv.classList.remove("on"); }
   /* ===== 商店：衣服配件、膚色、髮色 ===== */
@@ -2653,7 +2660,7 @@
     if (!shopCv) { shopCv = document.createElement("canvas"); shopCv.width = 344; shopCv.height = 480; shopCv.tabIndex = 0; shopCv.setAttribute("role", "img"); }
     shopCv.setAttribute("aria-label", t("c.dollA")); box.appendChild(shopCv);
     if (shopLive) { shopLive.wear(look); return; } if (shopWait) return; shopWait = true;
-    import("./mood.js?v=20261230j").then(function (m) { shopWait = false; if (current === "shop") shopLive = m.live(shopCv, look); }).catch(function () { shopWait = false; });
+    import("./mood.js?v=20270101a").then(function (m) { shopWait = false; if (current === "shop") shopLive = m.live(shopCv, look); }).catch(function () { shopWait = false; });
   }
   function shopStop() { if (shopLive) { shopLive.stop(); shopLive = null; } if (shopCv) shopCv.classList.remove("on"); }
   function syncMe() {
@@ -3172,7 +3179,7 @@
     var look = myLook(), k = JSON.stringify(look); if (el.dataset.look === k && el.firstChild) { updateWood(); return; } el.dataset.look = k;
     el.innerHTML = '<svg viewBox="-23 -69 46 46" aria-hidden="true">' + S.bust(look, true, "") + '</svg>' + (S.has3d() ? '<canvas width="150" height="150" aria-hidden="true"></canvas>' : "");
     // 先放照片，表情和動作拍好了再換上去
-    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20261230j").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
+    if (S.has3d()) { clearTimeout(chipT); chipT = setTimeout(function () { import("./mood.js?v=20270101a").then(function (m) { var c = el.querySelector("canvas"); if (chipPlay) chipPlay.stop(); if (c) chipPlay = m.play(c, Object.assign({}, look, { pet: "", ps: 0, pm: "" })); }).catch(function () {}); }, 900); }
     el.setAttribute("aria-label", t("chip.set"));
     updateWood();
   }
@@ -5260,7 +5267,50 @@
       if (perm !== "granted") K.toast(t("opt.notifydenied"));
     });
   });
-  ["opt-focus", "opt-mute", "opt-sound", "opt-wake", "opt-notify"].forEach(function (id) {
+  /* ===== 天氣（iPhone App）：窗外跟著當地天氣、下雨時小聲的雨聲。opts.wx 還沒問過是 undefined ===== */
+  var WXK = window.KaidaWeather, optWx = document.getElementById("opt-wx"), optWxs = document.getElementById("opt-wxs");
+  function wxSound() {
+    var M = window.KaidaMusic; if (!M || !WXK) return;
+    var w = WXK.now(), mu = music(), wet = w.kind === "rain" || w.kind === "storm";
+    var want = session && data.opts.wx && data.opts.wxs !== false && wet && !mu.amb && session.theme !== "space";
+    if (!want) { if (M.current("wx")) M.stop("wx"); return; }
+    M.setVolume(muVol("amb") * (0.45 + 0.35 * (w.k || 0)), "wx");
+    if (M.current("wx") !== "rain") M.play("rain", "wx");
+  }
+  function wxRender() {
+    if (!WXK || !WXK.supported()) return;
+    document.getElementById("row-wx").hidden = false; document.getElementById("row-wxs").hidden = !data.opts.wx;
+    optWx.checked = !!data.opts.wx; optWxs.checked = data.opts.wxs !== false;
+    var h = document.getElementById("wx-hint"), w = WXK.now(); h.hidden = false;
+    // Apple 規定用到 WeatherKit 要標出「 Weather」和資料來源的連結
+    h.innerHTML = K.esc(t("wx.hint")) + (data.opts.wx && w.cond ? " " + K.esc(t("wx.now", { w: t("wx." + w.kind) + (w.temp != null ? " " + Math.round(w.temp) + "°" : "") })) : "") +
+      ' <a href="' + K.esc(WXK.legal()) + '" target="_blank" rel="noopener">\uF8FF Weather</a>';
+  }
+  function wxSet(on) {
+    data.opts.wx = !!on; persist(); wxRender();
+    if (!WXK) return;
+    WXK.enable(!!on).then(function (ok) { if (on && !ok) { K.toast(t("wx.denied")); } wxRender(); wxSound(); });
+  }
+  function wxAsk() {
+    if (!session || data.opts.wx !== undefined || !document.getElementById("modal").hidden) return;
+    var card = document.getElementById("modal-card"); card.className = "card";
+    card.innerHTML = '<div class="big-av" style="font-size:44px">🌦️</div><h2 style="margin:6px 0 4px;text-align:center">' + K.esc(t("wx.askT")) + '</h2><p class="small muted" style="margin:0;text-align:center">' + K.esc(t("wx.askP")) + '</p>' +
+      '<div class="btn-row" style="justify-content:center;margin-top:16px"><button class="btn" type="button" data-wxask="1">' + K.esc(t("wx.yes")) + '</button>' +
+      '<button class="btn ghost" type="button" data-wxask="0">' + K.esc(t("wx.no")) + '</button></div>';
+    document.getElementById("modal").hidden = false;
+  }
+  document.getElementById("modal").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-wxask]"); if (!b) return;
+    this.hidden = true; wxSet(b.dataset.wxask === "1");
+  });
+  if (optWx) optWx.addEventListener("change", function () { wxSet(optWx.checked); });
+  if (optWxs) optWxs.addEventListener("change", function () { data.opts.wxs = optWxs.checked; persist(); wxSound(); });
+  if (WXK) {
+    WXK.on(function () { wxSound(); wxRender(); });
+    if (data.opts.wx) WXK.enable(true).then(wxRender);
+    wxRender();
+  }
+  ["opt-focus", "opt-mute", "opt-sound", "opt-wake", "opt-notify", "opt-wx", "opt-wxs"].forEach(function (id) {
     var inp = document.getElementById(id);
     inp.setAttribute("aria-label", inp.closest(".opt").querySelector("span").textContent);
   });
