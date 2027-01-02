@@ -50,7 +50,7 @@
   Room.prototype.join = function (opts) {
     var self = this;
     if (!window.mqtt) return Promise.resolve({ ok: false, reason: "offline" });
-    this.code = opts.code; this.meId = opts.me.id; this.members = {}; this.meta = null;
+    this.code = opts.code; this.meId = opts.me.id; this.members = {}; this.meta = null; this.okAt = 0;
     var base = PREFIX + opts.code;
     var mine = base + "/m/" + opts.me.id;
     this.me = { name: opts.me.name, look: opts.me.look, act: opts.me.act, av: opts.me.av, fl: opts.me.fl, hr: opts.me.hr, up: opts.me.up, joined: +opts.me.joined || Date.now(), ts: Date.now() };
@@ -77,7 +77,7 @@
           if (!m) delete self.members[id];
           else { var cm = cleanMember(id, m); if (cm) self.members[id] = cm; }
         }
-        if (done) self.onChange();
+        if (done) { self.onChange(); self.checkFull(); }
       });
       c.on("connect", function () {
         self.onStatus("online");
@@ -113,8 +113,9 @@
             self.lobby = meta.pub && meta.mode ? PREFIX + "lobby/" + meta.mode + "/" + opts.code : null;
             self.publishMe();
             self.hb = setInterval(function () { self.publishMe(); }, 30000);
+            self.okAt = Date.now();
             finish({ ok: true, meta: meta });
-            self.onChange();
+            self.onChange(); self.checkFull();
           }, 1600);
         });
       });
@@ -122,6 +123,15 @@
       c.on("reconnect", function () { self.onStatus("connecting"); });
       c.on("error", function () { if (!done) { clearTimeout(timer); self.leave(); finish({ ok: false, reason: "offline" }); } });
     });
+  };
+
+  // 好幾個人同時搶最後一個位子：進房後 15 秒內發現超過 6 人，照 (進房時間, id) 排在第 7 個以後的人讓出來
+  Room.prototype.checkFull = function () {
+    if (!this.client || !this.okAt || Date.now() - this.okAt > 15000 || !this.onOverflow) return;
+    var list = this.fresh(), self = this;
+    if (list.length <= MAX) return;
+    var i = list.map(function (m) { return m.id; }).indexOf(this.meId);
+    if (i >= MAX) { this.okAt = 0; setTimeout(function () { self.onOverflow(); }, 0); }
   };
 
   Room.prototype.publishMe = function (patch) {
@@ -181,6 +191,81 @@
             list.counts = found; list.themes = themes; list.ids = ids; list.modes = modes;
             finish(list);
           }, 1500);
+        });
+      });
+      c.on("error", function () { clearTimeout(timer); finish(null); });
+    });
+  }
+
+  /* 直接開始的排隊（像配對遊戲的配對單）：同一秒按下去的人不要各開各的房。
+     mq/<id> 保留訊息 {ts, c}：c 是這個人開好的房號；斷線時伺服器自動清掉（遺囑）。
+     大家等 2 秒看到同一份名單，照 (ts, id) 排，每 6 人一組，每組最早的那位開房，其他人等他的房號再進去。
+     先看大廳（有人的公開房優先）；沒有才用排隊的規則。 → Promise<Q|null>
+     Q.rooms：跟 findPublic 一樣的大廳清單；Q.plan()：{host:true} | {code} | {wait:hostId}；
+     Q.waitCode(hostId, ms)：等那位開房；Q.setCode(code)；Q.done()：清掉自己的配對單、斷線 */
+  function matchQueue(meId, wait) {
+    if (!window.mqtt) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var found = {}, themes = {}, ids = {}, modes = {}, tk = {}, c, done = false, ended = false, watchers = [];
+      var mineT = PREFIX + "mq/" + meId, myTs = Date.now();
+      function end() { if (ended) return; ended = true; try { if (c.connected) c.publish(mineT, "", { retain: true, qos: 1 }, function () { c.end(true); }); else c.end(true); } catch (e) {} }
+      function finish(r) { if (done) return; done = true; if (!r) end(); resolve(r); }
+      try {
+        c = window.mqtt.connect(BROKER, { clientId: "kq_" + meId + "_" + Math.random().toString(36).slice(2, 7), clean: true, keepalive: 20, connectTimeout: 9000, reconnectPeriod: 0,
+          will: { topic: mineT, payload: "", retain: true, qos: 1 } });
+      } catch (e) { finish(null); return; }
+      var timer = setTimeout(function () { finish(null); }, 12000);
+      var lb = PREFIX + "lobby/", mq = PREFIX + "mq/";
+      c.on("message", function (topic, payload) {
+        var m = parse(payload), parts;
+        if (topic.indexOf(mq) === 0) {
+          var id = topic.slice(mq.length);
+          if (!/^[a-z0-9]{4,16}$/i.test(id)) return;
+          if (m && +m.ts > 0 && Math.abs(Date.now() - m.ts) < 60000) tk[id] = { id: id, ts: +m.ts, c: /^\d{4}$/.test(m.c || "") ? m.c : "" };
+          else delete tk[id];
+          watchers.slice().forEach(function (f) { f(); });
+          return;
+        }
+        parts = topic.slice(lb.length).split("/"); var mode = parts[0], code = parts[1];
+        if (!/^\d{4}$/.test(code || "") || !/^[a-z0-9-]{1,8}$/.test(mode || "")) return;
+        if (m && m.n > 0 && m.n < MAX && Date.now() - (+m.ts || 0) < 90 * 1000) { found[code] = m.n; themes[code] = m.th || ""; ids[code] = Array.isArray(m.ids) ? m.ids.map(String) : []; modes[code] = mode; }
+        else if (modes[code] === mode || !modes[code]) { delete found[code]; delete modes[code]; }
+      });
+      c.on("connect", function () {
+        c.subscribe([lb + "+/+", mq + "+"], { qos: 1 }, function (err) {
+          if (err) { clearTimeout(timer); finish(null); return; }
+          c.publish(mineT, JSON.stringify({ ts: myTs }), { retain: true, qos: 1 });
+          tk[meId] = { id: meId, ts: myTs, c: "" };
+          setTimeout(function () {
+            clearTimeout(timer);
+            var list = Object.keys(found).sort(function (a, b) { return found[b] - found[a] || Math.random() - 0.5; });
+            list.counts = found; list.themes = themes; list.ids = ids; list.modes = modes;
+            finish({
+              rooms: list,
+              plan: function () {
+                // 別人已經開好、還沒滿的房：直接跟進去（名單裡帶同一個房號的人數當作房裡人數）
+                var byCode = {}, all = Object.keys(tk).map(function (k) { return tk[k]; });
+                all.forEach(function (t) { if (t.c && t.id !== meId) byCode[t.c] = (byCode[t.c] || 0) + 1; });
+                var open = Object.keys(byCode).filter(function (k) { return byCode[k] < MAX; }).sort(function (a, b) { return byCode[b] - byCode[a]; });
+                if (open.length) return { code: open[0] };
+                // 還沒分到房的人照 (ts, id) 排，每 6 人一組，每組第一位開房
+                var q = all.filter(function (t) { return !t.c; }).sort(function (a, b) { return a.ts - b.ts || (a.id < b.id ? -1 : 1); });
+                var i = q.map(function (t) { return t.id; }).indexOf(meId); if (i < 0) return { host: true };
+                var head = q[i - i % MAX];
+                return head.id === meId ? { host: true } : { wait: head.id };
+              },
+              waitCode: function (hostId, ms) {
+                return new Promise(function (res) {
+                  var t0 = setTimeout(function () { off(); res(null); }, ms || 8000);
+                  function chk() { var t = tk[hostId]; if (!t) { off(); res(null); } else if (t.c) { off(); res(t.c); } }
+                  function off() { clearTimeout(t0); var k = watchers.indexOf(chk); if (k >= 0) watchers.splice(k, 1); }
+                  watchers.push(chk); chk();
+                });
+              },
+              setCode: function (code) { tk[meId].c = code; if (!ended && c.connected) c.publish(mineT, JSON.stringify({ ts: myTs, c: code }), { retain: true, qos: 1 }); },
+              done: end
+            });
+          }, wait || 2000);
         });
       });
       c.on("error", function () { clearTimeout(timer); finish(null); });
@@ -495,5 +580,5 @@
     }, 9000);
   }
 
-  window.KaidaNet = { homePut: homePut, homeGet: homeGet, Teams: Teams, TEAM_EM: TEAM_EM, Room: Room, Social: Social, findPublic: findPublic, MAX: MAX, BROKER: function () { return BROKER; } };
+  window.KaidaNet = { homePut: homePut, homeGet: homeGet, Teams: Teams, TEAM_EM: TEAM_EM, Room: Room, Social: Social, findPublic: findPublic, matchQueue: matchQueue, MAX: MAX, BROKER: function () { return BROKER; } };
 })();
