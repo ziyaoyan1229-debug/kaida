@@ -80,7 +80,7 @@ async function withNet(fn) {
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20270102m");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20270102n");
   const app = fb.initializeApp(CONFIG);
   // iPhone App 裡 getAuth 會去載 Google 的登入 iframe 而卡住，改用 initializeAuth、只用 IndexedDB 存登入狀態
   auth = NATIVE && fb.initializeAuth ? fb.initializeAuth(app, { persistence: fb.indexedDBLocalPersistence }) : fb.getAuth(app); db = fb.getDatabase(app);
@@ -95,6 +95,7 @@ async function boot() {
       // 剛登入：先停在登入畫面（登入中…），等確定要用雲端還是這台的存檔再進 App，不會先閃出別的畫面又重新載入
       if (first && gated()) { waiting(true); sync(true).finally(() => { if (!frozen) gate(false); }); }
       else { gate(false); sync(first); }
+      document.dispatchEvent(new Event("kaida-login"));
     } else { if (acct) { acct = null; saveAcct(); } gate(true); }
     render();
   });

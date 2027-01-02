@@ -336,7 +336,7 @@
      u/<id>/in  收件匣：{type:"chat"|"friend", from, n, av, text, t} */
   function Social() {
     this.client = null; this.meId = null; this.status = {}; this.friends = [];
-    this.onMessage = function () {}; this.onStatus = function () {}; this.onRequest = function () {}; this.onRoom = function () {}; this.state = { focus: false };
+    this.onMessage = function () {}; this.onStatus = function () {}; this.onRequest = function () {}; this.onRoom = function () {}; this.onSendFail = function () {}; this.state = { focus: false };
     this.room = null; this.pks = {}; this.seq = 0;
   }
   Social.prototype.start = function (meId, friendIds) {
@@ -355,7 +355,11 @@
       self.client.subscribe(PREFIX + "u/" + meId + "/rq/+", { qos: 1 });
       var ids = self.friends; self.friends = []; self.setFriends(ids.length ? ids : friendIds);
       self.publishState();
+      self.fetch();   // 不在線時別人寄來的
     });
+    // 登入好了、回到 App：收一次信
+    document.addEventListener("kaida-login", function () { self.fetch(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) self.fetch(); });
     this.client.on("message", function (topic, payload) {
       var m = parse(payload);
       var parts = topic.slice(PREFIX.length).split("/"); // u, id, kind
@@ -376,6 +380,7 @@
       } else if (parts[2] === "rq" && m && /^[a-z0-9]{4,16}$/i.test(parts[3] || "") && parts[3] !== meId && (m.k === "req" || m.k === "acc" || m.k === "no")) {
         // 好友邀請／同意／回絕：保留訊息放在 u/<收件人>/rq/<寄件人>，對方不在線上也收得到
         self.onRequest({ from: parts[3], k: m.k, n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null, t: +m.t || Date.now() });
+      } else if (parts[2] === "in" && m && m.ring) { self.fetch();
       } else if (parts[2] === "in" && m && typeof m.from === "string" && m.from !== meId) {
         var o = { type: m.type === "friend" || m.type === "cheer" || m.type === "invite" ? m.type : "chat", from: m.from.slice(0, 16), n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), text: String(m.text || "").slice(0, 200), t: +m.t || Date.now() };
         if (m.lk && typeof m.lk === "object") o.lk = cleanLook(m.lk);
@@ -427,19 +432,115 @@
       });
     });
   };
+  /* 聊天、打氣、邀請、好友邀請改放 Firebase（2027-01）：
+     inbox/<收件人>/<訊息>  只有收件人讀得到，讀完就刪；對方不在線也收得到
+     rq/<收件人>/<寄件人>   好友邀請／同意／回絕
+     ids/<社群 ID> = 登入帳號 uid（第一次用時登記，規則靠它認人）
+     公開的 MQTT 只送「你有新訊息」的門鈴 u/<id>/in {ring:1}，不帶內容 */
+  function cloud() { var A = window.KaidaAccount; return A && A.cloud && A.uid && A.uid() ? A : null; }
+  Social.prototype.claim = function () {
+    var A = cloud(), me = this.meId, self = this; if (!A || this.claimed === me) return Promise.resolve(!!A);
+    return A.cloud(function (c) {
+      var r = c.fb.ref(c.db, "ids/" + me);
+      return c.fb.get(r).then(function (s) {
+        var v = s.val(); if (v === c.uid) return true;
+        if (v) { console.warn("[net] ID 已被別的帳號登記", me); return false; }
+        return c.fb.set(r, c.uid).then(function () { return true; });
+      });
+    }).then(function (ok) { if (ok) self.claimed = me; return ok; }).catch(function (e) { console.warn("[net] claim", e); return false; });
+  };
+  Social.prototype.ring = function (to) { if (this.client && this.client.connected) this.client.publish(PREFIX + "u/" + to + "/in", JSON.stringify({ ring: 1 }), { qos: 1 }); };
+  // 收信：讀 inbox 和 rq，交給畫面處理後刪掉
+  Social.prototype.fetch = function () {
+    var A = cloud(), me = this.meId, self = this; if (!A || !me) return;
+    if (this.fetching) { this.again = true; return; }
+    this.fetching = true; this.again = false;
+    this.claim().then(function (ok) {
+      if (!ok) return;
+      return A.cloud(function (c) {
+        var ib = c.fb.ref(c.db, "inbox/" + me), rq = c.fb.ref(c.db, "rq/" + me);
+        return Promise.all([c.fb.get(ib), c.fb.get(rq)]).then(function (r) {
+          var box = r[0].val() || {}, reqs = r[1].val() || {}, del = {};
+          Object.keys(box).sort(function (a, b) { return (+box[a].t || 0) - (+box[b].t || 0); }).forEach(function (k) {
+            del[k] = null; var m = box[k];
+            if (self.seenIn(k)) return;      // 上次處理過、只是沒刪成功
+            // 房間邀請過了 30 分鐘就沒意義了
+            if (m && m.type === "invite" && Date.now() - (+m.t || 0) > 30 * 60000) return;
+            try { self.inMsg(m); } catch (e) { console.warn("[net] inbox", e); }
+          });
+          Object.keys(reqs).forEach(function (from) { try { self.inReq(from, reqs[from]); } catch (e) {} });
+          return Object.keys(del).length ? c.fb.update(ib, del) : null;
+        });
+      });
+    }).catch(function (e) { console.warn("[net] fetch", e); }).then(function () {
+      self.fetching = false; if (self.again) self.fetch();
+    });
+  };
+  Social.prototype.seenIn = function (k) {
+    var L; try { L = JSON.parse(localStorage.getItem("kaida-inseen") || "[]"); } catch (e) { L = []; }
+    if (L.indexOf(k) >= 0) return true;
+    L.push(k); if (L.length > 200) L = L.slice(-200);
+    try { localStorage.setItem("kaida-inseen", JSON.stringify(L)); } catch (e) {}
+    return false;
+  };
+  Social.prototype.inMsg = function (m) {
+    if (!m || typeof m.from !== "string" || m.from === this.meId) return;
+    var o = { type: m.type === "friend" || m.type === "cheer" || m.type === "invite" ? m.type : "chat", from: m.from.slice(0, 16), n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), text: String(m.text || "").slice(0, 200), t: +m.t || Date.now() };
+    if (m.lk && typeof m.lk === "object") o.lk = cleanLook(m.lk);
+    if (o.type === "chat" && /^[a-z0-9]{5}$/.test(m.tm || "")) { o.tm = m.tm; o.tn = String(m.tn || "").slice(0, 20); }
+    if (o.type === "invite") { o.code = /^(\d{4}|\d{6})$/.test(m.code || "") ? m.code : ""; o.th = /^[a-z]{2,16}$/.test(m.th || "") ? m.th : ""; if (!o.code) return; }
+    this.onMessage(o);
+  };
+  Social.prototype.inReq = function (from, m) {
+    if (!m || !/^[a-z0-9]{4,16}$/i.test(from || "") || from === this.meId || !(m.k === "req" || m.k === "acc" || m.k === "no")) return;
+    this.onRequest({ from: from, k: m.k, n: String(m.n || "?").slice(0, 16), av: String(m.av || "🍅").slice(0, 4), lk: m.lk && typeof m.lk === "object" ? cleanLook(m.lk) : null, t: +m.t || Date.now() });
+  };
+  // 寄信：寫進對方的 inbox，成功後按門鈴。沒登入（或雲端失敗）時退回舊的 MQTT 直送
   Social.prototype.send = function (to, msg) {
-    if (!this.client || !this.client.connected) return false;
-    this.client.publish(PREFIX + "u/" + to + "/in", JSON.stringify(msg), { qos: 1 });
+    var A = cloud(), self = this;
+    if (!A) {
+      if (!this.client || !this.client.connected) return false;
+      this.client.publish(PREFIX + "u/" + to + "/in", JSON.stringify(msg), { qos: 1 });
+      return true;
+    }
+    var o = {}; Object.keys(msg).forEach(function (k) { if (msg[k] != null) o[k] = msg[k]; });
+    o.from = this.meId; o.text = String(o.text || "").slice(0, 200);
+    this.claim().then(function (ok) {
+      if (!ok) throw new Error("claim");
+      return A.cloud(function (c) { return c.fb.set(c.fb.push(c.fb.ref(c.db, "inbox/" + to)), o); });
+    }).then(function () { self.ring(to); }).catch(function (e) {
+      console.warn("[net] send", e);
+      // 雲端寫不進去（例如安全規則還沒更新）：退回舊的 MQTT 直送，對方在線就收得到
+      if (self.client && self.client.connected) self.client.publish(PREFIX + "u/" + to + "/in", JSON.stringify(msg), { qos: 1 });
+      else self.onSendFail(to, msg);
+    });
     return true;
   };
   Social.prototype.request = function (to, msg) {
-    if (!this.client || !this.client.connected) return false;
-    this.client.publish(PREFIX + "u/" + to + "/rq/" + this.meId, msg == null ? "" : JSON.stringify(msg), { retain: true, qos: 1 });
+    var A = cloud(), self = this, me = this.meId;
+    if (!A) {
+      if (!this.client || !this.client.connected) return false;
+      this.client.publish(PREFIX + "u/" + to + "/rq/" + me, msg == null ? "" : JSON.stringify(msg), { retain: true, qos: 1 });
+      return true;
+    }
+    this.claim().then(function (ok) {
+      if (!ok) throw new Error("claim");
+      return A.cloud(function (c) { var r = c.fb.ref(c.db, "rq/" + to + "/" + me); return msg == null ? c.fb.remove(r) : c.fb.set(r, msg); });
+    }).then(function () {
+      if (msg != null) self.ring(to);
+      // 舊版的保留訊息清掉，免得它又跑出來
+      if (self.client && self.client.connected) self.client.publish(PREFIX + "u/" + to + "/rq/" + me, "", { retain: true, qos: 1 });
+    }).catch(function (e) {
+      console.warn("[net] request", e);
+      if (self.client && self.client.connected) self.client.publish(PREFIX + "u/" + to + "/rq/" + me, msg == null ? "" : JSON.stringify(msg), { retain: true, qos: 1 });
+    });
     return true;
   };
-  // 處理完就把那則保留訊息清掉
+  // 處理完就把那則邀請清掉
   Social.prototype.clearRequest = function (from) {
-    if (this.client && this.client.connected) this.client.publish(PREFIX + "u/" + this.meId + "/rq/" + from, "", { retain: true, qos: 1 });
+    var A = cloud(), me = this.meId;
+    if (A) A.cloud(function (c) { return c.fb.remove(c.fb.ref(c.db, "rq/" + me + "/" + from)); }).catch(function () {});
+    if (this.client && this.client.connected) this.client.publish(PREFIX + "u/" + me + "/rq/" + from, "", { retain: true, qos: 1 });
   };
   Social.prototype.online = function () { return !!(this.client && this.client.connected); };
 

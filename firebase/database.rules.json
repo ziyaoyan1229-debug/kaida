@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "ids": {
+      "$id": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "$id.matches(/^[a-zA-Z0-9]{4,16}$/) && newData.isString()"
+      }
+    },
+    "inbox": {
+      "$to": {
+        ".read": "auth != null && root.child('ids/' + $to).val() === auth.uid",
+        "$mid": {
+          ".write": "auth != null && ((!data.exists() && newData.exists() && root.child('ids/' + newData.child('from').val()).val() === auth.uid) || (!newData.exists() && root.child('ids/' + $to).val() === auth.uid))",
+          ".validate": "newData.hasChildren(['from', 't', 'type']) && newData.child('t').isNumber() && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 200))"
+        }
+      }
+    },
+    "rq": {
+      "$to": {
+        ".read": "auth != null && root.child('ids/' + $to).val() === auth.uid",
+        "$from": {
+          ".write": "auth != null && (root.child('ids/' + $from).val() === auth.uid || (!newData.exists() && root.child('ids/' + $to).val() === auth.uid))",
+          ".validate": "newData.hasChildren(['k', 't']) && newData.child('k').val().matches(/^(req|acc|no)$/)"
+        }
+      }
+    }
+  }
+}
