@@ -30,6 +30,54 @@
           ".validate": "newData.hasChildren(['k', 't']) && newData.child('k').val().matches(/^(req|acc|no)$/)"
         }
       }
+    },
+    "$ns": {
+      ".validate": "$ns === 'g2' || $ns === 'club'",
+      "ix": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "ts"
+        ],
+        "$tid": {
+          ".write": "auth != null && (newData.exists() ? (root.child('ids/' + newData.child('by').val()).val() === auth.uid && root.child($ns + '/t/' + $tid + '/lb/' + newData.child('by').val()).exists()) : !root.child($ns + '/t/' + $tid + '/lb').exists())",
+          ".validate": "newData.hasChildren(['name', 'n', 'ts', 'by']) && newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('n').isNumber()"
+        }
+      },
+      "t": {
+        "$tid": {
+          ".read": "auth != null",
+          ".write": "auth != null && !newData.exists() && (!data.child('lb').exists() || root.child('ids/' + data.child('info/owner').val()).val() === auth.uid)",
+          "info": {
+            ".write": "auth != null && (!data.exists() || root.child('ids/' + data.child('owner').val()).val() === auth.uid || !data.parent().child('lb/' + data.child('owner').val()).exists())",
+            ".validate": "newData.hasChildren(['name', 'owner']) && newData.child('name').isString() && newData.child('name').val().length <= 20"
+          },
+          "lb": {
+            "$mid": {
+              ".write": "auth != null && (root.child('ids/' + $mid).val() === auth.uid || (!newData.exists() && root.child('ids/' + data.parent().parent().child('info/owner').val()).val() === auth.uid))"
+            }
+          },
+          "req": {
+            "$mid": {
+              ".write": "auth != null && (root.child('ids/' + $mid).val() === auth.uid || (!newData.exists() && root.child('ids/' + data.parent().parent().child('info/owner').val()).val() === auth.uid))"
+            }
+          },
+          "ok": {
+            "$mid": {
+              ".write": "auth != null && (root.child('ids/' + data.parent().parent().child('info/owner').val()).val() === auth.uid || (!newData.exists() && root.child('ids/' + $mid).val() === auth.uid))"
+            }
+          },
+          "feed": {
+            "$slot": {
+              ".write": "auth != null && (newData.exists() ? root.child('ids/' + newData.child('f').val()).val() === auth.uid : (root.child('ids/' + data.child('f').val()).val() === auth.uid || root.child('ids/' + data.parent().parent().child('info/owner').val()).val() === auth.uid))"
+            }
+          },
+          "re": {
+            "$mid": {
+              ".write": "auth != null && root.child('ids/' + $mid).val() === auth.uid"
+            }
+          }
+        }
+      }
     }
   }
 }
