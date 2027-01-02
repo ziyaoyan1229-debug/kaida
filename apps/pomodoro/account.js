@@ -62,13 +62,30 @@ if (IAB && /\bLine\//i.test(navigator.userAgent) && !/[?&]openExternalBrowser=1/
   location.replace(location.href.replace(/#.*$/, "") + (location.search ? "&" : "?") + "openExternalBrowser=1" + location.hash);
 }
 let fb = null, auth = null, db = null, user = null, busy = false, state = "idle", pushT = 0, frozen = false;
+/* 雲端連線只在要讀寫時打開，做完 1.5 秒就關掉（2027-01）：
+   Firebase 免費方案同時只准 100 條連線，App 一直開著連線的話第 101 個人就存不了檔 */
+let netN = 0, netT = 0;
+function netOn() { clearTimeout(netT); if (fb.goOnline) fb.goOnline(db); }
+function netIdle() { clearTimeout(netT); netT = setTimeout(() => { if (!netN && fb.goOffline) fb.goOffline(db); }, 1500); }
+// 等連上（最多 8 秒）。get() 在還沒連上時 3 秒就會回「離線」，所以先等
+let netOk = false, netW = [];
+function waitNet() {
+  if (netOk || !fb.onValue) return Promise.resolve();
+  return new Promise((res) => { const t = setTimeout(res, 8000); netW.push(() => { clearTimeout(t); res(); }); });
+}
+async function withNet(fn) {
+  netN++; netOn();
+  try { await waitNet(); return await fn(); } finally { netN--; if (!netN) netIdle(); }
+}
 async function boot() {
   if (fb) return fb;
   // 測試時可以用 window.KaidaFirebase 換掉真的 SDK
-  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20270101a");
+  fb = window.KaidaFirebase || await import("./vendor/firebase.min.js?v=20270102a");
   const app = fb.initializeApp(CONFIG);
   // iPhone App 裡 getAuth 會去載 Google 的登入 iframe 而卡住，改用 initializeAuth、只用 IndexedDB 存登入狀態
   auth = NATIVE && fb.initializeAuth ? fb.initializeAuth(app, { persistence: fb.indexedDBLocalPersistence }) : fb.getAuth(app); db = fb.getDatabase(app);
+  if (fb.goOffline) fb.goOffline(db);                             // 先不連，要讀寫時才連
+  if (fb.onValue) fb.onValue(fb.ref(db, ".info/connected"), (s) => { netOk = !!s.val(); if (netOk) { const w = netW; netW = []; w.forEach((f) => f()); } });
   fb.onAuthStateChanged(auth, (u) => {
     user = u;
     if (u) {
@@ -108,7 +125,7 @@ async function push() {
   busy = true; state = "saving"; render();
   try {
     const ts = Date.now();
-    await fb.set(node(), { d, ts, dev });
+    await withNet(() => fb.set(node(), { d, ts, dev }));
     setOwn(ts, false); state = "ok";
   } catch (e) { state = "err"; syncFail(e); }
   busy = false; render();
@@ -130,7 +147,17 @@ async function sync(first) {
   if (!user || busy || frozen) return;
   busy = true; state = "saving"; render();
   let cloud = null;
-  try { cloud = (await fb.get(node())).val(); } catch (e) { busy = false; state = "err"; syncFail(e); render(); return; }
+  try {
+    cloud = await withNet(async () => {
+      // 先只讀時間（幾十個位元組）：雲端跟上次同步時一樣，就不用再下載整份存檔（省流量）
+      if (!notMine() && own.at) {
+        const ts = (await fb.get(fb.ref(db, "users/" + user.uid + "/ts"))).val();
+        if (ts && ts === own.at) return { same: true, ts };
+      }
+      return (await fb.get(node())).val();
+    });
+  } catch (e) { busy = false; state = "err"; syncFail(e); render(); return; }
+  if (cloud && cloud.same) { busy = false; if (own.dirty) return push(); state = "ok"; render(); return; }
   busy = false;
   const has = !!(cloud && cloud.d);
   if (notMine()) return has ? adopt(cloud) : startFresh();       // 本機是別的帳號的：用這個帳號的雲端，沒有就從頭開始
@@ -254,4 +281,7 @@ boot().catch(fail);
 if (IAB) document.getElementById("lg-err").textContent = t("lg.iab0");
 try { if (sessionStorage.getItem("kaida-loaded")) { sessionStorage.removeItem("kaida-loaded"); setTimeout(() => K.toast(t("ac.loaded")), 600); } } catch (e) {}
 K.onLang(render);
-window.KaidaAccount = { signIn, signOut, sync, push, state: () => ({ acct, user: !!user, state }) };
+// 給好友、團隊用：連上雲端做完一件事就斷線；fn 拿到 { fb, db, uid }
+function cloud(fn) { if (!fb || !db || !user) return Promise.reject(new Error("no-user")); return withNet(() => fn({ fb, db, uid: user.uid })); }
+window.KaidaAccount = { signIn, signOut, sync, push, cloud, uid: () => user ? user.uid : "", state: () => ({ acct, user: !!user, state }) };
+document.dispatchEvent(new Event("kaida-account"));
